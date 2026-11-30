@@ -1203,5 +1203,12 @@
   "v_pincode_pin": "पिनकोड मैप पिन से मेल नहीं खाता",
   "v_address_label": "होम, ऑफिस या अन्य चुनें",
   "v_address_duplicate": "यह पता पहले से सेव है",
-  "v_fix_fields": "कृपया चिह्नित फ़ील्ड ठीक करें"
+  "v_fix_fields": "कृपया चिह्नित फ़ील्ड ठीक करें",
+  "open_search_card_title": "अभी भी ड्राइवर खोज रहे हैं",
+  "open_search_card_body": "ऑर्डर #{} के लिए पार्टनर खोजा जा रहा है।",
+  "open_search_cancel_action": "रद्द करें",
+  "open_search_cancel_title": "यह बुकिंग रद्द करें?",
+  "open_search_cancel_body": "ऑर्डर #{} के लिए पार्टनर की खोज रुक जाएगी। कोई शुल्क नहीं लगेगा।",
+  "open_search_cancel_confirm": "बुकिंग रद्द करें",
+  "open_search_cancelled": "बुकिंग रद्द हो गई"
 }

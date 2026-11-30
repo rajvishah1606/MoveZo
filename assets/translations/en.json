@@ -1203,5 +1203,12 @@
   "v_pincode_pin": "Pincode does not match the map pin",
   "v_address_label": "Choose Home, Office or Other",
   "v_address_duplicate": "This address is already saved",
-  "v_fix_fields": "Please correct the highlighted fields"
+  "v_fix_fields": "Please correct the highlighted fields",
+  "open_search_card_title": "Still looking for a driver",
+  "open_search_card_body": "Order #{} is searching for a partner.",
+  "open_search_cancel_action": "Cancel",
+  "open_search_cancel_title": "Cancel this booking?",
+  "open_search_cancel_body": "Order #{} will stop searching for a partner. No charge applies.",
+  "open_search_cancel_confirm": "Cancel booking",
+  "open_search_cancelled": "Booking cancelled"
 }

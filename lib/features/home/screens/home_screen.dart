@@ -15,6 +15,7 @@ import '../widgets/promo_banner_card.dart';
 import '../widgets/route_selector_card.dart';
 import '../widgets/services_grid_matrix.dart';
 import '../widgets/home_active_order_section.dart';
+import '../widgets/home_open_search_card.dart';
 import '../widgets/secondary_promo_banner_box.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -104,6 +105,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               const SizedBox(height: 20),
               // The running trip comes first, so it is seen without scrolling.
               const HomeActiveOrderSection(),
+              const HomeOpenSearchCard(),
               PromoBannerCard(),
               RouteSelectorCard(),
               const SizedBox(height: 20),
