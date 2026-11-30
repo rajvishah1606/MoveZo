@@ -271,6 +271,7 @@ class FareBreakdown {
     required this.protectionCharge,
     required this.returnCredit,
     required this.discounts,
+    this.launchOffer,
   });
 
   final double baseFare;
@@ -287,6 +288,9 @@ class FareBreakdown {
   final double returnCredit;
   final FareDiscounts discounts;
 
+  /// Present when the quote says anything about the Launch Offer.
+  final LaunchOfferInfo? launchOffer;
+
   factory FareBreakdown.fromJson(Map<String, dynamic> json) => FareBreakdown(
     baseFare: _double(json['baseFare']),
     distanceFare: _double(json['distanceFare']),
@@ -301,6 +305,9 @@ class FareBreakdown {
     protectionCharge: _double(json['protectionCharge']),
     returnCredit: _double(json['returnCredit']),
     discounts: FareDiscounts.fromJson(_map(json['discounts'])),
+    launchOffer: LaunchOfferInfo.fromJson(
+      json['launchOffer'] ?? _map(json['rideFare'])['launchOffer'],
+    ),
   );
 }
 
@@ -309,17 +316,63 @@ class FareDiscounts {
     required this.smartReturn,
     required this.capacityShare,
     required this.ecoDelivery,
+    this.launchOffer = 0,
   });
 
   final double smartReturn;
   final double capacityShare;
   final double ecoDelivery;
 
+  /// Launch Offer rupees off this quote (`breakdown.discounts.launchOffer`).
+  final double launchOffer;
+
   factory FareDiscounts.fromJson(Map<String, dynamic> json) => FareDiscounts(
     smartReturn: _double(json['smartReturn']),
     capacityShare: _double(json['capacityShare']),
     ecoDelivery: _double(json['ecoDelivery']),
+    launchOffer: _double(json['launchOffer']),
   );
+}
+
+/// The Launch Offer on a quote (`breakdown.launchOffer`): owner rule 28 Nov,
+/// 20% off the first 3 completed bookings, capped per vehicle, not trucks.
+/// The server decides eligibility and the amount; the app only shows it.
+class LaunchOfferInfo {
+  const LaunchOfferInfo({
+    required this.eligible,
+    required this.applied,
+    required this.completedOrders,
+    required this.orderLimit,
+    required this.percent,
+    required this.discount,
+  });
+
+  final bool eligible;
+  final bool applied;
+  final int completedOrders;
+  final int orderLimit;
+  final double percent;
+
+  /// Rupees off this booking.
+  final double discount;
+
+  /// Launch-offer bookings left after this one is completed.
+  int get bookingsLeft =>
+      (orderLimit - completedOrders).clamp(0, orderLimit).toInt();
+
+  static LaunchOfferInfo? fromJson(dynamic value) {
+    final json = _map(value);
+    if (json.isEmpty) return null;
+    final paise = _double(json['discountPaise']);
+    return LaunchOfferInfo(
+      eligible: json['eligibleAtQuote'] == true,
+      applied: json['applied'] == true,
+      completedOrders: _double(json['completedOrderCount']).toInt(),
+      orderLimit: _double(json['completedOrderLimit']).toInt(),
+      percent: _double(json['discountPercent']),
+      discount: paise > 0 ? paise / 100 : _double(json['discount']),
+    );
+  }
 }
 
 Map<String, dynamic> _map(dynamic value) => value is Map
