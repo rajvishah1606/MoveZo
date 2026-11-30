@@ -1582,55 +1582,60 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
                   ],
                 ),
               ),
-              Container(
-                height: 35,
-                width: 35,
-                decoration: BoxDecoration(
-                  gradient: primaryGradient,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: IconButton(
-                  key: const ValueKey('live-tracking-call-driver'),
-                  onPressed: () => _callDriver(context, driverPhone),
-                  icon: Image.asset(
-                    CommonImages.phone_Rounded,
-                    width: 20,
-                    height: 20,
+              // No call or chat once the shipment is delivered.
+              if (customerSocket.bookingStage !=
+                      CustomerBookingStage.delivered &&
+                  order.status != OrderStatus.delivered) ...[
+                Container(
+                  height: 35,
+                  width: 35,
+                  decoration: BoxDecoration(
+                    gradient: primaryGradient,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: IconButton(
+                    key: const ValueKey('live-tracking-call-driver'),
+                    onPressed: () => _callDriver(context, driverPhone),
+                    icon: Image.asset(
+                      CommonImages.phone_Rounded,
+                      width: 20,
+                      height: 20,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                height: 35,
-                width: 35,
-                decoration: BoxDecoration(
-                  color: Color(0xFF1E293B),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: IconButton(
-                  key: const ValueKey('live-tracking-chat-driver'),
-                  onPressed: () {
-                    final (:tripId, :orderLabel, isSameTrip: _) =
-                        _orderIdentity(customerSocket, order);
-                    if (tripId == null) return;
-                    AppNavigator.pushRoute(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => CustomerTripChatScreen(
-                          tripId: tripId,
-                          driverName: driverName,
-                          orderLabel: orderLabel,
+                const SizedBox(width: 8),
+                Container(
+                  height: 35,
+                  width: 35,
+                  decoration: BoxDecoration(
+                    color: Color(0xFF1E293B),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: IconButton(
+                    key: const ValueKey('live-tracking-chat-driver'),
+                    onPressed: () {
+                      final (:tripId, :orderLabel, isSameTrip: _) =
+                          _orderIdentity(customerSocket, order);
+                      if (tripId == null) return;
+                      AppNavigator.pushRoute(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => CustomerTripChatScreen(
+                            tripId: tripId,
+                            driverName: driverName,
+                            orderLabel: orderLabel,
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                  icon: Image.asset(
-                    CommonImages.chat_Dots,
-                    width: 20,
-                    height: 20,
+                      );
+                    },
+                    icon: Image.asset(
+                      CommonImages.chat_Dots,
+                      width: 20,
+                      height: 20,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
           const SizedBox(height: 16),
