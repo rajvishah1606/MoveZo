@@ -15,6 +15,9 @@ import '../../../core/services/google_routes_service.dart';
 import '../../../core/widgets/movezo_dashed_line.dart';
 import '../../../core/widgets/vehicle_image.dart';
 import '../../../routes/app_navigator.dart';
+import '../../../routes/app_pages.dart';
+import '../../dashboard/provider/dashboard_provider.dart';
+import '../booking_scheduled_sheet.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../fare estimation/model/pricing_estimate_request.dart';
@@ -321,6 +324,36 @@ class VehicleSelectionScreen extends StatelessWidget {
                                     ),
                                   );
                                 return;
+                              }
+                              // Figma "Booking Scheduled!": confirm the slot
+                              // before showing the booking.
+                              final placed = request;
+                              final quote = provider.selectedVehicle?.quote;
+                              if (provider.isScheduled &&
+                                  nextScreen == null &&
+                                  placed != null) {
+                                final choice = await showBookingScheduledSheet(
+                                  context,
+                                  pickup: placed.pickup.address,
+                                  drop: placed.drop.address,
+                                  distanceKm: placed.distanceKm,
+                                  slotStart: placed.scheduledAt,
+                                  fare: quote == null
+                                      ? '—'
+                                      : '₹${quote.total.round()}',
+                                );
+                                if (!context.mounted) return;
+                                if (choice ==
+                                    BookingScheduledChoice.myBookings) {
+                                  context.read<DashboardProvider>().updateIndex(
+                                    1,
+                                  );
+                                  AppNavigator.pushAndRemoveUntil(
+                                    context,
+                                    Routes.dashboard,
+                                  );
+                                  return;
+                                }
                               }
                               AppNavigator.pushRoute(
                                 context,

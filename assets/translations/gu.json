@@ -1285,5 +1285,10 @@
   "cancel_read_policy": "અમારી રદ્દીકરણ નીતિ વાંચો",
   "otp_choice_title": "OTP થી સુરક્ષિત કરો",
   "otp_choice_on": "પાર્ટનર પિકઅપ અને ડ્રોપ પર 5 અંકનો OTP માંગશે.",
-  "otp_choice_off": "OTP નહીં: પાર્સલ કોડ વગર સોંપાશે."
+  "otp_choice_off": "OTP નહીં: પાર્સલ કોડ વગર સોંપાશે.",
+  "booking_scheduled_title": "બુકિંગ શેડ્યૂલ થઈ ગયું!",
+  "booking_scheduled_body": "તમારો પાર્ટનર નીચેના સ્લોટમાં પહોંચશે. પાર્ટનર પહોંચે ત્યાં સુધી રદ કરવું મફત છે.",
+  "booking_scheduled_fare": "અંદાજિત ભાડું",
+  "booking_scheduled_view": "બુકિંગ જુઓ",
+  "booking_scheduled_my_bookings": "મારી બુકિંગ"
 }

@@ -1285,5 +1285,10 @@
   "cancel_read_policy": "हमारी रद्दीकरण नीति पढ़ें",
   "otp_choice_title": "OTP से सुरक्षित करें",
   "otp_choice_on": "पार्टनर पिकअप और ड्रॉप पर 5 अंकों का OTP माँगेगा।",
-  "otp_choice_off": "OTP नहीं: पार्सल बिना कोड के सौंपा जाएगा।"
+  "otp_choice_off": "OTP नहीं: पार्सल बिना कोड के सौंपा जाएगा।",
+  "booking_scheduled_title": "बुकिंग शेड्यूल हो गई!",
+  "booking_scheduled_body": "आपका पार्टनर नीचे दिए स्लॉट में पहुँचेगा। पार्टनर के पहुँचने तक रद्द करना मुफ़्त है।",
+  "booking_scheduled_fare": "अनुमानित किराया",
+  "booking_scheduled_view": "बुकिंग देखें",
+  "booking_scheduled_my_bookings": "मेरी बुकिंग"
 }

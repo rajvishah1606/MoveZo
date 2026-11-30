@@ -1285,5 +1285,10 @@
   "cancel_read_policy": "Read our Cancellation Policy",
   "otp_choice_title": "Secure with OTP",
   "otp_choice_on": "The partner asks for a 5-digit OTP at pickup and at drop.",
-  "otp_choice_off": "No OTP: the parcel is handed over without a code."
+  "otp_choice_off": "No OTP: the parcel is handed over without a code.",
+  "booking_scheduled_title": "Booking Scheduled!",
+  "booking_scheduled_body": "Your partner will arrive within the slot below. Cancelling is free until the partner arrives.",
+  "booking_scheduled_fare": "Estimated Fare",
+  "booking_scheduled_view": "View Booking",
+  "booking_scheduled_my_bookings": "My Bookings"
 }
