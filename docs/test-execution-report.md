@@ -112,3 +112,13 @@ Phones: Samsung S10 SM-G973W (Android 12) customer, 192.168.31.227:5555 · OnePl
 | D-80 | Server rule vs owner rule | FAIL (backend) — counted as successful at sign-up with no delivery (rule: after the friend's first paid delivery); ₹250 per referral (rule: ₹10 Movezo Credits); 3 referrals from the same phone accepted (no device check) | logcat |
 | D-81 | Flex eligibility after the referrals | Referral and activation locks gone. Still locked by: flex zone disabled, vehicle_not_supported (2 Wheeler · Scooter), parcel_size_not_supported, customer_flex_terms_required | logcat, c31 |
 | D-82 | New customer cannot enter a drop on builds signed by this Mac | Places 403 (G-8) and the drop screen has no map pick when there are no saved addresses → dead end for new accounts on non-developer builds | c27 |
+
+## Figma round 2 on device — 30 Nov 19:00 (customer acce7e4, partner 403c0f5)
+
+| # | Check | Result | Evidence |
+|---|---|---|---|
+| D-83 | Launch Offer strip on Home for a customer with >3 completed bookings | PASS — hidden, no gap | ui dump |
+| D-84 | Launch Offer strip / sheet / vehicle saving for a new customer | Not seen on device: new accounts cannot enter a drop on this build (D-82); strip logic: shown while fewer than 3 completed bookings | code |
+| D-85 | Prohibited Goods Policy link | PASS — Figma Restricted Items sheet with banner art, 20 items, Okay understood, link to the full policy; banner text was cut off → fixed | c32 |
+| D-86 | Partner Settings Flex 15 row | PASS — purple timer badge and OFF chip | p26 |
+| D-87 | Home active-trip card | Compact (no progress row) — tests; not re-shot on device (no active trip) | tests |
