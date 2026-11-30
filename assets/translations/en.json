@@ -1215,5 +1215,9 @@
   "vehicle_variant_ev": "EV",
   "vehicle_variant_petrol": "Petrol",
   "vehicle_variant_scooter": "Scooter",
-  "vehicle_variant_cargo": "Cargo"
+  "vehicle_variant_cargo": "Cargo",
+  "order_card_partner": "Partner: {}",
+  "order_card_partner_contact": "Partner: {} · {}",
+  "order_card_pickup_otp": "Pickup OTP",
+  "order_card_drop_otp": "Drop OTP"
 }

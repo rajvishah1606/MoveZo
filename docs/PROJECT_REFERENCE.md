@@ -995,6 +995,7 @@ For every completed functionality, update its screen section and use this checkl
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | Running-order card (Home and My Orders): shows **Partner: name · number** instead of the customer's own sender/receiver lines, and the OTP to give now — pickup OTP until pickup, then the drop OTP live from `delivery:otp` (`ActiveOrderOtpLine`). The drop OTP is kept on the phone for that trip only (`DeliveryOtpMemory`, cleared at sign-out) because the API cannot return it again. Live Tracking hides Call and Chat once delivered. |
 | 2026-11-30 | Android backup is off (`allowBackup=false`, `res/xml/data_extraction_rules.xml` excludes all app data from cloud backup and device transfer): a reinstall no longer comes back signed in from a backed-up token. |
 | 2026-11-30 | Vehicle cards use the specs sheet for the live variant codes: `two_wheeler_*` → 2 Wheeler (up to 20 kg), `three_wheeler_*` → 3 Wheeler, `eicher_14ft` → Truck 14 ft, with the variant in the name ("2 Wheeler · EV"). Pickup 9 ft, truck 17 ft and bicycle still have no row and keep the generic copy; other codes read "Pickup 9 ft", not "Pickup 9ft"/"Two Wheeler Ev". |
 | 2026-11-30 | `LaunchScope.valueAddedDiscounts` (off): Add More Details no longer shows Eco Delivery, Smart Return Saver or Capacity Share, and the estimate never requests them, so their Green Choice / Save More / Pooling chips do not appear (owner decision 28 Nov: four incentives only). The loader question is unchanged. |

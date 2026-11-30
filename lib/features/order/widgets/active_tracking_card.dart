@@ -1,3 +1,4 @@
+import 'active_order_otp_line.dart';
 import 'package:flutter/material.dart';
 
 import '../provider/orders_provider.dart';
@@ -35,9 +36,9 @@ class ActiveTrackingCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(
-                child: OrderRouteBlock(order: order, showContacts: true),
-              ),
+              // The partner's contact is shown below, not the customer's
+              // own sender / receiver details.
+              Expanded(child: OrderRouteBlock(order: order)),
               const SizedBox(width: 12),
               if (order.hasDriver)
                 OrderDriverActions(order: order)
@@ -45,6 +46,7 @@ class ActiveTrackingCard extends StatelessWidget {
                 OrderPriceText(price: price),
             ],
           ),
+          ActiveOrderOtpLine(order: order),
           const OrderSectionDivider(),
           OrderEtaRow(order: order),
           const SizedBox(height: 10),

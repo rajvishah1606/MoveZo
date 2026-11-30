@@ -1215,5 +1215,9 @@
   "vehicle_variant_ev": "ઈવી",
   "vehicle_variant_petrol": "પેટ્રોલ",
   "vehicle_variant_scooter": "સ્કૂટર",
-  "vehicle_variant_cargo": "કાર્ગો"
+  "vehicle_variant_cargo": "કાર્ગો",
+  "order_card_partner": "પાર્ટનર: {}",
+  "order_card_partner_contact": "પાર્ટનર: {} · {}",
+  "order_card_pickup_otp": "પિકઅપ OTP",
+  "order_card_drop_otp": "ડ્રોપ OTP"
 }

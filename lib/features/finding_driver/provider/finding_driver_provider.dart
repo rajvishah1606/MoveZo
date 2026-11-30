@@ -1,3 +1,4 @@
+import 'delivery_otp_memory.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -1523,7 +1524,19 @@ class FindingDriverProvider extends ChangeNotifier {
     if (otp == _deliveryOtp && tripId == _deliveryOtpTripId) return false;
     _deliveryOtp = otp;
     _deliveryOtpTripId = tripId;
+    unawaited(DeliveryOtpMemory.save(tripId, otp));
     return true;
+  }
+
+  /// Puts back a drop OTP saved on this phone for [tripId] (after a restart
+  /// the one-time `delivery:otp` event is gone). Notifies when found.
+  Future<void> restoreDeliveryOtp(int tripId) async {
+    if (deliveryOtpForTrip(tripId) != null) return;
+    final saved = await DeliveryOtpMemory.read(tripId);
+    if (saved == null || deliveryOtpForTrip(tripId) != null) return;
+    _deliveryOtp = saved;
+    _deliveryOtpTripId = tripId;
+    notifyListeners();
   }
 
   /// A 4–6 digit drop OTP from `deliveryOtp` / `receiverOtp` / `dropOtp` /
