@@ -1,3 +1,4 @@
+import '../../referral/refer_earn_screen.dart';
 import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:movezo/core/constants/common_images.dart';
 import 'package:movezo/routes/app_navigator.dart';
@@ -235,6 +236,19 @@ class _ProfileScreenState extends State<ProfileScreen>
                           );
                         },
                       ),
+                      _buildMenuRow(
+                        icon: '',
+                        iconData: Icons.card_giftcard_rounded,
+                        title: 'refer_title'.tr(),
+                        subtitle: 'refer_profile_subtitle'.tr(),
+                        showChevron: true,
+                        onTap: () => AppNavigator.pushRoute(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const ReferEarnScreen(),
+                          ),
+                        ),
+                      ),
                     ]),
                     const SizedBox(height: 20),
                     _buildSectionHeader("others".tr()),
@@ -436,6 +450,7 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   Widget _buildMenuRow({
     required String icon,
+    IconData? iconData,
     required String title,
     required String subtitle,
     String? badgeText,
@@ -463,12 +478,14 @@ class _ProfileScreenState extends State<ProfileScreen>
                   return primaryGradient.createShader(bounds);
                 },
                 blendMode: BlendMode.srcIn,
-                child: Image.asset(
-                  icon,
-                  height: 18,
-                  width: 18,
-                  color: Colors.white, // Required for ShaderMask
-                ),
+                child: iconData != null
+                    ? Icon(iconData, size: 18, color: Colors.white)
+                    : Image.asset(
+                        icon,
+                        height: 18,
+                        width: 18,
+                        color: Colors.white, // Required for ShaderMask
+                      ),
               ),
             ),
             const SizedBox(width: 12),

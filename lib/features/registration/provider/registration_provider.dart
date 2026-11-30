@@ -13,6 +13,12 @@ class RegistrationProvider extends ChangeNotifier {
   final phone = TextEditingController();
   final email = TextEditingController();
 
+  /// Optional code of the customer who referred this one (Refer & Earn;
+  /// 3 successful referrals unlock Flex 15 for the referrer).
+  final referralCode = TextEditingController();
+
+  static final _referralCodePattern = RegExp(r'^[A-Za-z0-9]{4,16}$');
+
   final ApiService _apiService = ApiService();
 
   bool _isLoading = false;
@@ -47,6 +53,12 @@ class RegistrationProvider extends ChangeNotifier {
         invalidMessage: 'invalid_email'.tr(),
       );
     }
+    if (controller == referralCode) {
+      if (value.isEmpty) return null;
+      return _referralCodePattern.hasMatch(value)
+          ? null
+          : 'v_referral_code'.tr();
+    }
     if (controller == firstName) {
       return InputValidators.personName(value, 'v_first_name'.tr());
     }
@@ -62,6 +74,7 @@ class RegistrationProvider extends ChangeNotifier {
       lastName,
       phone,
       email,
+      referralCode,
     ].any((controller) => fieldError(controller) != null)) {
       return;
     }
@@ -80,6 +93,8 @@ class RegistrationProvider extends ChangeNotifier {
       if (email.text.trim().isNotEmpty) {
         body["email"] = email.text.trim();
       }
+      final code = referralCode.text.trim().toUpperCase();
+      if (code.isNotEmpty) body["referralCode"] = code;
 
       // Calls POST /api/v2/auth/register
       await _apiService.post(ApiEndpoints.registerCustomer, body);
@@ -95,6 +110,7 @@ class RegistrationProvider extends ChangeNotifier {
       lastName.clear();
       phone.clear();
       email.clear();
+      referralCode.clear();
       validationSubmitted = false;
       termsAccepted = false;
     } catch (e) {
