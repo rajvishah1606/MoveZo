@@ -10,15 +10,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 abstract final class DeliveryOtpMemory {
   static const _key = 'delivery_otp_by_trip';
 
+  /// Storage can be missing (tests, a failing plugin): the in-memory OTP
+  /// still works, it just is not kept across a restart.
   static Future<void> save(int tripId, String otp) async {
-    final prefs = await SharedPreferences.getInstance();
-    // Only the newest trip is kept.
-    await prefs.setString(_key, '$tripId:$otp');
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      // Only the newest trip is kept.
+      await prefs.setString(_key, '$tripId:$otp');
+    } catch (_) {}
   }
 
   static Future<String?> read(int tripId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString(_key);
+    final String? saved;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      saved = prefs.getString(_key);
+    } catch (_) {
+      return null;
+    }
     if (saved == null) return null;
     final split = saved.indexOf(':');
     if (split <= 0 || saved.substring(0, split) != '$tripId') return null;
@@ -26,7 +35,9 @@ abstract final class DeliveryOtpMemory {
   }
 
   static Future<void> clear() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_key);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_key);
+    } catch (_) {}
   }
 }
