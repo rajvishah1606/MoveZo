@@ -23,14 +23,45 @@ class ActiveOrderOtpLine extends StatefulWidget {
 }
 
 class _ActiveOrderOtpLineState extends State<ActiveOrderOtpLine> {
-  /// Trips whose pickup OTP this app already asked for, so a rebuild never
-  /// asks again (asking can issue a new code).
+  /// Trips whose pickup OTP this app already asked for at the pickup, so a
+  /// rebuild never asks again (asking can issue a new code).
   static final Set<int> _pickupOtpRequested = {};
+
+  /// The server issues the pickup OTP only once the partner is at the
+  /// pickup (`400 DRIVER_NOT_AT_PICKUP` before that).
+  static const _atPickupStatuses = {
+    'arrived',
+    'at_pickup',
+    'arrived_pickup',
+    'arrived_at_pickup',
+    'loading',
+  };
+
+  Timer? _refresh;
+
+  /// The order list is otherwise reloaded only on resume or tab change, so
+  /// the card would miss "arrived at pickup" (when the pickup OTP becomes
+  /// available). Live Tracking polls every 10 s; this card every 15 s.
+  static const _refreshEvery = Duration(seconds: 15);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _prepare());
+    _refresh = Timer.periodic(_refreshEvery, (_) {
+      if (!mounted) return;
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state != null && state != AppLifecycleState.resumed) return;
+      unawaited(
+        _maybe<OrdersProvider>(listen: false)?.loadOrders(refresh: true),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _refresh?.cancel();
+    super.dispose();
   }
 
   @override
@@ -64,7 +95,7 @@ class _ActiveOrderOtpLineState extends State<ActiveOrderOtpLine> {
       unawaited(tracking.connect());
     }
     unawaited(tracking.restoreDeliveryOtp(tripId));
-    if (_beforePickup &&
+    if (_atPickupStatuses.contains(widget.order.rawStatus) &&
         orders.pickupOtpForTrip(tripId) == null &&
         !orders.pickupOtpVerifiedForTrip(tripId) &&
         _pickupOtpRequested.add(tripId)) {
