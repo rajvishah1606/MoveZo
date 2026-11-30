@@ -1,0 +1,366 @@
+import 'package:flutter/material.dart';
+import '../../../core/constants/vehicle_policy.dart';
+import '../../../core/constants/api_endpoints.dart';
+import '../../../core/services/current_location_service.dart';
+import '../../../core/services/api_service.dart';
+import '../../../core/utils/app_logger.dart';
+
+import '../model/user_model.dart';
+
+class VehicleItem {
+  final String title;
+  final String capacity;
+  final IconData icon;
+
+  VehicleItem({
+    required this.title,
+    required this.capacity,
+    required this.icon,
+  });
+}
+
+class RouteStop {
+  const RouteStop({
+    required this.id,
+    this.address = '',
+    this.latitude,
+    this.longitude,
+    this.pin = '',
+    this.name = '',
+    this.phone = '',
+    this.city = '',
+  });
+
+  final int id;
+  final String address;
+  final double? latitude;
+  final double? longitude;
+  final String pin;
+  final String name;
+  final String phone;
+  final String city;
+
+  RouteStop copyWith({
+    String? address,
+    double? latitude,
+    double? longitude,
+    String? pin,
+    String? name,
+    String? phone,
+    String? city,
+  }) {
+    return RouteStop(
+      id: id,
+      address: address ?? this.address,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      pin: pin ?? this.pin,
+      name: name ?? this.name,
+      phone: phone ?? this.phone,
+      city: city ?? this.city,
+    );
+  }
+}
+
+class HomeProvider extends ChangeNotifier {
+  HomeProvider({CurrentLocationService? currentLocationService})
+    : _currentLocationService =
+          currentLocationService ?? const CurrentLocationService();
+
+  /// Stop entries after pickup; the last one is the drop. 3 = pickup +
+  /// 2 intermediate stops + drop (4 points in total).
+  static const int maximumStops = VehiclePolicy.apiMaxExtraStops + 1;
+  final CurrentLocationService _currentLocationService;
+  final List<RouteStop> _routeStops = [];
+  int _nextStopId = 1;
+
+  List<RouteStop> get routeStops => List.unmodifiable(_routeStops);
+  int _selectedVehicleIndex =
+      3; // Default selection: Pickup matching visual layout
+  int get selectedVehicleIndex => _selectedVehicleIndex;
+  final ApiService _apiService = ApiService();
+  UserModel? _user;
+
+  UserModel? get user => _user;
+
+  bool _isLoading = false;
+  bool get isLoading => _isLoading;
+  bool isLocatingPickup = false;
+  String? currentLocationError;
+
+  /// Reason for [currentLocationError], when it came from the location service.
+  CurrentLocationIssue? currentLocationIssue;
+
+  double? pickupLatitude;
+  double? pickupLongitude;
+  String pickupPin = '';
+  String pickupCity = '';
+
+  /// Sender entered on the Pickup details screen; empty when none was given.
+  String pickupContactName = '';
+  String pickupContactPhone = '';
+  double? dropLatitude;
+  double? dropLongitude;
+  String dropPin = '';
+  String dropCity = '';
+
+  // True once the user has EXPLICITLY picked a pickup location (via
+  // PickUpLoactionSave), as opposed to it just being their current GPS
+  // position. getCurrentLocation() checks this before overwriting
+  // anything, so a manual pick survives future HomeScreen loads/GPS
+  // refreshes.
+  bool hasManualPickupLocation = false;
+  bool hasManualDropLocation = false;
+
+  final TextEditingController pickupLocationController = TextEditingController(
+    text: "",
+  );
+  final TextEditingController dropLocationController = TextEditingController(
+    text: "",
+  );
+
+  final List<VehicleItem> vehicles = [
+    VehicleItem(
+      title: "Cycle",
+      capacity: "Up to 5 kg",
+      icon: Icons.directions_bike,
+    ),
+    VehicleItem(
+      title: "Bike",
+      capacity: "Up to 30 kg",
+      icon: Icons.two_wheeler,
+    ),
+    VehicleItem(
+      title: "Ace",
+      capacity: "Up to 750 kg",
+      icon: Icons.local_shipping,
+    ),
+    VehicleItem(
+      title: "Pickup",
+      capacity: "Up to 1500 kg",
+      icon: Icons.local_shipping_outlined,
+    ),
+    VehicleItem(
+      title: "Truck",
+      capacity: "2500 to 11000 kg",
+      icon: Icons.directions_bike,
+    ),
+  ];
+
+  void selectVehicle(int index) {
+    _selectedVehicleIndex = index;
+    notifyListeners();
+  }
+
+  void prepareStopEditor() {
+    var changed = false;
+    while (_routeStops.length < 2) {
+      _routeStops.add(RouteStop(id: _nextStopId++));
+      changed = true;
+    }
+    if (changed) notifyListeners();
+  }
+
+  void addRouteStop() {
+    if (_routeStops.length >= maximumStops) return;
+    _routeStops.add(RouteStop(id: _nextStopId++));
+    notifyListeners();
+  }
+
+  void updateRouteStop(
+    int id, {
+    required String address,
+    required double latitude,
+    required double longitude,
+    String pin = '',
+    String name = '',
+    String phone = '',
+    String city = '',
+  }) {
+    final index = _routeStops.indexWhere((stop) => stop.id == id);
+    if (index == -1) return;
+    _routeStops[index] = _routeStops[index].copyWith(
+      address: address,
+      latitude: latitude,
+      longitude: longitude,
+      pin: pin,
+      name: name,
+      phone: phone,
+      city: city,
+    );
+    notifyListeners();
+  }
+
+  void removeRouteStop(int id) {
+    _routeStops.removeWhere((stop) => stop.id == id);
+    notifyListeners();
+  }
+
+  void reorderRouteStops(int oldIndex, int newIndex) {
+    final stop = _routeStops.removeAt(oldIndex);
+    _routeStops.insert(newIndex, stop);
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    pickupLocationController.dispose();
+    dropLocationController.dispose();
+    super.dispose();
+  }
+
+  Future<void> loadUserDetails() async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final response = await _apiService.get(
+        ApiEndpoints.getUserDetails,
+        requiresAuth: true,
+      );
+      _user = UserModel.fromJson(response["data"]);
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  // Called from PickUpLoactionSave's submit handler once the form
+  // validates successfully. Writes straight into the same controller
+  // RouteSelectorCard's pickup field already displays, so the UI
+  // updates the moment we're back on HomeScreen - no extra plumbing
+  // needed in HomeScreen or RouteSelectorCard.
+  void setPickupLocation({
+    required String address,
+    required double latitude,
+    required double longitude,
+    String pin = '',
+    String city = '',
+    String contactName = '',
+    String contactPhone = '',
+  }) {
+    pickupLocationController.text = address;
+    pickupLatitude = latitude;
+    pickupLongitude = longitude;
+    pickupPin = pin;
+    pickupCity = city;
+    pickupContactName = contactName.trim();
+    pickupContactPhone = contactPhone.trim();
+    hasManualPickupLocation = true;
+    currentLocationError = null;
+    notifyListeners();
+  }
+
+  /// Sets the final drop location shown by [RouteSelectorCard].
+  ///
+  /// DropLoactionSave calls this after its detail form is submitted so Home
+  /// displays the completed address and retains route metadata for pricing.
+  void setDropLocation({
+    required String address,
+    required double latitude,
+    required double longitude,
+    String pin = '',
+    String city = '',
+  }) {
+    dropLocationController.text = address;
+    dropLatitude = latitude;
+    dropLongitude = longitude;
+    dropPin = pin;
+    dropCity = city;
+    hasManualDropLocation = true;
+    notifyListeners();
+  }
+
+  // Optional: lets you add a "use my current location" reset action
+  // somewhere later if you want one. Not required for the current ask.
+  void clearAcceptedDraft() {
+    dropLocationController.clear();
+    dropLatitude = null;
+    dropLongitude = null;
+    dropPin = '';
+    dropCity = '';
+    hasManualDropLocation = false;
+    _routeStops.clear();
+    notifyListeners();
+  }
+
+  void clearManualPickupLocation() {
+    hasManualPickupLocation = false;
+    notifyListeners();
+  }
+
+  Future<bool> getCurrentLocation() async {
+    // Don't let a GPS refresh clobber a location the user picked by
+    // hand in PickUpLoactionSave.
+    if (hasManualPickupLocation) return true;
+    if (isLocatingPickup) return false;
+
+    isLocatingPickup = true;
+    currentLocationError = null;
+    currentLocationIssue = null;
+    notifyListeners();
+    try {
+      final location = await _currentLocationService.resolve();
+      if (hasManualPickupLocation) return true;
+
+      AppLogger.debug(
+        'Home current pickup: ${location.latitude}, ${location.longitude}',
+      );
+      pickupLocationController.text = location.address;
+      pickupLatitude = location.latitude;
+      pickupLongitude = location.longitude;
+      pickupCity = location.city;
+      pickupPin = location.pin;
+      return true;
+    } on CurrentLocationException catch (error) {
+      currentLocationError = error.message;
+      currentLocationIssue = error.issue;
+      AppLogger.debug('Home current location unavailable: ${error.message}');
+      return false;
+    } catch (e) {
+      currentLocationError =
+          'Unable to detect your current location. Please try again.';
+      AppLogger.debug('Home current location unavailable: $e');
+      return false;
+    } finally {
+      isLocatingPickup = false;
+      notifyListeners();
+    }
+  }
+
+  /// GPS-button action on the From field.
+  ///
+  /// An explicit tap always means "use where I am now", so it replaces a
+  /// hand-picked pickup. When Location Services are off (or the permission is
+  /// permanently denied) the matching system settings screen is opened; Home
+  /// retries via [retryCurrentLocationIfNeeded] once the app resumes.
+  Future<bool> useCurrentLocation() async {
+    if (isLocatingPickup) return false;
+    hasManualPickupLocation = false;
+    final resolved = await getCurrentLocation();
+    final issue = currentLocationIssue;
+    if (!resolved &&
+        (issue == CurrentLocationIssue.serviceOff ||
+            issue == CurrentLocationIssue.permissionDeniedForever)) {
+      await _currentLocationService.openSettingsFor(issue!);
+    }
+    return resolved;
+  }
+
+  /// Retries detection after the customer returns to the app (for example
+  /// from Settings), but only while the last attempt failed and no pickup was
+  /// chosen by hand.
+  ///
+  /// Only checks the current state (never prompts): asking for a permission
+  /// pauses and resumes the app, which would call this again and loop.
+  Future<void> retryCurrentLocationIfNeeded() async {
+    if (currentLocationError == null ||
+        hasManualPickupLocation ||
+        isLocatingPickup) {
+      return;
+    }
+    if (!await _currentLocationService.isReady()) return;
+    if (currentLocationError == null || hasManualPickupLocation) return;
+    await getCurrentLocation();
+  }
+}

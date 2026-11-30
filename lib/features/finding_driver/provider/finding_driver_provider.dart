@@ -1,0 +1,1884 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:socket_io_client/socket_io_client.dart' as io;
+
+import '../../../core/constants/api_endpoints.dart';
+import '../../../core/services/api_service.dart';
+import '../../../core/services/auth_session_manager.dart';
+import '../../../core/services/current_location_service.dart';
+import '../../../core/services/push/status_notifier.dart';
+import '../../../core/services/shared_preferences.dart';
+import '../../../core/utils/app_logger.dart';
+import '../../../core/utlis/eta_format.dart';
+import '../../fare estimation/model/pricing_estimate_response.dart';
+import '../../chat/model/trip_chat_message.dart';
+import '../../livetracking/utils/pickup_arrival.dart';
+import '../../../core/services/api_error_message.dart';
+
+enum CustomerBookingStage {
+  idle,
+  booked,
+  assigned,
+  inTransit,
+  delivered,
+  cancelled,
+}
+
+class FindingDriverProvider extends ChangeNotifier {
+  FindingDriverProvider({
+    ApiService? apiService,
+    CurrentLocationService currentLocationService =
+        const CurrentLocationService(),
+  }) : _apiService = apiService ?? ApiService(),
+       _currentLocationService = currentLocationService;
+
+  final ApiService _apiService;
+  final CurrentLocationService _currentLocationService;
+
+  String _distanceLeft = "--";
+  String _etaTime = "--";
+  String _timeLeft = "--";
+  int? _etaMinutes;
+  DateTime? _etaArrival;
+
+  /// When the server last sent its own ETA / remaining distance. While
+  /// recent, they win over estimates the app makes from the road route.
+  DateTime? _serverEtaAt;
+  DateTime? _serverDistanceAt;
+  static const _serverMetricsFreshFor = Duration(minutes: 1);
+  bool get hasFreshServerEta => _isFresh(_serverEtaAt);
+  bool get hasFreshServerDistance => _isFresh(_serverDistanceAt);
+  static bool _isFresh(DateTime? at) =>
+      at != null && DateTime.now().difference(at) < _serverMetricsFreshFor;
+  bool _isSearching = true;
+
+  /// How long drivers get to accept before the Finding Driver bar is full.
+  static const driverAcceptWindow = Duration(minutes: 3);
+  DateTime? _searchStartedAt;
+  io.Socket? _socket;
+  bool _isConnecting = false;
+  bool _isSocketConnected = false;
+  String? _socketError;
+  int? _customerId;
+  String? _socketId;
+  String? _loadId;
+  String? _shiftingBookingId;
+  String? _shiftingMoveType;
+  int? _tripId;
+  String? _bookingStatus;
+  String? _uiStatus;
+  int _step = 0;
+  Map<String, dynamic>? _progress;
+  Map<String, dynamic>? _assignedDriver;
+  Map<String, dynamic>? _assignedVehicle;
+  Map<String, dynamic>? _tripLocation;
+
+  /// When the current [_tripLocation] arrived, so a polled trip snapshot
+  /// never replaces a newer socket position.
+  DateTime? _tripLocationAt;
+
+  /// Server `recordedAt` of the current position; older pings are ignored.
+  DateTime? _tripLocationRecordedAt;
+
+  /// `/realtime` Socket.IO namespace (customer V2 live tracking): the
+  /// backend publishes `trip:location`, `eta:update` and `trip:status` here,
+  /// not on `/customer`.
+  io.Socket? _realtimeSocket;
+  bool _isRealtimeConnected = false;
+  bool get isRealtimeConnected => _isRealtimeConnected;
+
+  /// When the shown driver position was recorded (server `recordedAt` /
+  /// `trackingUpdatedAt`, else when it arrived), or null without one.
+  DateTime? get driverLocationUpdatedAt =>
+      _tripLocationRecordedAt ?? _tripLocationAt;
+
+  /// Pickup arrival of the tracked trip; kept here so the free wait does not
+  /// restart when Live Tracking is reopened.
+  final PickupArrivalTracker pickupArrival = PickupArrivalTracker();
+
+  /// Called after `/realtime` (re)connects, so screens reload the REST
+  /// snapshot as the handoff asks.
+  VoidCallback? onRealtimeReconnected;
+  bool _podUploaded = false;
+  String? _paymentStatus;
+
+  /// Trips whose payment the server reported as collected.
+  final Set<int> _paymentCollectedTripIds = {};
+  bool? _pickupOtpRequired;
+  bool? _deliveryOtpRequired;
+
+  /// Drop (delivery) OTP the customer shares with the driver at drop, and
+  /// the trip it belongs to. Filled from any customer socket event or trip
+  /// snapshot that carries it (see [deliveryOtpFrom]).
+  String? _deliveryOtp;
+  int? _deliveryOtpTripId;
+  PricingEstimateResponse? _estimate;
+  PricingRoute? _shiftingRoute;
+
+  /// Route with the drop the customer changed from Live Tracking.
+  PricingRoute? _routeOverride;
+  bool _isCancelling = false;
+  bool _cancelledByCustomer = false;
+  String? _bookingVehicleClass;
+  String? _bookingVehicleName;
+  String? _bookingSenderName;
+  String? _bookingSenderPhone;
+  String? _bookingReceiverName;
+  String? _bookingReceiverPhone;
+  Map<String, dynamic>? _loadDetails;
+  bool _isChangingDrop = false;
+  String? _bookingActionError;
+  bool _isSendingSos = false;
+  String? _sosError;
+  final List<TripChatMessage> _chatMessages = [];
+  int? _joinedChatTripId;
+  bool _isJoiningChat = false;
+  bool _isSendingChat = false;
+  String? _chatError;
+
+  // Getters
+  String get distanceLeft => _distanceLeft;
+  String get etaTime => _etaTime;
+  String get timeLeft => _timeLeft;
+  bool get isSearching => _isSearching;
+
+  /// When the current driver search began (set by `prepareBooking` /
+  /// `prepareShiftingBooking`); drives the 3-minute acceptance countdown.
+  DateTime? get searchStartedAt => _searchStartedAt;
+
+  /// Starts the acceptance countdown now if no search start is recorded.
+  void markSearchStarted() => _searchStartedAt ??= DateTime.now();
+  bool get isConnecting => _isConnecting;
+  bool get isSocketConnected => _isSocketConnected;
+  String? get socketError => _socketError;
+  int? get customerId => _customerId;
+  String? get socketId => _socketId;
+  String? get loadId => _loadId;
+  String? get shiftingBookingId => _shiftingBookingId;
+  String? get shiftingMoveType => _shiftingMoveType;
+  int? get tripId => _tripId;
+  String? get bookingStatus => _bookingStatus;
+  String? get uiStatus => _uiStatus;
+  int get step => _step;
+  Map<String, dynamic>? get progress => _progress;
+  Map<String, dynamic>? get assignedDriver => _assignedDriver;
+  Map<String, dynamic>? get assignedVehicle => _assignedVehicle;
+  Map<String, dynamic>? get tripLocation => _tripLocation;
+  bool get podUploaded => _podUploaded;
+  String? get paymentStatus => _paymentStatus;
+
+  /// Whether `payment.collected` arrived for [tripId].
+  bool isPaymentCollected(int? tripId) =>
+      _paymentCollectedTripIds.contains(tripId);
+  bool? get pickupOtpRequired => _pickupOtpRequired;
+  bool? get deliveryOtpRequired => _deliveryOtpRequired;
+
+  /// The drop OTP for [tripId], or null when none is known for that trip.
+  String? deliveryOtpForTrip(int? tripId) =>
+      tripId != null && tripId == _deliveryOtpTripId ? _deliveryOtp : null;
+  PricingEstimateResponse? get estimate => _estimate;
+  PricingRoute? get trackingRoute =>
+      _routeOverride ?? _shiftingRoute ?? _estimate?.route;
+  bool get isCancelling => _isCancelling;
+
+  /// True once this app cancelled the current booking, so screens can tell
+  /// that apart from a cancel by the driver or the server.
+  bool get cancelledByCustomer => _cancelledByCustomer;
+  bool get isChangingDrop => _isChangingDrop;
+
+  /// Server/user message from the last cancel or change-drop attempt.
+  String? get bookingActionError => _bookingActionError;
+
+  /// Booking facts the app already knows before a trip exists (Order
+  /// details while searching).
+  String? get bookingVehicleClass => _bookingVehicleClass;
+  String? get bookingVehicleName => _bookingVehicleName;
+  String? get bookingSenderName => _bookingSenderName;
+  String? get bookingSenderPhone => _bookingSenderPhone;
+  String? get bookingReceiverName => _bookingReceiverName;
+  String? get bookingReceiverPhone => _bookingReceiverPhone;
+
+  /// Last `GET /loads/{loadId}` payload for the current booking.
+  Map<String, dynamic>? get loadDetails => _loadDetails;
+
+  static const _referenceKeys = [
+    'bookingReference',
+    'orderNumber',
+    'bookingNumber',
+    'loadNumber',
+    'referenceNumber',
+    'displayId',
+    'orderId',
+  ];
+
+  static String? _referenceIn(Map<String, dynamic>? data) {
+    for (final key in _referenceKeys) {
+      final value = data?[key]?.toString().trim() ?? '';
+      if (value.isNotEmpty) return value;
+    }
+    return null;
+  }
+
+  /// The order reference the server sent with the current trip.
+  String? _tripReference;
+  int? _tripReferenceTripId;
+
+  /// Order reference for headers, the same before and after a driver is
+  /// assigned: the server's own number, otherwise a short load id, and the
+  /// trip number only when no load is known.
+  String get orderLabel {
+    final reference =
+        _referenceIn(_loadDetails) ??
+        (_tripReferenceTripId == _tripId ? _tripReference : null);
+    if (reference != null) return reference;
+    final loadId = _loadId ?? '';
+    if (loadId.isEmpty) return _tripId == null ? '' : 'TRIP-$_tripId';
+    final short = loadId.replaceAll('-', '');
+    return '#${(short.length > 8 ? short.substring(0, 8) : short).toUpperCase()}';
+  }
+
+  /// Office drops need building details (floor, lift, access time), so the
+  /// menu cannot change them.
+  bool get canChangeDrop => _shiftingMoveType != 'office';
+
+  /// The customer can cancel until the driver reaches the pickup. From
+  /// "arrived" onward (loading, in transit, drop, delivered) cancelling is
+  /// not allowed; cancelled/idle trips have nothing to cancel either.
+  bool get canCancel {
+    const blocked = {
+      'arrived',
+      'at_pickup',
+      'loading',
+      'picked_up',
+      'in_transit',
+      'at_stop',
+      'arrived_at_drop',
+      'at_drop',
+      'reached_destination',
+      'unloading',
+      'completed',
+      'delivered',
+      'cancelled',
+    };
+    if (blocked.contains(_bookingStatus?.toLowerCase())) return false;
+    return bookingStage != CustomerBookingStage.inTransit &&
+        bookingStage != CustomerBookingStage.delivered &&
+        bookingStage != CustomerBookingStage.cancelled;
+  }
+
+  bool get isSendingSos => _isSendingSos;
+  String? get sosError => _sosError;
+  List<TripChatMessage> get chatMessages => List.unmodifiable(_chatMessages);
+  int? get joinedChatTripId => _joinedChatTripId;
+  bool get isJoiningChat => _isJoiningChat;
+  bool get isSendingChat => _isSendingChat;
+  String? get chatError => _chatError;
+  bool get isChatClosed =>
+      bookingStage == CustomerBookingStage.delivered ||
+      bookingStage == CustomerBookingStage.cancelled ||
+      const {'completed', 'cancelled'}.contains(_bookingStatus?.toLowerCase());
+  String? get pickupAddress => trackingRoute?.pickup.address;
+  String? get dropAddress => trackingRoute?.drop.address;
+
+  /// Ordered intermediate stops of the active route (empty for single drop).
+  List<PricingLocation> get routeStops => trackingRoute?.stops ?? const [];
+  double? get pickupLatitude => trackingRoute?.pickup.lat;
+  double? get pickupLongitude => trackingRoute?.pickup.lng;
+  double? get dropLatitude => trackingRoute?.drop.lat;
+  double? get dropLongitude => trackingRoute?.drop.lng;
+  CustomerBookingStage get bookingStage => switch (_uiStatus) {
+    'booked' => CustomerBookingStage.booked,
+    'assigned' => CustomerBookingStage.assigned,
+    'in_transit' => CustomerBookingStage.inTransit,
+    'delivered' => CustomerBookingStage.delivered,
+    'cancelled' => CustomerBookingStage.cancelled,
+    _ => CustomerBookingStage.idle,
+  };
+  String get statusLabel => switch (_bookingStatus?.toLowerCase()) {
+    'driver_arriving' || 'arriving_pickup' => 'Driver arriving at pickup',
+    'arrived' || 'at_pickup' => 'Driver arrived at pickup',
+    'loading' => 'Loading shipment',
+    'picked_up' => 'Shipment picked up',
+    'at_stop' => 'Driver at a stop',
+    'arrived_at_drop' ||
+    'at_drop' ||
+    'reached_destination' => 'Driver arrived at drop location',
+    'unloading' => 'Unloading shipment',
+    _ => switch (bookingStage) {
+      CustomerBookingStage.booked => 'Finding driver',
+      CustomerBookingStage.assigned => 'Driver assigned',
+      CustomerBookingStage.inTransit => 'Shipment in transit',
+      CustomerBookingStage.delivered => 'Shipment delivered',
+      CustomerBookingStage.cancelled => 'Booking cancelled',
+      CustomerBookingStage.idle => 'Connecting to driver network',
+    },
+  };
+  double? get driverLatitude => _asDouble(_tripLocation?['latitude']);
+  double? get driverLongitude => _asDouble(_tripLocation?['longitude']);
+  double? get driverHeading => _asDouble(_tripLocation?['heading']);
+  int? get etaMinutes => _etaMinutes;
+
+  /// Estimated arrival as "~15 min", or null before a route ETA is known.
+  String? get etaApprox =>
+      _etaMinutes == null ? null : EtaFormat.approxMinutes(_etaMinutes!);
+
+  /// Estimated arrival window as "ETA 3:40–3:50 PM", or null when unknown.
+  String? get etaWindowLabel => _etaArrival == null
+      ? null
+      : EtaFormat.windowLabel(_etaArrival!, now: DateTime.now());
+
+  /// Selects the shifting booking whose customer events should drive the UI.
+  /// Calling this before the find-driver REST request also clears driver data
+  /// left by a previous standard or shifting booking.
+  void prepareShiftingBooking(
+    String bookingId,
+    String moveType, {
+    PricingRoute? route,
+  }) {
+    _shiftingBookingId = bookingId;
+    _shiftingMoveType = moveType;
+    _estimate = null;
+    _shiftingRoute = route;
+    _routeOverride = null;
+    _cancelledByCustomer = false;
+    _bookingVehicleClass = null;
+    _bookingVehicleName = null;
+    _bookingSenderName = null;
+    _bookingSenderPhone = null;
+    _bookingReceiverName = null;
+    _bookingReceiverPhone = null;
+    _loadDetails = null;
+    _loadId = null;
+    _tripId = null;
+    _tripLocationRecordedAt = null;
+    _serverEtaAt = null;
+    _serverDistanceAt = null;
+    _deliveryOtp = null;
+    _deliveryOtpTripId = null;
+    _paymentStatus = null;
+    _assignedDriver = null;
+    _assignedVehicle = null;
+    _bookingStatus = 'searching_driver';
+    _uiStatus = 'booked';
+    _isSearching = true;
+    _searchStartedAt = DateTime.now();
+    _socketError = null;
+    notifyListeners();
+  }
+
+  /// Refreshes shifting state from the customer booking endpoint.
+  ///
+  /// Home normally advances through socket events. Office currently publishes
+  /// assignment only, so live tracking polls this endpoint for later statuses.
+  Future<bool> refreshShiftingBooking() async {
+    final bookingId = _shiftingBookingId;
+    if (bookingId == null || bookingId.isEmpty) return false;
+    try {
+      final response = await _apiService.get(
+        ApiEndpoints.shiftingBooking(bookingId),
+        requiresAuth: true,
+      );
+      applyShiftingSnapshot(response);
+      return true;
+    } catch (error) {
+      AppLogger.debug('Unable to refresh shifting booking $bookingId: $error');
+      return false;
+    }
+  }
+
+  /// Applies a shifting REST response using the same lifecycle state as socket
+  /// events. Public for contract tests and reconnect recovery.
+  void applyShiftingSnapshot(dynamic response) {
+    final root = _data(response);
+    final booking =
+        _firstMap([
+          root['booking'],
+          root['shiftingBooking'],
+          root['data'],
+          root,
+        ]) ??
+        root;
+    final eventBookingId =
+        booking['bookingId']?.toString() ?? booking['id']?.toString();
+    if (_shiftingBookingId != null &&
+        eventBookingId != null &&
+        eventBookingId != _shiftingBookingId) {
+      return;
+    }
+
+    _shiftingBookingId = eventBookingId ?? _shiftingBookingId;
+    _bookingStatus = booking['status']?.toString() ?? _bookingStatus;
+    _tripId =
+        _firstInt([
+          booking['tripId'],
+          booking['activeTripId'],
+          _map(booking['trip'])?['id'],
+          _map(booking['activeTrip'])?['id'],
+        ]) ??
+        _tripId;
+    _applyShiftingRoute(booking);
+    _applyShiftingParticipants(booking);
+    _applyShiftingStatus(_bookingStatus);
+    _recordEvent('shifting:booking_refresh', booking);
+  }
+
+  /// `POST /trips/{id}/sos` with the [category] the customer confirmed and
+  /// their current location.
+  Future<bool> sendSos({int? tripId, required String category}) async {
+    final activeTripId = tripId ?? _tripId;
+    if (activeTripId == null) {
+      _sosError = 'No active trip is available for this SOS alert.';
+      notifyListeners();
+      return false;
+    }
+    if (_isSendingSos) return false;
+
+    _isSendingSos = true;
+    _sosError = null;
+    notifyListeners();
+    try {
+      final location = await _currentLocationService.resolve();
+      await _apiService.post(ApiEndpoints.tripSos(activeTripId), {
+        'category': category,
+        'latitude': location.latitude,
+        'longitude': location.longitude,
+      }, requiresAuth: true);
+      return true;
+    } on ApiException catch (error) {
+      _sosError = error.message;
+      return false;
+    } on CurrentLocationException catch (error) {
+      _sosError = error.message;
+      return false;
+    } catch (error) {
+      _sosError = userFacingError(error);
+      return false;
+    } finally {
+      _isSendingSos = false;
+      notifyListeners();
+    }
+  }
+
+  void prepareBooking(
+    PricingEstimateResponse estimate, {
+    String? vehicleClass,
+    String? vehicleName,
+    String? receiverName,
+    String? receiverPhone,
+    String? senderName,
+    String? senderPhone,
+  }) {
+    _estimate = estimate;
+    _bookingSenderName = _blankToNull(senderName);
+    _bookingSenderPhone = _blankToNull(senderPhone);
+    _bookingVehicleClass = vehicleClass;
+    _bookingVehicleName = vehicleName;
+    _bookingReceiverName = _blankToNull(receiverName);
+    _bookingReceiverPhone = _blankToNull(receiverPhone);
+    _loadDetails = null;
+    // A new search: forget the previous booking's ids and route so Cancel
+    // never targets an older load.
+    _shiftingBookingId = null;
+    _shiftingMoveType = null;
+    _shiftingRoute = null;
+    _routeOverride = null;
+    _cancelledByCustomer = false;
+    _loadId = null;
+    _tripId = null;
+    _tripLocationRecordedAt = null;
+    _serverEtaAt = null;
+    _serverDistanceAt = null;
+    _deliveryOtp = null;
+    _deliveryOtpTripId = null;
+    _paymentStatus = null;
+    // A fresh search, also after a cancel / Get Another Driver: searching
+    // state, no driver yet, and a restarted 3-minute acceptance countdown.
+    _assignedDriver = null;
+    _assignedVehicle = null;
+    _bookingStatus = 'searching_driver';
+    _uiStatus = 'booked';
+    _isSearching = true;
+    _socketError = null;
+    _searchStartedAt = DateTime.now();
+    final distanceKm = estimate.route.estimatedDistanceKm;
+    final fallbackDuration = distanceKm <= 0
+        ? Duration.zero
+        : Duration(minutes: ((distanceKm / 30) * 60).ceil().clamp(1, 24 * 60));
+    _applyRouteMetrics(distanceKm: distanceKm, duration: fallbackDuration);
+    notifyListeners();
+  }
+
+  void updateRouteMetrics({double? distanceKm, Duration? duration}) {
+    if (distanceKm == null && duration == null) return;
+    _applyRouteMetrics(distanceKm: distanceKm, duration: duration);
+    notifyListeners();
+  }
+
+  void _applyRouteMetrics({double? distanceKm, Duration? duration}) {
+    if (distanceKm != null && distanceKm >= 0) {
+      _distanceLeft = formatDistance(distanceKm);
+    }
+    if (duration != null && !duration.isNegative) {
+      _etaMinutes = (duration.inSeconds / 60).ceil();
+      _timeLeft = _formatDurationLeft(duration);
+      _etaArrival = DateTime.now().add(duration);
+      _etaTime = DateFormat('hh:mm a').format(_etaArrival!);
+    }
+  }
+
+  Future<bool> connect() async {
+    if (_socket?.connected == true && _isSocketConnected) return true;
+    if (_isConnecting) {
+      for (var attempt = 0; attempt < 50 && _isConnecting; attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      return _isSocketConnected;
+    }
+
+    final token = await AppPreferences.getAccessToken();
+    if (token == null || token.isEmpty) {
+      _socketError = 'Customer access token not found';
+      notifyListeners();
+      return false;
+    }
+
+    _isConnecting = true;
+    _socketError = null;
+    notifyListeners();
+    final authenticated = Completer<bool>();
+
+    _socket?.dispose();
+    final socket = io.io(
+      ApiEndpoints.customerSocket,
+      io.OptionBuilder()
+          .setTransports(['websocket'])
+          .setExtraHeaders({'Authorization': 'Bearer $token'})
+          .setAuth({'token': token})
+          .enableReconnection()
+          .enableForceNewConnection()
+          .disableAutoConnect()
+          .build(),
+    );
+    _socket = socket;
+
+    socket.onConnect((_) {
+      AppLogger.debug('Customer socket transport connected');
+    });
+    socket.on('connected', (payload) {
+      final data = _data(payload);
+      _socketId = data['socketId']?.toString();
+      _customerId = _asInt(data['customerId']);
+      _isSocketConnected = true;
+      _isConnecting = false;
+      _socketError = null;
+      AppLogger.pretty('Customer socket connected', data);
+      if (!authenticated.isCompleted) authenticated.complete(true);
+      notifyListeners();
+    });
+    socket.on(
+      'pong',
+      (payload) => AppLogger.pretty('Customer socket pong', payload),
+    );
+    socket.on(
+      'booking:status',
+      (payload) => handleServerEvent('booking:status', payload),
+    );
+    socket.on(
+      'driver:assigned',
+      (payload) => handleServerEvent('driver:assigned', payload),
+    );
+    socket.on(
+      'trip:status',
+      (payload) => handleServerEvent('trip:status', payload),
+    );
+    socket.on(
+      'trip:location',
+      (payload) => handleServerEvent('trip:location', payload),
+    );
+    socket.on(
+      'delivery:otp',
+      (payload) => handleServerEvent('delivery:otp', payload),
+    );
+    socket.on(
+      'payment.collected',
+      (payload) => handleServerEvent('payment.collected', payload),
+    );
+    for (final event in const [
+      'home-shifting:searching_driver',
+      'home-shifting:no_driver_found',
+      'home-shifting:driver_assigned',
+      'home-shifting:status',
+      'home-shifting:cancelled',
+      'shifting:driver_assigned',
+      'shifting:status',
+    ]) {
+      socket.on(event, (payload) => handleServerEvent(event, payload));
+    }
+    socket.on('pod:uploaded', _onPodUploaded);
+    socket.on('payment:status', _onPaymentStatus);
+    for (final event in const [
+      'chat:joined',
+      'chat:message',
+      'chat:read',
+      'chat:join:ack',
+      'chat:send:ack',
+      'chat:read:ack',
+    ]) {
+      socket.on(event, (payload) => handleChatEvent(event, payload));
+    }
+    socket.onAny(_notifyStatus);
+    socket.on('error', (payload) => _onSocketError(payload, authenticated));
+    socket.onConnectError((payload) => _onSocketError(payload, authenticated));
+    socket.onError((payload) => _onSocketError(payload, authenticated));
+    socket.onDisconnect((reason) {
+      _isSocketConnected = false;
+      _isConnecting = false;
+      AppLogger.debug('Customer socket disconnected: $reason');
+      notifyListeners();
+    });
+
+    socket.connect();
+    _connectRealtime(token);
+    try {
+      return await authenticated.future.timeout(const Duration(seconds: 10));
+    } on TimeoutException {
+      _isConnecting = false;
+      _socketError = 'Customer socket connection timed out';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Joins `/realtime` with the customer token. The customer is put in their
+  /// private room automatically; events are filtered by trip in the
+  /// handlers. Safe to call again (reconnects with the new token).
+  void _connectRealtime(String token) {
+    _realtimeSocket?.dispose();
+    final realtime = io.io(
+      ApiEndpoints.realtimeSocket,
+      io.OptionBuilder()
+          .setTransports(['websocket'])
+          .setExtraHeaders({'Authorization': 'Bearer $token'})
+          .setAuth({'token': token})
+          .enableReconnection()
+          .enableForceNewConnection()
+          .disableAutoConnect()
+          .build(),
+    );
+    _realtimeSocket = realtime;
+    realtime.on('connected', (_) {
+      _isRealtimeConnected = true;
+      AppLogger.debug('Realtime socket connected');
+      notifyListeners();
+      // REST snapshot on every (re)connect, so nothing missed while offline
+      // is lost.
+      onRealtimeReconnected?.call();
+    });
+    realtime.onDisconnect((reason) {
+      _isRealtimeConnected = false;
+      AppLogger.debug('Realtime socket disconnected: $reason');
+      notifyListeners();
+    });
+    for (final event in const [
+      'trip:location',
+      'eta:update',
+      'trip:status',
+      'delivery:otp',
+      'payment.collected',
+    ]) {
+      realtime.on(event, (payload) => handleRealtimeEvent(event, payload));
+    }
+    realtime.onAny(_notifyStatus);
+    realtime.connect();
+  }
+
+  /// Every event on either socket may deserve a phone notification, including
+  /// events this provider keeps no state for.
+  void _notifyStatus(dynamic event, [dynamic payload]) =>
+      unawaited(StatusNotifier.instance.socketEvent('$event', payload));
+
+  /// `/realtime` events (V2 live tracking). Each is applied only for the
+  /// trip being tracked (the customer room can carry other trips), and
+  /// out-of-order location pings are ignored by `recordedAt`.
+  void handleRealtimeEvent(String event, dynamic payload) {
+    // Kept for any of the customer's trips, so it does its own matching.
+    if (event == 'payment.collected') return _onPaymentCollected(payload);
+    final data = _data(payload);
+    final tripId = _asInt(data['tripId']);
+    if (tripId == null || (_tripId != null && tripId != _tripId)) return;
+    switch (event) {
+      case 'trip:location':
+        final recordedAt = DateTime.tryParse(
+          data['recordedAt']?.toString() ?? '',
+        );
+        if (recordedAt != null &&
+            _tripLocationRecordedAt != null &&
+            recordedAt.isBefore(_tripLocationRecordedAt!)) {
+          return;
+        }
+        _onTripLocation(payload);
+        if (recordedAt != null) {
+          _tripLocationRecordedAt = recordedAt.toLocal();
+        }
+        _applyEta(data);
+        notifyListeners();
+      case 'eta:update':
+        _applyEta(data);
+        _recordEvent('eta:update', data);
+      case 'trip:status':
+        _onTripStatus(payload);
+      case 'delivery:otp':
+        _onDeliveryOtp(payload);
+    }
+  }
+
+  /// ETA from `estimatedArrivalAt` (preferred) or `etaMinutes`.
+  void _applyEta(Map<String, dynamic> data) {
+    final arrival = DateTime.tryParse(
+      data['estimatedArrivalAt']?.toString() ?? '',
+    )?.toLocal();
+    final minutes = _asInt(data['etaMinutes']);
+    final duration = arrival != null
+        ? arrival.difference(DateTime.now())
+        : minutes == null
+        ? null
+        : Duration(minutes: minutes);
+    if (duration == null) return;
+    _serverEtaAt = DateTime.now();
+    _applyRouteMetrics(
+      duration: duration.isNegative ? Duration.zero : duration,
+    );
+  }
+
+  /// Loads `GET /api/v2/tracking/{tripId}` (latest position, ETA, status)
+  /// and applies it like a trip snapshot. Returns false on error.
+  Future<bool> refreshTrackingSnapshot(int tripId) async {
+    try {
+      final response = await _apiService.get(
+        ApiEndpoints.trackingSnapshot(tripId),
+        requiresAuth: true,
+      );
+      final data = _data(response);
+      if (data.isEmpty) return false;
+      applyTripSnapshot({...data, 'tripId': _asInt(data['tripId']) ?? tripId});
+      return true;
+    } catch (error) {
+      AppLogger.debug('Tracking snapshot failed for $tripId: $error');
+      return false;
+    }
+  }
+
+  /// Applies documented `/customer` server events to customer lifecycle state.
+  /// Public so socket payload mapping can be covered without a live backend.
+  void handleServerEvent(String event, dynamic payload) {
+    switch (event) {
+      case 'booking:status':
+        _onBookingStatus(payload);
+        break;
+      case 'driver:assigned':
+        _onDriverAssigned(payload);
+        break;
+      case 'trip:status':
+        _onTripStatus(payload);
+        break;
+      case 'trip:location':
+        _onTripLocation(payload);
+        break;
+      case 'delivery:otp':
+        _onDeliveryOtp(payload);
+        break;
+      case 'payment.collected':
+        _onPaymentCollected(payload);
+        break;
+      case 'home-shifting:searching_driver':
+      case 'home-shifting:no_driver_found':
+      case 'home-shifting:driver_assigned':
+      case 'home-shifting:status':
+      case 'home-shifting:cancelled':
+      case 'shifting:driver_assigned':
+      case 'shifting:status':
+        _onShiftingEvent(event, payload);
+        break;
+      default:
+        AppLogger.debug('Unhandled customer socket event: $event');
+    }
+  }
+
+  Future<bool> joinChat(int tripId) async {
+    _chatError = null;
+    if (isChatClosed) {
+      _chatError = 'Trip chat is closed.';
+      notifyListeners();
+      return false;
+    }
+    if (!await connect() || _socket?.connected != true) {
+      _chatError = _socketError ?? 'Unable to connect to trip chat.';
+      notifyListeners();
+      return false;
+    }
+    if (_joinedChatTripId != tripId) {
+      _chatMessages.clear();
+      _joinedChatTripId = null;
+    }
+    _isJoiningChat = true;
+    notifyListeners();
+    _socket!.emit('chat:join', {'tripId': tripId});
+    return true;
+  }
+
+  Future<bool> sendChatMessage(int tripId, String value) async {
+    final message = value.trim();
+    if (message.isEmpty || _isSendingChat) return false;
+    if (isChatClosed) {
+      _chatError = 'Trip chat is closed.';
+      notifyListeners();
+      return false;
+    }
+    if (_joinedChatTripId != tripId && !await joinChat(tripId)) return false;
+    final clientMessageId = 'customer-${DateTime.now().microsecondsSinceEpoch}';
+    _isSendingChat = true;
+    _chatError = null;
+    _chatMessages.add(
+      TripChatMessage(
+        id: clientMessageId,
+        tripId: tripId,
+        message: message,
+        senderRole: 'customer',
+        senderId: _customerId,
+        clientMessageId: clientMessageId,
+        createdAt: DateTime.now(),
+        pending: true,
+      ),
+    );
+    notifyListeners();
+    _socket!.emit('chat:send', {
+      'tripId': tripId,
+      'message': message,
+      'clientMessageId': clientMessageId,
+    });
+    return true;
+  }
+
+  void markChatMessageRead(int tripId, String messageId) {
+    if (messageId.isEmpty || _socket?.connected != true) return;
+    _socket!.emit('chat:read', {'tripId': tripId, 'messageId': messageId});
+  }
+
+  void handleChatEvent(String event, dynamic payload) {
+    final data = _data(payload);
+    final succeeded = data['success'] != false && data['status'] != false;
+    if (!succeeded) {
+      _chatError = data['message']?.toString() ?? 'Trip chat action failed.';
+    }
+    switch (event) {
+      case 'chat:joined':
+        _joinedChatTripId = _asInt(data['tripId']) ?? _joinedChatTripId;
+        _isJoiningChat = false;
+        _replaceChatHistory(data);
+        if (_joinedChatTripId != null) {
+          for (final message in _chatMessages.where(
+            (item) => !item.isMine(_customerId) && item.readAt == null,
+          )) {
+            if (message.id.isNotEmpty) {
+              markChatMessageRead(_joinedChatTripId!, message.id);
+            }
+          }
+        }
+        break;
+      case 'chat:message':
+        _isSendingChat = false;
+        final message = _chatMessage(data);
+        if (message != null) {
+          _upsertChatMessage(message);
+          final messageTripId = message.tripId ?? _joinedChatTripId;
+          if (!message.isMine(_customerId) &&
+              message.id.isNotEmpty &&
+              messageTripId != null) {
+            markChatMessageRead(messageTripId, message.id);
+          }
+        }
+        break;
+      case 'chat:read':
+        _applyReadReceipt(data);
+        break;
+      case 'chat:join:ack':
+        if (!succeeded) _isJoiningChat = false;
+        break;
+      case 'chat:send:ack':
+        _isSendingChat = false;
+        final message = _chatMessage(data);
+        if (message != null) _upsertChatMessage(message);
+        break;
+      case 'chat:read:ack':
+        break;
+    }
+    AppLogger.pretty('Customer socket $event', data);
+    notifyListeners();
+  }
+
+  void _replaceChatHistory(Map<String, dynamic> data) {
+    final raw = data['messages'] ?? data['recentMessages'] ?? data['history'];
+    if (raw is! List) return;
+    _chatMessages
+      ..clear()
+      ..addAll(
+        raw
+            .whereType<Map>()
+            .map((item) => TripChatMessage.fromJson(_map(item)!))
+            .where((message) => message.message.isNotEmpty),
+      );
+    _chatMessages.sort(
+      (a, b) =>
+          (a.createdAt ?? DateTime(0)).compareTo(b.createdAt ?? DateTime(0)),
+    );
+  }
+
+  TripChatMessage? _chatMessage(Map<String, dynamic> data) {
+    final source = _map(data['message']) ?? _map(data['chatMessage']) ?? data;
+    final message = TripChatMessage.fromJson(source);
+    return message.message.isEmpty ? null : message;
+  }
+
+  void _upsertChatMessage(TripChatMessage message) {
+    final index = _chatMessages.indexWhere(
+      (item) =>
+          (message.id.isNotEmpty && item.id == message.id) ||
+          (message.clientMessageId != null &&
+              item.clientMessageId == message.clientMessageId),
+    );
+    if (index == -1) {
+      _chatMessages.add(message);
+    } else {
+      _chatMessages[index] = message.copyWith(pending: false);
+    }
+  }
+
+  void _applyReadReceipt(Map<String, dynamic> data) {
+    final messageId = (data['messageId'] ?? data['id'] ?? '').toString();
+    final readAt =
+        DateTime.tryParse(data['readAt']?.toString() ?? '')?.toLocal() ??
+        DateTime.now();
+    final index = _chatMessages.indexWhere((item) => item.id == messageId);
+    if (index != -1) {
+      _chatMessages[index] = _chatMessages[index].copyWith(readAt: readAt);
+    }
+  }
+
+  void _onBookingStatus(dynamic payload) {
+    final data = _data(payload);
+    final loadId = data['loadId']?.toString();
+    final status = data['status']?.toString();
+    // An older booking being cancelled must not end the current one.
+    if (status?.toLowerCase() == 'cancelled' &&
+        loadId != null &&
+        _loadId != null &&
+        loadId != _loadId) {
+      return;
+    }
+    _loadId = loadId ?? _loadId;
+    _bookingStatus = status;
+    _uiStatus = data['uiStatus']?.toString() ?? _uiStatusForStatus(status);
+    _step = _asInt(data['step']) ?? _step;
+    _progress = _map(data['progress']);
+    _isSearching = _bookingStatus == 'searching_driver';
+    _recordEvent('booking:status', data);
+  }
+
+  void _onDriverAssigned(dynamic payload) {
+    final data = _data(payload);
+    _loadId = data['loadId']?.toString() ?? _loadId;
+    _tripId = _asInt(data['tripId']) ?? _tripId;
+    _bookingStatus = data['status']?.toString();
+    _uiStatus = data['uiStatus']?.toString();
+    _step = _asInt(data['step']) ?? _step;
+    _progress = _map(data['progress']);
+    _assignedDriver = _map(data['driver']);
+    _assignedVehicle = _map(data['vehicle']);
+    _pickupOtpRequired = _asBool(data['pickupOtpRequired']);
+    _deliveryOtpRequired = _asBool(data['deliveryOtpRequired']);
+    _isSearching = false;
+    _recordEvent('driver:assigned', data);
+  }
+
+  void _onTripStatus(dynamic payload) {
+    final data = _data(payload);
+    final eventTripId = _asInt(data['tripId']);
+    if (data['status']?.toString().trim().toLowerCase() == 'cancelled' &&
+        eventTripId != null &&
+        _tripId != null &&
+        eventTripId != _tripId) {
+      return;
+    }
+    _tripId = eventTripId ?? _tripId;
+    // Some backend versions include the delivery code directly with the
+    // reached_destination status instead of emitting a separate event.
+    _captureDeliveryOtp(data, _tripId);
+    _bookingStatus = data['status']?.toString().trim().toLowerCase();
+    final eventUiStatus = data['uiStatus']?.toString().trim().toLowerCase();
+    _uiStatus = eventUiStatus == null
+        ? _uiStatusForStatus(_bookingStatus)
+        : _uiStatusForStatus(eventUiStatus) ?? eventUiStatus;
+    _step = _asInt(data['step']) ?? _step;
+    _progress = _map(data['progress']) ?? _progress;
+    _pickupOtpRequired =
+        _asBool(data['pickupOtpRequired']) ?? _pickupOtpRequired;
+    _deliveryOtpRequired =
+        _asBool(data['deliveryOtpRequired']) ?? _deliveryOtpRequired;
+    _recordEvent('trip:status', data);
+  }
+
+  void _onDeliveryOtp(dynamic payload) {
+    final data = _data(payload);
+    final eventTripId = _asInt(data['tripId']);
+    if (eventTripId != null && _tripId != null && eventTripId != _tripId) {
+      return;
+    }
+    _tripId ??= eventTripId;
+    // The dedicated event may send the code as a plain `otp` / `code`.
+    final plain = deliveryOtpFrom({
+      ...data,
+      'deliveryOtp': data['deliveryOtp'] ?? data['otp'] ?? data['code'],
+    });
+    if (plain != null) {
+      _captureDeliveryOtp({'deliveryOtp': plain}, _tripId);
+    }
+    _recordEvent('delivery:otp', data);
+  }
+
+  String? _uiStatusForStatus(String? value) {
+    switch (value?.toLowerCase()) {
+      case 'completed':
+      case 'delivered':
+        return 'delivered';
+      case 'cancelled':
+        return 'cancelled';
+      case 'in_transit':
+      case 'picked_up':
+      case 'at_stop':
+      case 'reached_destination':
+      case 'arrived_at_drop':
+      case 'at_drop':
+      case 'unloading':
+        return 'in_transit';
+      case 'assigned':
+      case 'driver_assigned':
+      case 'driver_arriving':
+      case 'arriving_pickup':
+      case 'arrived':
+      case 'at_pickup':
+      case 'loading':
+        return 'assigned';
+      case 'booked':
+      case 'queued':
+      case 'searching_driver':
+        return 'booked';
+      default:
+        return null;
+    }
+  }
+
+  void _onTripLocation(dynamic payload) {
+    final data = _data(payload);
+    _tripId = _asInt(data['tripId']) ?? _tripId;
+    // Keep the extra fields (ETA, distance) with normalised coordinates. An
+    // update without coordinates keeps the last known position.
+    final position = driverPositionFrom(data);
+    if (position != null) {
+      _tripLocation = {...data, ...position};
+      _tripLocationAt = DateTime.now();
+    }
+    final etaMinutes = _firstInt([
+      data['etaMinutes'],
+      data['estimatedMinutes'],
+      data['durationMinutes'],
+      data['remainingMinutes'],
+    ]);
+    final etaSeconds = _firstInt([
+      data['etaSeconds'],
+      data['durationSeconds'],
+      data['remainingSeconds'],
+    ]);
+    final remainingDistanceKm = _firstDouble([
+      data['remainingDistanceKm'],
+      data['distanceRemainingKm'],
+      data['distanceKm'],
+    ]);
+    final remainingDistanceMeters = _firstDouble([
+      data['remainingDistanceMeters'],
+      data['distanceRemainingMeters'],
+    ]);
+    if (etaMinutes != null || etaSeconds != null) _serverEtaAt = DateTime.now();
+    if (remainingDistanceKm != null || remainingDistanceMeters != null) {
+      _serverDistanceAt = DateTime.now();
+    }
+    _applyRouteMetrics(
+      distanceKm:
+          remainingDistanceKm ??
+          (remainingDistanceMeters == null
+              ? null
+              : remainingDistanceMeters / 1000),
+      duration: etaMinutes != null
+          ? Duration(minutes: etaMinutes)
+          : etaSeconds == null
+          ? null
+          : Duration(seconds: etaSeconds),
+    );
+    _recordEvent('trip:location', data);
+  }
+
+  void _onShiftingEvent(String event, dynamic payload) {
+    final data = _data(payload);
+    final eventBookingId = data['bookingId']?.toString();
+    if (_shiftingBookingId != null &&
+        eventBookingId != null &&
+        eventBookingId != _shiftingBookingId) {
+      AppLogger.debug(
+        'Ignoring $event for shifting booking $eventBookingId; '
+        'active booking is $_shiftingBookingId',
+      );
+      return;
+    }
+
+    _shiftingBookingId = eventBookingId ?? _shiftingBookingId;
+    _shiftingMoveType = event.startsWith('home-shifting:')
+        ? 'home'
+        : (_shiftingMoveType ?? 'office');
+    _bookingStatus = data['status']?.toString() ?? _bookingStatus;
+    if (event.endsWith('driver_assigned') &&
+        (_bookingStatus == null || _bookingStatus == 'searching_driver')) {
+      _bookingStatus = 'assigned';
+    }
+    _tripId =
+        _firstInt([
+          data['tripId'],
+          data['activeTripId'],
+          _map(data['trip'])?['id'],
+          _map(data['activeTrip'])?['id'],
+        ]) ??
+        _tripId;
+    _applyShiftingRoute(data);
+    _applyShiftingParticipants(data);
+
+    if (event.endsWith('no_driver_found')) {
+      _uiStatus = 'booked';
+      _isSearching = false;
+      _socketError = data['message']?.toString() ?? 'No driver found nearby.';
+    } else if (event.endsWith('cancelled')) {
+      _bookingStatus = 'cancelled';
+      _applyShiftingStatus(_bookingStatus);
+    } else {
+      _applyShiftingStatus(_bookingStatus);
+    }
+    _recordEvent(event, data);
+  }
+
+  void _applyShiftingParticipants(Map<String, dynamic> data) {
+    final driverId = _asInt(data['assignedDriverId'] ?? data['driverId']);
+    final vehicleId = _asInt(data['assignedVehicleId'] ?? data['vehicleId']);
+    final driver = _map(data['driver'] ?? data['assignedDriver']);
+    final vehicle = _map(data['vehicle'] ?? data['assignedVehicle']);
+    if (driver != null) {
+      _assignedDriver = driver;
+    } else if (driverId != null) {
+      _assignedDriver = {
+        ...?_assignedDriver,
+        'id': driverId,
+        'fullName': _assignedDriver?['fullName'] ?? 'Driver #$driverId',
+      };
+    }
+    if (vehicle != null) {
+      _assignedVehicle = vehicle;
+    } else if (vehicleId != null) {
+      _assignedVehicle = {...?_assignedVehicle, 'id': vehicleId};
+    }
+  }
+
+  void _applyShiftingRoute(Map<String, dynamic> data) {
+    final route = _map(data['route']);
+    final pickup = _firstMap([
+      data['pickup'],
+      data['pickupLocation'],
+      route?['pickup'],
+    ]);
+    final drop = _firstMap([
+      data['drop'],
+      data['dropLocation'],
+      data['destination'],
+      route?['drop'],
+      route?['dropoff'],
+    ]);
+    if (pickup == null || drop == null) return;
+    final pickupLat = _firstDouble([pickup['lat'], pickup['latitude']]);
+    final pickupLng = _firstDouble([
+      pickup['lng'],
+      pickup['longitude'],
+      pickup['lon'],
+    ]);
+    final dropLat = _firstDouble([drop['lat'], drop['latitude']]);
+    final dropLng = _firstDouble([drop['lng'], drop['longitude'], drop['lon']]);
+    if (pickupLat == null ||
+        pickupLng == null ||
+        dropLat == null ||
+        dropLng == null) {
+      return;
+    }
+    _shiftingRoute = PricingRoute(
+      pickup: PricingLocation(
+        address: pickup['address']?.toString() ?? '',
+        pin: pickup['pin']?.toString() ?? '',
+        lat: pickupLat,
+        lng: pickupLng,
+      ),
+      stops: const [],
+      drop: PricingLocation(
+        address: drop['address']?.toString() ?? '',
+        pin: drop['pin']?.toString() ?? '',
+        lat: dropLat,
+        lng: dropLng,
+      ),
+      estimatedDistanceKm:
+          _firstDouble([
+            data['distanceKm'],
+            data['estimatedDistanceKm'],
+            route?['estimatedDistanceKm'],
+          ]) ??
+          0,
+    );
+  }
+
+  void _applyShiftingStatus(String? value) {
+    final status = (value ?? '').toLowerCase();
+    if (status == 'cancelled') {
+      _uiStatus = 'cancelled';
+      _isSearching = false;
+      _step = 0;
+    } else if (const {
+      'assigned',
+      'driver_assigned',
+      'driver_arriving',
+      'arriving_pickup',
+      'arrived',
+      'at_pickup',
+      'loading',
+    }.contains(status)) {
+      _uiStatus = 'assigned';
+      _isSearching = false;
+      _step = 2;
+    } else if (const {
+      'in_transit',
+      'picked_up',
+      'at_stop',
+      'reached_destination',
+      'arrived_at_drop',
+      'at_drop',
+      'unloading',
+    }.contains(status)) {
+      _uiStatus = 'in_transit';
+      _isSearching = false;
+      _step = 3;
+    } else if (status == 'completed' || status == 'delivered') {
+      _uiStatus = 'delivered';
+      _isSearching = false;
+      _step = 4;
+    } else {
+      _uiStatus = 'booked';
+      _isSearching = true;
+      _step = 1;
+    }
+  }
+
+  void _onPodUploaded(dynamic payload) {
+    final data = _data(payload);
+    _tripId = _asInt(data['tripId']) ?? _tripId;
+    _podUploaded = true;
+    _recordEvent('pod:uploaded', data);
+  }
+
+  void _onPaymentStatus(dynamic payload) {
+    final data = _data(payload);
+    _tripId = _asInt(data['tripId']) ?? _tripId;
+    _paymentStatus = data['status']?.toString();
+    _recordEvent('payment:status', data);
+  }
+
+  /// `payment.collected`: the payment for a trip was received. The trip is
+  /// read from `tripId` or `trip.id`; with only a `loadId`, it must be the
+  /// current load. Either socket may deliver it, so repeats are ignored.
+  void _onPaymentCollected(dynamic payload) {
+    final data = _data(payload);
+    final loadId = data['loadId']?.toString();
+    final tripId =
+        _asInt(data['tripId']) ??
+        _asInt(_map(data['trip'])?['id']) ??
+        (loadId != null && loadId == _loadId ? _tripId : null);
+    if (tripId == null) {
+      AppLogger.pretty('payment.collected without a known trip', data);
+      return;
+    }
+    if (!_paymentCollectedTripIds.add(tripId)) return;
+    if (_tripId == null || _tripId == tripId) {
+      _paymentStatus = data['paymentStatus']?.toString() ?? 'paid';
+    }
+    _recordEvent('payment.collected', data);
+  }
+
+  void _recordEvent(String event, Map<String, dynamic> data) {
+    _captureDeliveryOtp(data, _asInt(data['tripId']) ?? _tripId);
+    AppLogger.pretty('Customer socket $event', data);
+    notifyListeners();
+  }
+
+  void _onSocketError(dynamic payload, Completer<bool> authenticated) {
+    final data = _data(payload);
+    _socketError =
+        data['message']?.toString() ?? payload?.toString() ?? 'Socket error';
+    _isConnecting = false;
+    _isSocketConnected = false;
+    AppLogger.pretty('Customer socket error', payload);
+    if (!authenticated.isCompleted) authenticated.complete(false);
+    if (_socketError!.toUpperCase().contains('UNAUTHORIZED')) {
+      unawaited(AuthSessionManager.handleUnauthorized());
+    }
+    notifyListeners();
+  }
+
+  /// Normalised driver position `{latitude, longitude, heading?}` from a
+  /// location payload, or null when it has no coordinates. Accepts flat
+  /// `latitude`/`longitude` or `lat`/`lng`/`lon`, the same nested under
+  /// `location` / `currentLocation` / `driverLocation` / `coords` /
+  /// `position`, and GeoJSON `coordinates: [lng, lat]`.
+  static Map<String, double>? driverPositionFrom(Map<String, dynamic> data) {
+    double? number(dynamic value) => value is num
+        ? value.toDouble()
+        : double.tryParse(value?.toString() ?? '');
+    Map<String, dynamic>? asMap(dynamic value) => value is Map
+        ? value.map((key, item) => MapEntry(key.toString(), item))
+        : null;
+
+    Map<String, double>? read(Map<String, dynamic> map, int depth) {
+      final latitude = number(map['latitude'] ?? map['lat']);
+      final longitude = number(
+        map['longitude'] ?? map['lng'] ?? map['lon'] ?? map['long'],
+      );
+      final heading = number(map['heading'] ?? map['bearing']);
+      if (latitude != null &&
+          longitude != null &&
+          latitude.abs() <= 90 &&
+          longitude.abs() <= 180 &&
+          !(latitude == 0 && longitude == 0)) {
+        return {
+          'latitude': latitude,
+          'longitude': longitude,
+          'heading': ?heading,
+        };
+      }
+      final coordinates = map['coordinates'];
+      if (coordinates is List && coordinates.length >= 2) {
+        final lng = number(coordinates[0]);
+        final lat = number(coordinates[1]);
+        if (lat != null && lng != null && lat.abs() <= 90 && lng.abs() <= 180) {
+          return {'latitude': lat, 'longitude': lng, 'heading': ?heading};
+        }
+      }
+      if (depth >= 2) return null;
+      for (final key in const [
+        'location',
+        'currentLocation',
+        'driverLocation',
+        'lastLocation',
+        'coords',
+        'position',
+      ]) {
+        final nested = asMap(map[key]);
+        if (nested == null) continue;
+        final found = read(nested, depth + 1);
+        if (found != null) {
+          return {
+            ...found,
+            if (!found.containsKey('heading') && heading != null)
+              'heading': heading,
+          };
+        }
+      }
+      return null;
+    }
+
+    return read(data, 0);
+  }
+
+  /// Applies a `GET /trips/{id}` snapshot (polled by Live Tracking every few
+  /// seconds) so the driver's position and the trip status still update
+  /// when the server does not relay `trip:location` / `trip:status` on the
+  /// socket. Ignored for another trip; a socket position from the last
+  /// [freshFor] wins over the snapshot.
+  void applyTripSnapshot(
+    Map<String, dynamic> trip, {
+    Duration freshFor = const Duration(seconds: 8),
+  }) {
+    final root = _map(trip['trip']) ?? _map(trip['data']) ?? trip;
+    final tripId = _asInt(root['id']) ?? _asInt(root['tripId']);
+    if (tripId == null || (_tripId != null && _tripId != tripId)) return;
+    // Null until this trip's status is known: the first snapshot is where the
+    // trip already stands, not news.
+    final knownStatus = _tripId == tripId
+        ? _bookingStatus?.toLowerCase()
+        : null;
+    var changed = _captureDeliveryOtp(root, tripId);
+    final reference = _referenceIn(root);
+    if (reference != null &&
+        (reference != _tripReference || tripId != _tripReferenceTripId)) {
+      _tripReference = reference;
+      _tripReferenceTripId = tripId;
+      changed = true;
+    }
+    final pickupRequired = _asBool(root['pickupOtpRequired']);
+    final deliveryRequired = _asBool(root['deliveryOtpRequired']);
+    if (pickupRequired != null && pickupRequired != _pickupOtpRequired) {
+      _pickupOtpRequired = pickupRequired;
+      changed = true;
+    }
+    if (deliveryRequired != null && deliveryRequired != _deliveryOtpRequired) {
+      _deliveryOtpRequired = deliveryRequired;
+      changed = true;
+    }
+
+    final socketIsFresh =
+        _tripLocationAt != null &&
+        DateTime.now().difference(_tripLocationAt!) < freshFor;
+    final position = driverPositionFrom(root);
+    if (position != null && !socketIsFresh) {
+      final eta = _firstInt([root['etaMinutes']]);
+      final current = _tripLocation;
+      if (current?['latitude'] != position['latitude'] ||
+          current?['longitude'] != position['longitude']) {
+        _tripId = tripId;
+        _tripLocation = {'tripId': tripId, ...position, 'etaMinutes': ?eta};
+        _tripLocationAt = DateTime.now();
+        final location = _map(root['location']);
+        _tripLocationRecordedAt =
+            DateTime.tryParse(
+              (location?['recordedAt'] ??
+                          root['trackingUpdatedAt'] ??
+                          root['updatedAt'])
+                      ?.toString() ??
+                  '',
+            )?.toLocal() ??
+            _tripLocationRecordedAt;
+        _applyEta(root);
+        changed = true;
+      }
+    }
+
+    final status = root['tripStatus'] ?? root['status'];
+    final uiStatus = _uiStatusForStatus(
+      (root['uiStatus'] ?? status)?.toString(),
+    );
+    if (uiStatus != null &&
+        uiStatus != _uiStatus &&
+        uiStatus != 'booked' &&
+        // Never move a live trip backwards from a stale snapshot.
+        _stageRank(uiStatus) > _stageRank(_uiStatus)) {
+      _tripId = tripId;
+      final update = {
+        'tripId': tripId,
+        'status': status,
+        'uiStatus': root['uiStatus'] ?? uiStatus,
+      };
+      handleServerEvent('trip:status', {'data': update});
+      if (knownStatus != null) _notifyStatus('trip:status', update);
+      return;
+    }
+    // Progress within the pickup leg keeps the same stage, so apply it here.
+    final nextStatus = status?.toString().trim().toLowerCase();
+    final currentRank = _pickupStatusRank[_bookingStatus?.toLowerCase()];
+    final nextRank = _pickupStatusRank[nextStatus];
+    if (_tripId == tripId &&
+        currentRank != null &&
+        nextRank != null &&
+        nextRank > currentRank) {
+      _bookingStatus = nextStatus;
+      changed = true;
+      _notifyStatus('trip:status', {'tripId': tripId, 'status': nextStatus});
+    }
+    if (changed) notifyListeners();
+  }
+
+  static const _pickupStatusRank = {
+    'assigned': 0,
+    'driver_assigned': 0,
+    'driver_arriving': 1,
+    'arriving_pickup': 1,
+    'arrived': 2,
+    'at_pickup': 2,
+    'loading': 3,
+  };
+
+  /// Keeps a drop OTP found in [data] for [tripId]; returns whether it
+  /// changed.
+  bool _captureDeliveryOtp(Map<String, dynamic> data, int? tripId) {
+    final otp = deliveryOtpFrom(data);
+    if (otp == null || tripId == null) return false;
+    if (otp == _deliveryOtp && tripId == _deliveryOtpTripId) return false;
+    _deliveryOtp = otp;
+    _deliveryOtpTripId = tripId;
+    return true;
+  }
+
+  /// A 4–6 digit drop OTP from `deliveryOtp` / `receiverOtp` / `dropOtp` /
+  /// `deliveryOTP`, nested `delivery.otp`, `epod.deliveryOtp` / `epod.otp`,
+  /// `otp.delivery` / `otp.drop`. A plain `otp` is only trusted on the
+  /// dedicated `delivery:otp` event (handled there), so the pickup OTP is
+  /// never mistaken for it.
+  static String? deliveryOtpFrom(Map<String, dynamic> data) {
+    Map<String, dynamic>? asMap(dynamic value) => value is Map
+        ? value.map((key, item) => MapEntry(key.toString(), item))
+        : null;
+    String? digits(dynamic value) {
+      if (value == null || value is Map || value is List) return null;
+      final text = value.toString().replaceAll(RegExp(r'\D'), '');
+      return text.length >= 4 && text.length <= 6 ? text : null;
+    }
+
+    final delivery = asMap(data['delivery']);
+    final epod = asMap(data['epod']);
+    final otp = asMap(data['otp']);
+    for (final value in [
+      data['deliveryOtp'],
+      data['deliveryOTP'],
+      data['receiverOtp'],
+      data['dropOtp'],
+      delivery?['otp'],
+      epod?['deliveryOtp'],
+      epod?['otp'],
+      otp?['delivery'],
+      otp?['drop'],
+    ]) {
+      final found = digits(value);
+      if (found != null) return found;
+    }
+    return null;
+  }
+
+  static int _stageRank(String? uiStatus) => switch (uiStatus) {
+    'assigned' => 1,
+    'in_transit' => 2,
+    'delivered' => 3,
+    'cancelled' => 3,
+    _ => 0,
+  };
+
+  Map<String, dynamic> _data(dynamic payload) {
+    final envelope = _map(payload) ?? const <String, dynamic>{};
+    return _map(envelope['data']) ?? envelope;
+  }
+
+  Map<String, dynamic>? _map(dynamic value) => value is Map
+      ? value.map((key, item) => MapEntry(key.toString(), item))
+      : null;
+
+  Map<String, dynamic>? _firstMap(List<dynamic> values) {
+    for (final value in values) {
+      final mapped = _map(value);
+      if (mapped != null && mapped.isNotEmpty) return mapped;
+    }
+    return null;
+  }
+
+  int? _asInt(dynamic value) => value is int ? value : int.tryParse('$value');
+
+  bool? _asBool(dynamic value) {
+    if (value is bool) return value;
+    switch (value?.toString().trim().toLowerCase()) {
+      case 'true':
+      case '1':
+        return true;
+      case 'false':
+      case '0':
+        return false;
+      default:
+        return null;
+    }
+  }
+
+  double? _asDouble(dynamic value) => value is num
+      ? value.toDouble()
+      : double.tryParse(value?.toString() ?? '');
+
+  double? _firstDouble(List<dynamic> values) {
+    for (final value in values) {
+      final parsed = _asDouble(value);
+      if (parsed != null) return parsed;
+    }
+    return null;
+  }
+
+  int? _firstInt(List<dynamic> values) {
+    for (final value in values) {
+      final parsed = _asInt(value);
+      if (parsed != null) return parsed;
+    }
+    return null;
+  }
+
+  static String formatDistance(double distanceKm) {
+    if (distanceKm < 1) return '${(distanceKm * 1000).round()} m';
+    return '${NumberFormat('0.##').format(distanceKm)} KM';
+  }
+
+  String _formatDurationLeft(Duration duration) {
+    if (duration == Duration.zero) return '0 min left';
+    final minutes = (duration.inSeconds / 60).ceil();
+    final hours = minutes ~/ 60;
+    final remainingMinutes = minutes.remainder(60);
+    if (hours == 0) return '$minutes min left';
+    if (remainingMinutes == 0) return '${hours}h left';
+    return '${hours}h ${remainingMinutes}m left';
+  }
+
+  // Simulate status update or refresh
+  void updateTrackingDetails({
+    required String distance,
+    required String eta,
+    required String remainingTime,
+  }) {
+    _distanceLeft = distance;
+    _etaTime = eta;
+    _timeLeft = remainingTime;
+    notifyListeners();
+  }
+
+  void cancelSearch() {
+    _isSearching = false;
+    notifyListeners();
+  }
+
+  /// Loads `GET /loads/{loadId}` for Order details before a trip exists.
+  /// Returns null (and keeps the last copy) when it cannot be loaded.
+  Future<Map<String, dynamic>?> fetchLoadDetails() async {
+    final loadId = _loadId;
+    if (loadId == null) return null;
+    try {
+      final response = await _apiService.get(
+        ApiEndpoints.load(loadId),
+        requiresAuth: true,
+      );
+      final data = response is Map ? response['data'] ?? response : null;
+      if (data is! Map) return _loadDetails;
+      _loadDetails = Map<String, dynamic>.from(data);
+      notifyListeners();
+      return _loadDetails;
+    } catch (error) {
+      AppLogger.debug('Unable to load load $loadId: $error');
+      return _loadDetails;
+    }
+  }
+
+  static String? _blankToNull(String? value) {
+    final text = value?.trim() ?? '';
+    return text.isEmpty ? null : text;
+  }
+
+  /// Load id returned by `POST /loads/choose-vehicle`, before the socket
+  /// reports it.
+  void setLoadId(String? loadId) {
+    if (loadId == null || loadId.isEmpty) return;
+    _loadId = loadId;
+  }
+
+  /// Cancels the current search or shipment: `POST /loads/{id}/cancel`, or
+  /// `POST /shifting/bookings/{id}/cancel` for Home/Office shifting.
+  ///
+  /// Both endpoints accept only `reason`, and any other field gets the request
+  /// refused, so the customer's optional comment [note] is sent inside it as
+  /// `<reason>: <note>`.
+  Future<bool> cancelBooking({required String reason, String? note}) async {
+    if (_isCancelling) return false;
+    if (!canCancel) {
+      _bookingActionError = 'cancel_not_allowed_after_arrival';
+      notifyListeners();
+      return false;
+    }
+    final shiftingId = _shiftingBookingId;
+    final loadId = _loadId;
+    final url = shiftingId != null
+        ? ApiEndpoints.cancelShiftingBooking(shiftingId)
+        : loadId != null
+        ? ApiEndpoints.cancelLoad(loadId)
+        : null;
+    if (url == null) {
+      _bookingActionError = 'booking_not_ready';
+      notifyListeners();
+      return false;
+    }
+    _isCancelling = true;
+    _bookingActionError = null;
+    notifyListeners();
+    try {
+      final trimmedNote = note?.trim() ?? '';
+      await _apiService.post(url, {
+        'reason': trimmedNote.isEmpty ? reason : '$reason: $trimmedNote',
+      }, requiresAuth: true);
+      _cancelledByCustomer = true;
+      _bookingStatus = 'cancelled';
+      _uiStatus = 'cancelled';
+      _isSearching = false;
+      return true;
+    } catch (error) {
+      _bookingActionError = error is ApiException
+          ? error.message
+          : userFacingError(error);
+      return false;
+    } finally {
+      _isCancelling = false;
+      notifyListeners();
+    }
+  }
+
+  /// Whether "Get Another Driver" can re-book: an instant booking whose
+  /// estimate and vehicle class are still known (not Home/Office shifting).
+  bool get canGetAnotherDriver =>
+      _shiftingBookingId == null &&
+      _estimate != null &&
+      _estimate!.estimateId.isNotEmpty &&
+      (_bookingVehicleClass?.isNotEmpty ?? false);
+
+  /// "Get Another Driver": cancels the current load with [reason], then
+  /// starts a new search for the same estimate and vehicle via
+  /// `POST /loads/choose-vehicle`. There is no reassign endpoint, so this is
+  /// cancel + re-book. On success the provider is back in the searching
+  /// state with the new load ID; errors are kept in [bookingActionError].
+  Future<bool> requestAnotherDriver({
+    required String reason,
+    String? note,
+  }) async {
+    final estimate = _estimate;
+    final vehicleClass = _bookingVehicleClass;
+    if (!canGetAnotherDriver || estimate == null || vehicleClass == null) {
+      _bookingActionError = 'booking_not_ready';
+      notifyListeners();
+      return false;
+    }
+    final vehicleName = _bookingVehicleName;
+    final receiverName = _bookingReceiverName;
+    final receiverPhone = _bookingReceiverPhone;
+    final senderName = _bookingSenderName;
+    final senderPhone = _bookingSenderPhone;
+    if (!await cancelBooking(reason: reason, note: note)) return false;
+    _isCancelling = true;
+    notifyListeners();
+    try {
+      final response = await _apiService.post(ApiEndpoints.chooseLoadVehicle, {
+        'estimateId': estimate.estimateId,
+        'vehicleClass': vehicleClass,
+        'searchRadiusKm': 10,
+      }, requiresAuth: true);
+      // Fresh search state (clears the old trip, driver and load IDs).
+      prepareBooking(
+        estimate,
+        vehicleClass: vehicleClass,
+        vehicleName: vehicleName,
+        receiverName: receiverName,
+        receiverPhone: receiverPhone,
+        senderName: senderName,
+        senderPhone: senderPhone,
+      );
+      setLoadId(_loadIdFrom(response));
+      return true;
+    } catch (error) {
+      _bookingActionError = error is ApiException
+          ? error.message
+          : userFacingError(error);
+      return false;
+    } finally {
+      _isCancelling = false;
+      notifyListeners();
+    }
+  }
+
+  static String? _loadIdFrom(dynamic response) {
+    Object? pick(Object? map) {
+      if (map is! Map) return null;
+      return map['loadId'] ?? map['id'] ?? map['_id'] ?? pick(map['load']);
+    }
+
+    final id =
+        (response is Map ? pick(response['data']) : null) ?? pick(response);
+    final text = id?.toString().trim() ?? '';
+    return text.isEmpty ? null : text;
+  }
+
+  /// Changes the drop: `PATCH /loads/{id}` for instant loads, or the Home
+  /// Shifting drop-location endpoint. The server decides whether the change
+  /// is still allowed; its message is kept in [bookingActionError].
+  Future<bool> changeDropLocation({
+    required String address,
+    required double latitude,
+    required double longitude,
+    String pin = '',
+    String city = '',
+  }) async {
+    if (_isChangingDrop || !canChangeDrop) return false;
+    final shiftingId = _shiftingBookingId;
+    final loadId = _loadId;
+    if (shiftingId == null && loadId == null) {
+      _bookingActionError = 'booking_not_ready';
+      notifyListeners();
+      return false;
+    }
+    _isChangingDrop = true;
+    _bookingActionError = null;
+    notifyListeners();
+    try {
+      if (shiftingId != null) {
+        await _apiService.patch(
+          ApiEndpoints.homeShifting(shiftingId, 'drop-location'),
+          {'address': address, 'latitude': latitude, 'longitude': longitude},
+          requiresAuth: true,
+        );
+      } else {
+        await _apiService.patch(ApiEndpoints.load(loadId!), {
+          'drop': {
+            'address': address,
+            if (pin.isNotEmpty) 'pin': pin,
+            if (city.isNotEmpty) 'city': city,
+            'lat': latitude,
+            'lng': longitude,
+          },
+        }, requiresAuth: true);
+      }
+      final route = trackingRoute;
+      if (route != null) {
+        _routeOverride = PricingRoute(
+          pickup: route.pickup,
+          stops: route.stops,
+          drop: PricingLocation(
+            address: address,
+            pin: pin,
+            lat: latitude,
+            lng: longitude,
+          ),
+          estimatedDistanceKm: route.estimatedDistanceKm,
+          scheduledAt: route.scheduledAt,
+        );
+      }
+      return true;
+    } catch (error) {
+      _bookingActionError = error is ApiException
+          ? error.message
+          : userFacingError(error);
+      return false;
+    } finally {
+      _isChangingDrop = false;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _socket?.dispose();
+    _realtimeSocket?.dispose();
+    super.dispose();
+  }
+}

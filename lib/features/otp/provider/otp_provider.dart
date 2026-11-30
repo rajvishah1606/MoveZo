@@ -1,0 +1,218 @@
+import 'dart:async';
+
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../core/constants/api_endpoints.dart';
+import '../../../core/services/api_service.dart';
+import '../../../core/services/push/push_registration_service.dart';
+import '../../../routes/app_navigator.dart';
+import '../../../routes/app_pages.dart';
+import '../../../core/services/shared_preferences.dart';
+import '../model/otp_session_model.dart';
+import '../../dashboard/provider/dashboard_provider.dart';
+import '../../../core/services/api_error_message.dart';
+
+class OtpProvider extends ChangeNotifier {
+  OtpProvider({ApiService? apiService})
+    : _apiService = apiService ?? ApiService() {
+    otpInputFocus.addListener(notifyListeners);
+  }
+
+  /// One real text field drives all five boxes. A per-box field cannot see
+  /// Backspace pressed in an empty box (soft keyboards send no key event),
+  /// so a single field is the reliable way to delete backwards.
+  final TextEditingController otpInput = TextEditingController();
+  final FocusNode otpInputFocus = FocusNode();
+
+  /// Index of the box that receives the next digit (the last box once full).
+  int get activeBox => otpInput.text.length.clamp(0, otpLength - 1);
+
+  static const otpLength = 5;
+
+  /// Splits the typed/pasted/deleted [value] across the five boxes.
+  void onOtpInputChanged(String value) {
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+    final text = digits.length > otpLength
+        ? digits.substring(0, otpLength)
+        : digits;
+    if (text != otpInput.text) {
+      otpInput.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+    }
+    for (var i = 0; i < otpLength; i++) {
+      otpControllers[i].text = i < text.length ? text[i] : '';
+    }
+    notifyListeners();
+  }
+
+  final List<TextEditingController> otpControllers = List.generate(
+    5,
+    (_) => TextEditingController(),
+  );
+
+  final ApiService _apiService;
+
+  bool _isLoading = false;
+  bool validationSubmitted = false;
+  String? get otpError => otpControllers.map((c) => c.text).join().length == 5
+      ? null
+      : 'Please enter full 5-digit OTP';
+  bool _isResending = false;
+  int _resendSeconds = 30;
+  Timer? _resendTimer;
+  OtpSessionModel? _session;
+  bool get isLoading => _isLoading;
+  bool get isResending => _isResending;
+  int get resendSeconds => _resendSeconds;
+  bool get canResend =>
+      _resendSeconds == 0 && !_isResending && !resendLimitReached;
+
+  /// At most this many resends in an hour.
+  static const maxResendsPerHour = 5;
+  final List<DateTime> _resends = [];
+
+  bool get resendLimitReached {
+    final hourAgo = DateTime.now().subtract(const Duration(hours: 1));
+    _resends.removeWhere((at) => at.isBefore(hourAgo));
+    return _resends.length >= maxResendsPerHour;
+  }
+
+  /// Verify is enabled only when every box is filled.
+  bool get isComplete => otpInput.text.length == otpLength;
+  OtpSessionModel? get session => _session;
+
+  String get resendTimerLabel =>
+      '00:${_resendSeconds.toString().padLeft(2, '0')}';
+
+  void startResendCountdown() {
+    _resendTimer?.cancel();
+    _resendSeconds = 30;
+    notifyListeners();
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_resendSeconds <= 1) {
+        _resendSeconds = 0;
+        timer.cancel();
+      } else {
+        _resendSeconds--;
+      }
+      notifyListeners();
+    });
+  }
+
+  Future<void> resendOtp(BuildContext context, {String? phone}) async {
+    if (!canResend || phone == null || phone.trim().isEmpty) return;
+    _isResending = true;
+    notifyListeners();
+    try {
+      final language = context.locale.languageCode;
+      await _apiService.post('${ApiEndpoints.resendOtp}?language=$language', {
+        'phone': phone.trim(),
+      });
+      _resends.add(DateTime.now());
+      clearInputs();
+      startResendCountdown();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('otp_resent'.tr()),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        _showSnackBar(context, userFacingError(error));
+      }
+    } finally {
+      _isResending = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> verifyOtpCode(
+    BuildContext context, {
+    String? phone,
+    String? email,
+  }) async {
+    final otp = otpControllers.map((e) => e.text).join();
+
+    validationSubmitted = true;
+    notifyListeners();
+    if (otpError != null) {
+      return;
+    }
+
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final body = <String, dynamic>{"otp": otp};
+      if (phone != null && phone.isNotEmpty) body['phone'] = phone;
+      //if (email != null && email.isNotEmpty) body['email'] = email;
+
+      // 1. Call Verify OTP API
+      final response = await _apiService.post(ApiEndpoints.verifyOtp, body);
+
+      // 2. Parse and retain the authenticated session through a typed model.
+      final session = OtpSessionModel.fromResponse(response);
+      _session = session;
+
+      // 3. Persist the exact tokens represented by the model.
+      await AppPreferences.saveSession(
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+      );
+
+      // Register this phone for push; never blocks sign-in.
+      unawaited(PushRegistrationService.instance.register());
+
+      if (!context.mounted) return;
+
+      clearInputs();
+
+      // Login and registration both end here: always open on the Home tab,
+      // not the tab left selected before logout (e.g. Profile).
+      context.read<DashboardProvider>().updateIndex(0);
+      AppNavigator.pushAndRemoveUntil(context, Routes.dashboard);
+    } catch (e) {
+      if (context.mounted) {
+        _showSnackBar(context, userFacingError(e));
+      }
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  void _showSnackBar(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
+  }
+
+  /// Empties the boxes and hides the error until Verify is tapped again. This
+  /// provider outlives the screen, so the flag must not carry over.
+  void clearInputs() {
+    validationSubmitted = false;
+    for (final controller in otpControllers) {
+      controller.clear();
+    }
+    otpInput.clear();
+    otpInputFocus.requestFocus();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _resendTimer?.cancel();
+    for (final controller in otpControllers) {
+      controller.dispose();
+    }
+    otpInput.dispose();
+    otpInputFocus.dispose();
+    super.dispose();
+  }
+}
