@@ -10,9 +10,9 @@ import '../services/published_content.dart';
 
 /// Legal documents the customer app links to (T&C touchpoints sheet).
 ///
-/// Only the Terms & Conditions, Privacy Policy and Help & Support have a
-/// content API; every other document shows its "will be published here soon" text until the
-/// backend publishes it.
+/// Terms, Privacy and Flex 15 load their own content. Cancellation, refund,
+/// prohibited goods and grievance load their legal document by slug and,
+/// until the admin publishes it, the customer Terms that include it.
 enum LegalDocument {
   termsOfService('terms_and_conditions', 'terms_content_pending'),
   privacy('privacy_policy', 'privacy_content_pending'),
@@ -32,7 +32,17 @@ enum LegalDocument {
     termsOfService => PublishedContentApi().termsAndConditions,
     privacy => PublishedContentApi().privacyPolicies,
     flexTerms => PublishedContentApi().flexTerms,
-    _ => null,
+    // Own document when published, else the Terms that contain it.
+    cancellation => () => PublishedContentApi().legalDocumentOrTerms(
+      'cancellation',
+    ),
+    refund => () => PublishedContentApi().legalDocumentOrTerms('refund'),
+    prohibitedGoods => () => PublishedContentApi().legalDocumentOrTerms(
+      'prohibited-goods',
+    ),
+    grievance => () => PublishedContentApi().legalDocumentOrTerms('grievance'),
+    // Home shifting is not part of the launch.
+    homeShiftingTerms => null,
   };
 }
 
