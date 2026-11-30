@@ -171,18 +171,23 @@ class ProhibitedItemsSheet extends StatelessWidget {
                     child: Text(
                       'restricted_banner'.tr(),
                       maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontFamily: Fonts.fontFamily,
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w500,
                         color: Color(0xFF4F4F53),
                       ),
                     ),
                   ),
+                  // Cropped from the left so the warning text keeps room
+                  // for all its lines on narrow phones.
                   Image.asset(
                     'assets/images/restricted_items_banner.png',
                     height: 62,
+                    width: 130,
                     fit: BoxFit.cover,
+                    alignment: Alignment.centerRight,
                   ),
                 ],
               ),
