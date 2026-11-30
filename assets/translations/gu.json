@@ -1282,5 +1282,8 @@
   "launch_cap_pickup": "પિકઅપ 8 ફૂટ / 9 ફૂટ",
   "launch_sheet_auto": "કોઈ કોડની જરૂર નથી: ઑફર આપમેળે લાગુ થઈ તમારા ભાડામાં દેખાય છે.",
   "launch_vehicle_saving": "લોન્ચ ઑફર: તમે ₹{} બચાવો છો",
-  "cancel_read_policy": "અમારી રદ્દીકરણ નીતિ વાંચો"
+  "cancel_read_policy": "અમારી રદ્દીકરણ નીતિ વાંચો",
+  "otp_choice_title": "OTP થી સુરક્ષિત કરો",
+  "otp_choice_on": "પાર્ટનર પિકઅપ અને ડ્રોપ પર 5 અંકનો OTP માંગશે.",
+  "otp_choice_off": "OTP નહીં: પાર્સલ કોડ વગર સોંપાશે."
 }

@@ -241,6 +241,7 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
       toll: 0,
       flexibleReturn:
           LaunchScope.valueAddedDiscounts && provider.isSmartReturnSaver,
+      otpRequired: LaunchScope.otpChoice ? provider.otpRequired : null,
       receiverName: provider.nameController.text.trim(),
       receiverPhone: provider.phoneController.text.trim(),
       note: provider.notesController.text.trim(),
@@ -1293,6 +1294,53 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
   ) {
     return Column(
       children: [
+        // With / without OTP (owner item 6), once the backend takes it.
+        if (LaunchScope.otpChoice) ...[
+          Container(
+            key: const ValueKey('fare-otp-choice'),
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+            decoration: BoxDecoration(
+              color: colorWhite,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.verified_user_outlined, color: colorsecondary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'otp_choice_title'.tr(),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        provider.otpRequired
+                            ? 'otp_choice_on'.tr()
+                            : 'otp_choice_off'.tr(),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  key: const ValueKey('fare-otp-switch'),
+                  value: provider.otpRequired,
+                  onChanged: provider.setOtpRequired,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
         // Not offered at launch: see LaunchScope.valueAddedDiscounts.
         if (LaunchScope.valueAddedDiscounts) ...[
           // Eco Delivery Option

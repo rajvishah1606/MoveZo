@@ -47,7 +47,12 @@ class PricingEstimateRequest {
     this.type = 'instant',
     this.stops = const [],
     this.isFlex = false,
+    this.otpRequired,
   });
+
+  /// With OTP (true) / without OTP (false) for pickup and drop; null when the
+  /// choice is not offered, so nothing is sent (LaunchScope.otpChoice).
+  final bool? otpRequired;
 
   final String type;
   final String vehicleClass;
@@ -104,6 +109,7 @@ class PricingEstimateRequest {
     type: type,
     stops: stops,
     isFlex: true,
+    otpRequired: otpRequired,
   );
 
   Map<String, dynamic> toJson() => {
@@ -133,6 +139,10 @@ class PricingEstimateRequest {
     'pickupPin': pickup.pin,
     'dropPin': drop.pin,
     if (isFlex) ...{'isFlex': true, 'wait15Minutes': false},
+    if (otpRequired != null) ...{
+      'pickupOtpRequired': otpRequired,
+      'deliveryOtpRequired': otpRequired,
+    },
   };
 
   Map<String, String> toMultipartFields() => toJson().map(

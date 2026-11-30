@@ -1282,5 +1282,8 @@
   "launch_cap_pickup": "Pickup 8 ft / 9 ft",
   "launch_sheet_auto": "No code needed: the offer is applied automatically and shown in your fare.",
   "launch_vehicle_saving": "Launch Offer: you save ₹{}",
-  "cancel_read_policy": "Read our Cancellation Policy"
+  "cancel_read_policy": "Read our Cancellation Policy",
+  "otp_choice_title": "Secure with OTP",
+  "otp_choice_on": "The partner asks for a 5-digit OTP at pickup and at drop.",
+  "otp_choice_off": "No OTP: the parcel is handed over without a code."
 }
