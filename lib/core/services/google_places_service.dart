@@ -8,9 +8,13 @@ import 'google_api_headers.dart';
 /// Autocomplete could not reach Google or was rejected (e.g. a blocked or
 /// mis-restricted API key), as opposed to a search with no matches.
 class PlacesSearchException implements Exception {
-  const PlacesSearchException(this.message);
+  const PlacesSearchException(this.message, {this.offline = false});
 
   final String message;
+
+  /// True when the phone could not reach Google (timeout, no connection);
+  /// false when Google answered with an error (e.g. a 403 key restriction).
+  final bool offline;
 
   @override
   String toString() => message;
@@ -64,9 +68,15 @@ class GooglePlacesService {
         'Places autocomplete failed (${response.statusCode})',
       );
     } on TimeoutException catch (_) {
-      throw const PlacesSearchException('Places autocomplete timed out');
+      throw const PlacesSearchException(
+        'Places autocomplete timed out',
+        offline: true,
+      );
     } on http.ClientException catch (error) {
-      throw PlacesSearchException('Places autocomplete failed: $error');
+      throw PlacesSearchException(
+        'Places autocomplete failed: $error',
+        offline: true,
+      );
     }
   }
 

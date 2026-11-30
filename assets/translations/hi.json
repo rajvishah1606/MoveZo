@@ -1210,5 +1210,6 @@
   "open_search_cancel_title": "यह बुकिंग रद्द करें?",
   "open_search_cancel_body": "ऑर्डर #{} के लिए पार्टनर की खोज रुक जाएगी। कोई शुल्क नहीं लगेगा।",
   "open_search_cancel_confirm": "बुकिंग रद्द करें",
-  "open_search_cancelled": "बुकिंग रद्द हो गई"
+  "open_search_cancelled": "बुकिंग रद्द हो गई",
+  "place_search_unavailable": "पता खोज अभी काम नहीं कर रही है। सहेजा गया पता चुनें या मैप पर जगह चुनें।"
 }

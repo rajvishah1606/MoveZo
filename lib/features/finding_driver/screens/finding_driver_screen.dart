@@ -727,38 +727,42 @@ class _SearchingDriverCardState extends State<SearchingDriverCard>
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  (expired
-                          ? 'waiting_driver_longer_hint'
-                          : 'waiting_driver_accept_hint')
-                      .tr(args: [widget.window.inMinutes.toString()])
-                      .localizeDigits(context),
-                  style: const TextStyle(
-                    fontFamily: Fonts.fontFamily,
-                    fontSize: 12,
-                    color: Color(0xFF6B7280),
+          // With Cancel / Search again shown, their own hint below says it;
+          // both began "No driver has accepted yet" (QA 30 Nov, D-10).
+          if (!(expired &&
+              (widget.onSearchAgain != null || widget.onCancel != null)))
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    (expired
+                            ? 'waiting_driver_longer_hint'
+                            : 'waiting_driver_accept_hint')
+                        .tr(args: [widget.window.inMinutes.toString()])
+                        .localizeDigits(context),
+                    style: const TextStyle(
+                      fontFamily: Fonts.fontFamily,
+                      fontSize: 12,
+                      color: Color(0xFF6B7280),
+                    ),
                   ),
                 ),
-              ),
-              if (!expired) ...[
-                const SizedBox(width: 8),
-                Text(
-                  '$minutes:$seconds'.localizeDigits(context),
-                  key: const ValueKey('finding-driver-accept-time'),
-                  style: const TextStyle(
-                    fontFamily: Fonts.fontFamily,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: _blue,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                if (!expired) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    '$minutes:$seconds'.localizeDigits(context),
+                    key: const ValueKey('finding-driver-accept-time'),
+                    style: const TextStyle(
+                      fontFamily: Fonts.fontFamily,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _blue,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
-          ),
+            ),
           // Nobody accepted in time: say so and offer the ways forward.
           if (expired &&
               (widget.onSearchAgain != null || widget.onCancel != null)) ...[
