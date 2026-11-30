@@ -1281,5 +1281,6 @@
   "launch_cap_tata_ace": "Tata Ace",
   "launch_cap_pickup": "Pickup 8 ft / 9 ft",
   "launch_sheet_auto": "No code needed: the offer is applied automatically and shown in your fare.",
-  "launch_vehicle_saving": "Launch Offer: you save ₹{}"
+  "launch_vehicle_saving": "Launch Offer: you save ₹{}",
+  "cancel_read_policy": "Read our Cancellation Policy"
 }

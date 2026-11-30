@@ -1281,5 +1281,6 @@
   "launch_cap_tata_ace": "टाटा ऐस",
   "launch_cap_pickup": "पिकअप 8 फ़ीट / 9 फ़ीट",
   "launch_sheet_auto": "कोई कोड नहीं चाहिए: ऑफ़र अपने आप लागू होकर आपके किराए में दिखता है।",
-  "launch_vehicle_saving": "लॉन्च ऑफ़र: आप ₹{} बचाते हैं"
+  "launch_vehicle_saving": "लॉन्च ऑफ़र: आप ₹{} बचाते हैं",
+  "cancel_read_policy": "हमारी रद्दीकरण नीति पढ़ें"
 }
