@@ -231,6 +231,21 @@ class VehicleSelectionProvider extends ChangeNotifier {
   /// the attempt fails; Find Driver shows loading and ignores taps.
   bool get isStartingBooking => _isStartingBooking;
 
+  bool _bookingFlowRunning = false;
+
+  /// Runs the whole Find Driver flow (dialogs, socket, load creation) once.
+  /// Taps while it runs are ignored, so a second tap in a gap between steps
+  /// can never create a second load.
+  Future<void> runBookingFlow(Future<void> Function() flow) async {
+    if (_bookingFlowRunning) return;
+    _bookingFlowRunning = true;
+    try {
+      await flow();
+    } finally {
+      _bookingFlowRunning = false;
+    }
+  }
+
   void setStartingBooking(bool value) {
     if (_isStartingBooking == value) return;
     _isStartingBooking = value;

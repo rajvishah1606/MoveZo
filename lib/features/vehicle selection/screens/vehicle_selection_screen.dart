@@ -189,7 +189,7 @@ class VehicleSelectionScreen extends StatelessWidget {
                       onPressed:
                           provider.isFindingDriver || provider.isStartingBooking
                           ? () {}
-                          : () async {
+                          : () => provider.runBookingFlow(() async {
                               if (estimate == null && nextScreen != null) {
                                 AppNavigator.pushRoute(
                                   context,
@@ -329,7 +329,7 @@ class VehicleSelectionScreen extends StatelessWidget {
                                       nextScreen ?? const FindingDriverScreen(),
                                 ),
                               );
-                            },
+                            }),
                     ),
                   ],
                 ),
