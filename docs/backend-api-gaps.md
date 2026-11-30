@@ -90,6 +90,8 @@ On arrival at the drop the server sent **no** `delivery:otp` to the customer soc
 - **Today:** `pickupOtpRequired` / `deliveryOtpRequired` appear only in socket payloads, decided by the server; no input in estimate, CreateLoadDto, ChooseVehicleDto or admin. The partner app ignores both and always shows the OTP screens.
 - **Proposed:** add `pickupOtpRequired?: boolean`, `deliveryOtpRequired?: boolean` (default true) to the estimate, CreateLoadDto and ChooseVehicleDto; store on the load; return on `/trips/active`, `/loads/{id}/offer`, `driver:assigned`, `trip:status`; when false the server accepts `picked` without `/otp/pickup` and `/epod` without `deliveryOtp`. Optional admin defaults `GET/PATCH /api/v1/admin/settings/otp {pickupOtpDefault, deliveryOtpDefault, customerCanOptOut}`.
 - **Frontend once available:** customer toggle on Add More Details; partner skips PickupOtpScreen and ReceiverVerificationScreen when the flags are false.
+- **Frontend built (30 Nov):** customer "Secure with OTP" switch on Add More Details, hidden unless built with `--dart-define=OTP_CHOICE=true`; it sends `pickupOtpRequired: false` and `deliveryOtpRequired: false` only when switched off (a missing flag means with OTP). The partner app skips the pickup OTP screen and the drop OTP check when the trip carries a false flag (missing = true).
+- **Live response (device test 30 Nov, S10):** `POST /api/v2/pricing/estimate` with the flags returns `400 VALIDATION_ERROR`, "property pickupOtpRequired should not exist" (same for `deliveryOtpRequired`). The DTO whitelist must accept both fields before the switch can be shown.
 
 ## G-11 Goods handling only for fragile / documents (owner item 11)
 
