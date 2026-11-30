@@ -7,6 +7,7 @@ import '../../routes/app_navigator.dart';
 import '../constants/color_constant.dart';
 import '../constants/common_font.dart';
 import '../services/published_content.dart';
+import 'prohibited_items_sheet.dart';
 
 /// Legal documents the customer app links to (T&C touchpoints sheet).
 ///
@@ -46,8 +47,17 @@ enum LegalDocument {
   };
 }
 
-/// Opens [document] in the shared legal page.
+/// Opens [document] in the shared legal page. Prohibited goods first shows
+/// the Figma list of restricted items, with the full policy behind a link.
 Future<void> openLegalDocument(BuildContext context, LegalDocument document) =>
+    document == LegalDocument.prohibitedGoods
+    ? showProhibitedItemsSheet(
+        context,
+        onReadPolicy: () => _openLegalPage(context, document),
+      )
+    : _openLegalPage(context, document);
+
+Future<void> _openLegalPage(BuildContext context, LegalDocument document) =>
     AppNavigator.pushRoute(
       context,
       MaterialPageRoute(
