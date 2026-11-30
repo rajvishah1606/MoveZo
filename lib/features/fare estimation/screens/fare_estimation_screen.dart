@@ -400,10 +400,6 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
                             // 4. Value Added Options Section
                             _buildValueAddedOptions(context, provider),
                             const SizedBox(height: 16),
-
-                            // 5. Savings Banner
-                            _buildSavingsBanner(context),
-                            const SizedBox(height: 16),
                           ],
                         ),
                       ),
@@ -1635,77 +1631,6 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
         ),
         child: Icon(icon, size: 16, color: Colors.black),
       ),
-    );
-  }
-
-  // -----------------------------------------------------------------
-  Widget _buildSavingsBanner(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.percent, color: Color(0xFF2563EB), size: 24),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildSavingsCol(
-                  "original_earnings".tr(),
-                  "₹1,680".localizeDigits(context),
-                  isLineThrough: true,
-                ),
-                Container(height: 24, width: 1, color: Colors.grey.shade800),
-                _buildSavingsCol(
-                  "rate_smart_saver".tr(),
-                  "₹1,420".localizeDigits(context),
-                ),
-                Container(height: 24, width: 1, color: Colors.grey.shade800),
-                _buildSavingsCol(
-                  "you_save".tr(),
-                  "₹260".localizeDigits(context),
-                  isHighlight: true,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSavingsCol(
-    String label,
-    String value, {
-    bool isLineThrough = false,
-    bool isHighlight = false,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: Fonts.sizeRegular,
-            color: Colors.grey,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: Fonts.sizeBold,
-            fontWeight: FontWeight.bold,
-            color: isHighlight ? const Color(0xFF38BDF8) : Colors.white,
-            decoration: isLineThrough ? TextDecoration.lineThrough : null,
-            decorationColor: Colors.grey,
-          ),
-        ),
-      ],
     );
   }
 }
