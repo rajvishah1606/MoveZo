@@ -16,11 +16,17 @@ class ActiveTrackingCard extends StatelessWidget {
     required this.order,
     this.onTap,
     this.framed = true,
+    this.compact = false,
   });
 
   final ShipmentOrder order;
   final VoidCallback? onTap;
   final bool framed;
+
+  /// Home: no progress bar or Booked / Assigned / In Transit / Delivered row,
+  /// so the running order stays small (owner request 30 Nov). My Orders keeps
+  /// the full card.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -49,10 +55,12 @@ class ActiveTrackingCard extends StatelessWidget {
           ActiveOrderOtpLine(order: order),
           const OrderSectionDivider(),
           OrderEtaRow(order: order),
-          const SizedBox(height: 10),
-          OrderProgressTrack(progress: order.progress),
-          const SizedBox(height: 12),
-          OrderMilestones(step: order.step),
+          if (!compact) ...[
+            const SizedBox(height: 10),
+            OrderProgressTrack(progress: order.progress),
+            const SizedBox(height: 12),
+            OrderMilestones(step: order.step),
+          ],
           const SizedBox(height: 8),
         ],
       ),
