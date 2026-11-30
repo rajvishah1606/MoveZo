@@ -16,6 +16,7 @@ import '../widgets/route_selector_card.dart';
 import '../widgets/services_grid_matrix.dart';
 import '../widgets/home_active_order_section.dart';
 import '../widgets/home_open_search_card.dart';
+import '../widgets/launch_offer_strip.dart';
 import '../widgets/secondary_promo_banner_box.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -108,6 +109,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               const HomeOpenSearchCard(),
               PromoBannerCard(),
               RouteSelectorCard(),
+              const LaunchOfferStrip(),
               const SizedBox(height: 20),
               // HorizontalVehicleSlider(),
               // const SizedBox(height: 16),

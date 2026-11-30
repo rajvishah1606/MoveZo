@@ -1266,5 +1266,20 @@
   "restricted_subtitle": "आपके ऑर्डर में इनमें से कोई सामान नहीं होना चाहिए।",
   "restricted_banner": "आपके ऑर्डर में ये प्रतिबंधित सामान नहीं होने चाहिए।",
   "restricted_read_policy": "पूरी प्रतिबंधित सामान नीति पढ़ें",
-  "restricted_ok": "ठीक है, समझ गया"
+  "restricted_ok": "ठीक है, समझ गया",
+  "launch_strip_first": "{}% छूट, आपकी पहली {} बुकिंग पर",
+  "launch_strip_left": "लॉन्च ऑफ़र · {} बुकिंग बाकी ({} में से)",
+  "launch_details": "विवरण",
+  "launch_sheet_title": "लॉन्च ऑफ़र · {}% छूट",
+  "launch_sheet_terms": "आपकी पहली {} पूरी हुई बुकिंग पर · ट्रक पर नहीं",
+  "launch_caps_title": "एक बुकिंग पर अधिकतम बचत",
+  "launch_cap_value": "₹{}",
+  "launch_cap_bicycle": "साइकिल",
+  "launch_cap_two_wheeler": "2 व्हीलर",
+  "launch_cap_three_wheeler_ev": "3 व्हीलर · ईवी",
+  "launch_cap_three_wheeler_cargo": "3 व्हीलर · कार्गो",
+  "launch_cap_tata_ace": "टाटा ऐस",
+  "launch_cap_pickup": "पिकअप 8 फ़ीट / 9 फ़ीट",
+  "launch_sheet_auto": "कोई कोड नहीं चाहिए: ऑफ़र अपने आप लागू होकर आपके किराए में दिखता है।",
+  "launch_vehicle_saving": "लॉन्च ऑफ़र: आप ₹{} बचाते हैं"
 }

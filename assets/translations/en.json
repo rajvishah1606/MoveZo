@@ -1266,5 +1266,20 @@
   "restricted_subtitle": "Your order must not contain any of these items.",
   "restricted_banner": "Your order should not contain any of these restricted items.",
   "restricted_read_policy": "Read the full Prohibited Goods Policy",
-  "restricted_ok": "Okay, understood"
+  "restricted_ok": "Okay, understood",
+  "launch_strip_first": "{}% off your first {} bookings",
+  "launch_strip_left": "Launch Offer · {} of {} bookings left",
+  "launch_details": "Details",
+  "launch_sheet_title": "Launch Offer · {}% off",
+  "launch_sheet_terms": "On your first {} completed bookings · Not on trucks",
+  "launch_caps_title": "Most you save on one booking",
+  "launch_cap_value": "₹{}",
+  "launch_cap_bicycle": "Bicycle",
+  "launch_cap_two_wheeler": "2 Wheeler",
+  "launch_cap_three_wheeler_ev": "3 Wheeler · EV",
+  "launch_cap_three_wheeler_cargo": "3 Wheeler · Cargo",
+  "launch_cap_tata_ace": "Tata Ace",
+  "launch_cap_pickup": "Pickup 8 ft / 9 ft",
+  "launch_sheet_auto": "No code needed: the offer is applied automatically and shown in your fare.",
+  "launch_vehicle_saving": "Launch Offer: you save ₹{}"
 }

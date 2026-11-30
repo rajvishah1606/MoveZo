@@ -1186,6 +1186,19 @@ class _SelectedVehicleContent extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 9),
+          // Figma CA-188: the Launch Offer saving under the selected card,
+          // when the quote applies it (server-decided amount).
+          if ((quote.breakdown.launchOffer?.applied ?? false) &&
+              quote.breakdown.launchOffer!.discount > 0) ...[
+            Text(
+              'launch_vehicle_saving'.tr(
+                args: [_launchSaving(quote.breakdown.launchOffer!.discount)],
+              ),
+              key: ValueKey('vehicle-launch-saving-${vehicle.id}'),
+              style: officeText(10, FontWeight.w700, const Color(0xFF00A73A)),
+            ),
+            const SizedBox(height: 6),
+          ],
           if (chips.isNotEmpty)
             Row(
               children: chips
@@ -1327,3 +1340,8 @@ String _scheduleLabel(DateTime scheduledAt) {
       : DateFormat('hh:mm a').format(local);
   return '${isToday ? 'Today' : DateFormat('dd MMM').format(local)} • $time';
 }
+
+/// Whole rupees when exact, otherwise two decimals.
+String _launchSaving(double rupees) => rupees == rupees.roundToDouble()
+    ? rupees.toStringAsFixed(0)
+    : rupees.toStringAsFixed(2);
