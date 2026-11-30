@@ -108,6 +108,12 @@ class RegistrationScreen extends StatelessWidget {
                       keyboardType: TextInputType.emailAddress,
                     ),
                     const SizedBox(height: 16),
+                    _buildInputField(
+                      "referral_code_optional",
+                      provider.referralCode,
+                      provider,
+                    ),
+                    const SizedBox(height: 16),
                     LegalConsentRow(
                       lead: 'legal_agree_signup'.tr(),
                       documents: const [

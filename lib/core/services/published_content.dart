@@ -108,6 +108,23 @@ class PublishedContentApi {
         await _apiService.get(ApiEndpoints.legalDocument('flex-15')),
       );
 
+  /// `GET /legal-documents/{slug}` for one policy. Until the admin publishes
+  /// that document (404 today for all but flex-15), the customer Terms of
+  /// Use (`GET /terms-and-conditions`) are shown: they carry every policy as
+  /// a schedule, so the customer reads the real text instead of "will be
+  /// published here soon".
+  Future<List<PublishedContent>> legalDocumentOrTerms(String slug) async {
+    try {
+      final document = PublishedContent.fromLegalDocument(
+        await _apiService.get(ApiEndpoints.legalDocument(slug)),
+      );
+      if (document.isNotEmpty) return document;
+    } on ApiException catch (error) {
+      if (error.statusCode != 404) rethrow;
+    }
+    return termsAndConditions();
+  }
+
   /// `GET /help-and-support`: the published support content (the admin
   /// panel keeps at most one item active).
   Future<List<PublishedContent>> helpAndSupport() async =>

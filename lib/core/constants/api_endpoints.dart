@@ -12,8 +12,13 @@ class ApiEndpoints {
   static const String resendOtp = '$baseUrl/auth/otp/resend';
   static const String registerCustomer = '$baseUrl/auth/register';
   static const String verifyOtp = '$baseUrl/auth/otp/verify';
+  static const String refreshToken = '$baseUrl/auth/refresh';
   static const String getUserDetails = '$baseUrl/auth/me';
   static const String customerProfile = '$baseUrl/users/me';
+
+  /// Refer & Earn: the customer's code and totals, and claiming a code.
+  static const String referralsMe = '$baseUrl/referrals/me';
+  static const String referralsHistory = '$baseUrl/referrals/history';
 
   /// `POST {gstin}` — verifies with Surepass and saves it to the account.
   static const String verifyCustomerGstin =

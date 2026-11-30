@@ -96,6 +96,7 @@ void main() {
     );
     final submit = find.byKey(const ValueKey('cancel-reason-submit'));
     await tester.tap(find.byKey(const ValueKey('cancel-reason-other')));
+    await tester.pump();
     await tester.enterText(
       find.byKey(const ValueKey('cancel-reason-note')),
       'why',

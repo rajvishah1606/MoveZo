@@ -26,18 +26,33 @@ class VehicleModel {
   /// without a row (cycle, truck_19ft) keep their previous card copy.
   VehicleSpec? get spec => VehicleSpec.forClass(id);
 
-  String get name =>
-      spec?.nameKey.tr() ??
-      switch (id) {
-        'cycle' => 'Cycle',
-        'truck_19ft' => 'Truck 19 ft',
-        _ =>
-          id
-              .split('_')
-              .where((word) => word.isNotEmpty)
-              .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
-              .join(' '),
-      };
+  String get name {
+    // Owner rule 30 Nov 2026: two-wheelers are only "Bike" or "Scooter".
+    final twoWheeler = twoWheelerNameKey(id);
+    if (twoWheeler != null) return twoWheeler.tr();
+    final rowName = spec?.nameKey.tr();
+    if (rowName != null) {
+      final variant = VehicleSpec.variantKeyForClass(id)?.tr();
+      return variant == null ? rowName : '$rowName · $variant';
+    }
+    return switch (id) {
+      'cycle' || 'bicycle' => 'Cycle',
+      'truck_19ft' => 'Truck 19 ft',
+      _ => readableVehicleCode(id),
+    };
+  }
+
+  /// `pickup_9ft` → "Pickup 9 ft", `three_wheeler_ev` → "Three Wheeler EV".
+  static String readableVehicleCode(String code) => code
+      .split('_')
+      .where((word) => word.isNotEmpty)
+      .map((word) {
+        if (word == 'ev') return 'EV';
+        final feet = RegExp(r'^(\d+)ft$').firstMatch(word);
+        if (feet != null) return '${feet.group(1)} ft';
+        return '${word[0].toUpperCase()}${word.substring(1)}';
+      })
+      .join(' ');
 
   String get capacityLabel {
     final spec = this.spec;
@@ -45,7 +60,7 @@ class VehicleModel {
       return 'vehicle_spec_weight'.tr(args: ['${spec.maxWeightKg}']);
     }
     return switch (id) {
-      'cycle' => 'Up to 5 kg',
+      'cycle' || 'bicycle' => 'Up to 5 kg',
       'truck_19ft' => 'Up to 15000 kg',
       _ => 'Capacity on request',
     };
@@ -59,7 +74,7 @@ class VehicleModel {
       );
     }
     return switch (id) {
-      'cycle' => 'Best for small parcels',
+      'cycle' || 'bicycle' => 'Best for small parcels',
       'truck_19ft' => '19ft loading deck',
       _ => 'Vehicle dimensions vary',
     };
@@ -94,12 +109,12 @@ class VehicleSelectionProvider extends ChangeNotifier {
     Future<void> Function(String?)? savePickupModeDefault,
     this.isScheduled = false,
   }) : _estimate = estimate,
-       _vehicles =
-           estimate?.vehicles
-               .where((quote) => _takesStops(quote, estimate))
-               .map(VehicleModel.new)
-               .toList() ??
-           [],
+       _vehicles = _bikeAndScooterOnly(
+         estimate?.vehicles
+                 .where((quote) => _takesStops(quote, estimate))
+                 .toList() ??
+             const [],
+       ).map(VehicleModel.new).toList(),
        _apiService = apiService ?? ApiService(),
        _savePickupModeDefault =
            savePickupModeDefault ?? AppPreferences.setPickupModeDefault {
@@ -107,6 +122,26 @@ class VehicleSelectionProvider extends ChangeNotifier {
     _defaultLoaded = _loadPickupModeDefault(
       loadPickupModeDefault ?? AppPreferences.getPickupModeDefault,
     );
+  }
+
+  /// Owner rule 30 Nov 2026: the customer picks only Bike or Scooter. An
+  /// EV two-wheeler quote is a second "Bike", so it is left out when a
+  /// petrol bike is quoted; any two-wheeler partner should get the order
+  /// (dispatch is the server's job, backend gap G-17).
+  static List<VehicleQuote> _bikeAndScooterOnly(List<VehicleQuote> quotes) {
+    bool evBike(VehicleQuote quote) {
+      final code = quote.vehicleClass.toLowerCase();
+      return twoWheelerNameKey(code) == 'vehicle_name_bike' &&
+          (code.endsWith('_ev') || code.contains('electric'));
+    }
+
+    final hasPetrolBike = quotes.any(
+      (quote) =>
+          twoWheelerNameKey(quote.vehicleClass) == 'vehicle_name_bike' &&
+          !evBike(quote),
+    );
+    if (!hasPetrolBike) return quotes;
+    return quotes.where((quote) => !evBike(quote)).toList();
   }
 
   /// Each vehicle takes only so many stops between pickup and drop.
@@ -230,6 +265,21 @@ class VehicleSelectionProvider extends ChangeNotifier {
   /// From the Instant / Wait & Save choice until the booking screen opens or
   /// the attempt fails; Find Driver shows loading and ignores taps.
   bool get isStartingBooking => _isStartingBooking;
+
+  bool _bookingFlowRunning = false;
+
+  /// Runs the whole Find Driver flow (dialogs, socket, load creation) once.
+  /// Taps while it runs are ignored, so a second tap in a gap between steps
+  /// can never create a second load.
+  Future<void> runBookingFlow(Future<void> Function() flow) async {
+    if (_bookingFlowRunning) return;
+    _bookingFlowRunning = true;
+    try {
+      await flow();
+    } finally {
+      _bookingFlowRunning = false;
+    }
+  }
 
   void setStartingBooking(bool value) {
     if (_isStartingBooking == value) return;

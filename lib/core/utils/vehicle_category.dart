@@ -1,11 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 
 /// Customer-facing vehicle category for an API `vehicleClass`, so trips and
-/// orders show "Two Wheeler" instead of `two_wheeler_scooter`:
+/// orders show "Scooter" instead of `two_wheeler_scooter`:
 ///
 /// | class contains                                        | shows         |
 /// |-------------------------------------------------------|---------------|
-/// | two_wheeler, 2w, scooter, bike, motorcycle, scooty    | Two Wheeler   |
+/// | scooter, scooty                                       | Scooter       |
+/// | other two-wheelers (petrol, EV, bike, motorcycle, 2w) | Bike          |
 /// | bicycle, cycle                                        | Bicycle       |
 /// | three_wheeler, 3w, auto, rickshaw                     | Three Wheeler |
 /// | pickup                                                | Pickup        |
@@ -40,7 +41,22 @@ String? vehicleCategoryKey(String? vehicleClass) {
   return null;
 }
 
+/// Two-wheelers are shown only as Bike or Scooter (owner rule 30 Nov 2026):
+/// `vehicle_name_scooter` for scooter classes, `vehicle_name_bike` for every
+/// other two-wheeler (petrol, EV, motorcycle). Null for other vehicles.
+String? twoWheelerNameKey(String? vehicleClass) {
+  if (vehicleCategoryKey(vehicleClass) != 'vehicle_category_two_wheeler') {
+    return null;
+  }
+  final value = vehicleClass!.toLowerCase();
+  return value.contains('scooter') || value.contains('scooty')
+      ? 'vehicle_name_scooter'
+      : 'vehicle_name_bike';
+}
+
 const _english = {
+  'vehicle_name_bike': 'Bike',
+  'vehicle_name_scooter': 'Scooter',
   'vehicle_category_two_wheeler': 'Two Wheeler',
   'vehicle_category_bicycle': 'Bicycle',
   'vehicle_category_three_wheeler': 'Three Wheeler',
@@ -54,7 +70,7 @@ const _english = {
 String? vehicleCategoryLabel(String? vehicleClass, {bool english = false}) {
   final value = vehicleClass?.trim() ?? '';
   if (value.isEmpty) return null;
-  final key = vehicleCategoryKey(value);
+  final key = twoWheelerNameKey(value) ?? vehicleCategoryKey(value);
   if (key != null) return english ? _english[key] : key.tr();
   return value
       .replaceAll(RegExp(r'[_\-]+'), ' ')

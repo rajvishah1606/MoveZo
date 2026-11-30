@@ -122,8 +122,11 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
       String? error;
       try {
         results = await _placesService.searchPlaces(query);
-      } on PlacesSearchException {
-        error = 'place_search_failed';
+      } on PlacesSearchException catch (failure) {
+        // Only a failed connection is the customer's internet.
+        error = failure.offline
+            ? 'place_search_failed'
+            : 'place_search_unavailable';
       } catch (_) {
         error = 'place_search_failed';
       }

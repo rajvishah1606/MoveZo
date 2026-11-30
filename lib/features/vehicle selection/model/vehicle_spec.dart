@@ -58,13 +58,38 @@ class VehicleSpec {
 
   /// Spec for an API vehicle class, or null when the Vehicle Specs tab has
   /// no row for it yet (cycle, truck_19ft).
-  static VehicleSpec? forClass(String vehicleClass) =>
-      switch (vehicleClass.trim().toLowerCase()) {
-        'bike' || 'scooter' || 'two_wheeler' => twoWheeler,
-        'three_wheeler' => threeWheeler,
-        'mini_truck' || 'tata_ace' => tataAce,
-        'pickup_8ft' || 'pickup' => pickup8ft,
-        'truck_14ft' => truck14ft,
-        _ => null,
-      };
+  ///
+  /// Live vehicle types (admin rate card, 30 Nov 2026) use variant codes:
+  /// every `two_wheeler_*` is the 2 Wheeler row, every `three_wheeler_*` the
+  /// 3 Wheeler row and `eicher_14ft` the 14 ft truck. Pickup 9 ft, truck
+  /// 17 ft and bicycle have no row in the specs sheet, so they get none.
+  static VehicleSpec? forClass(String vehicleClass) {
+    final code = vehicleClass.trim().toLowerCase();
+    if (code.startsWith('two_wheeler')) return twoWheeler;
+    if (code.startsWith('three_wheeler')) return threeWheeler;
+    return switch (code) {
+      'bike' || 'scooter' => twoWheeler,
+      'mini_truck' || 'tata_ace' => tataAce,
+      'pickup_8ft' || 'pickup' => pickup8ft,
+      'truck_14ft' || 'eicher_14ft' => truck14ft,
+      _ => null,
+    };
+  }
+
+  /// Translation key of the variant a live code adds to its row name
+  /// (`two_wheeler_ev` → EV), or null.
+  static String? variantKeyForClass(String vehicleClass) {
+    final code = vehicleClass.trim().toLowerCase();
+    if (!code.startsWith('two_wheeler_') &&
+        !code.startsWith('three_wheeler_')) {
+      return null;
+    }
+    return switch (code.substring(code.indexOf('_wheeler_') + 9)) {
+      'ev' => 'vehicle_variant_ev',
+      'petrol' => 'vehicle_variant_petrol',
+      'scooter' => 'vehicle_variant_scooter',
+      'cargo' => 'vehicle_variant_cargo',
+      _ => null,
+    };
+  }
 }

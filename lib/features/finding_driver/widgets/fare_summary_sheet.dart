@@ -61,6 +61,14 @@ class FareSummary {
         FareLine('fare_discount_smart_return', discounts.smartReturn),
         FareLine('fare_discount_capacity_share', discounts.capacityShare),
         FareLine('fare_discount_eco_delivery', discounts.ecoDelivery),
+        FareLine(
+          'fare_discount_launch_offer',
+          discounts.launchOffer > 0
+              ? discounts.launchOffer
+              : (breakdown.launchOffer?.applied ?? false)
+              ? breakdown.launchOffer!.discount
+              : 0,
+        ),
       ])
         if (line.amount > 0) line,
     ];

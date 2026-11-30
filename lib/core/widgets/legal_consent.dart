@@ -7,12 +7,13 @@ import '../../routes/app_navigator.dart';
 import '../constants/color_constant.dart';
 import '../constants/common_font.dart';
 import '../services/published_content.dart';
+import 'prohibited_items_sheet.dart';
 
 /// Legal documents the customer app links to (T&C touchpoints sheet).
 ///
-/// Only the Terms & Conditions, Privacy Policy and Help & Support have a
-/// content API; every other document shows its "will be published here soon" text until the
-/// backend publishes it.
+/// Terms, Privacy and Flex 15 load their own content. Cancellation, refund,
+/// prohibited goods and grievance load their legal document by slug and,
+/// until the admin publishes it, the customer Terms that include it.
 enum LegalDocument {
   termsOfService('terms_and_conditions', 'terms_content_pending'),
   privacy('privacy_policy', 'privacy_content_pending'),
@@ -32,12 +33,31 @@ enum LegalDocument {
     termsOfService => PublishedContentApi().termsAndConditions,
     privacy => PublishedContentApi().privacyPolicies,
     flexTerms => PublishedContentApi().flexTerms,
-    _ => null,
+    // Own document when published, else the Terms that contain it.
+    cancellation => () => PublishedContentApi().legalDocumentOrTerms(
+      'cancellation',
+    ),
+    refund => () => PublishedContentApi().legalDocumentOrTerms('refund'),
+    prohibitedGoods => () => PublishedContentApi().legalDocumentOrTerms(
+      'prohibited-goods',
+    ),
+    grievance => () => PublishedContentApi().legalDocumentOrTerms('grievance'),
+    // Home shifting is not part of the launch.
+    homeShiftingTerms => null,
   };
 }
 
-/// Opens [document] in the shared legal page.
+/// Opens [document] in the shared legal page. Prohibited goods first shows
+/// the Figma list of restricted items, with the full policy behind a link.
 Future<void> openLegalDocument(BuildContext context, LegalDocument document) =>
+    document == LegalDocument.prohibitedGoods
+    ? showProhibitedItemsSheet(
+        context,
+        onReadPolicy: () => _openLegalPage(context, document),
+      )
+    : _openLegalPage(context, document);
+
+Future<void> _openLegalPage(BuildContext context, LegalDocument document) =>
     AppNavigator.pushRoute(
       context,
       MaterialPageRoute(

@@ -1,3 +1,4 @@
+import '../../../core/constants/launch_scope.dart';
 import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:movezo/core/constants/common_font.dart';
 import 'package:movezo/core/constants/common_images.dart';
@@ -227,15 +228,25 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
       goodsType: provider.selectedGoodsTypeValue,
       fragileItems: provider.isFragile,
       // shipmentMediaUrls: provider.shipmentMediaUrls,
-      ecoDelivery: provider.isEcoDelivery,
-      smartReturnSaver: provider.isSmartReturnSaver,
+      // Not offered at launch (LaunchScope): never request these discounts.
+      ecoDelivery: LaunchScope.valueAddedDiscounts && provider.isEcoDelivery,
+      smartReturnSaver:
+          LaunchScope.valueAddedDiscounts && provider.isSmartReturnSaver,
       pickupFlexibilityHours: provider.flexibilityHours,
-      capacityShare: provider.isCapacityShare,
+      capacityShare:
+          LaunchScope.valueAddedDiscounts && provider.isCapacityShare,
       loaderCount: provider.loaderCount,
       protectShipment: false,
       termsAccepted: true,
       toll: 0,
-      flexibleReturn: provider.isSmartReturnSaver,
+      flexibleReturn:
+          LaunchScope.valueAddedDiscounts && provider.isSmartReturnSaver,
+      // Sent only when the customer turns OTP off: a missing flag means
+      // "with OTP", the default today and how the partner app reads it.
+      otpRequired: PricingEstimateRequest.otpFlagFor(
+        offered: LaunchScope.otpChoice,
+        withOtp: provider.otpRequired,
+      ),
       receiverName: provider.nameController.text.trim(),
       receiverPhone: provider.phoneController.text.trim(),
       note: provider.notesController.text.trim(),
@@ -399,10 +410,6 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
 
                             // 4. Value Added Options Section
                             _buildValueAddedOptions(context, provider),
-                            const SizedBox(height: 16),
-
-                            // 5. Savings Banner
-                            _buildSavingsBanner(context),
                             const SizedBox(height: 16),
                           ],
                         ),
@@ -1292,170 +1299,220 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
   ) {
     return Column(
       children: [
-        // Eco Delivery Option
-        Container(
-          width: MediaQuery.of(context).size.width,
-          padding: EdgeInsets.only(left: 16, right: 16, top: 15, bottom: 15),
-          decoration: BoxDecoration(
-            color: colorWhite,
-
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: _buildToggleOptionRow(
-            icon: CommonImages.echo,
-            // iconColor: Colors.deepPurple,
-            title: "eco_delivery".tr(),
-            badgeText: "green_choice".tr(),
-            subtitle: "eco_delivery_sub".tr(),
-            value: provider.isEcoDelivery,
-            onChanged: provider.toggleEcoDelivery,
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Smart Return Saver Option
-        Container(
-          width: MediaQuery.of(context).size.width,
-          padding: EdgeInsets.only(left: 16, right: 16, top: 15, bottom: 15),
-          decoration: BoxDecoration(
-            color: colorWhite,
-
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            children: [
-              _buildToggleOptionRow(
-                icon: CommonImages.smart_return,
-                // iconColor: Colors.indigo,
-                title: "smart_return_saver".tr(),
-                badgeText: "save_more".tr(),
-                subtitle: "smart_return_sub".tr(),
-                value: provider.isSmartReturnSaver,
-                onChanged: provider.toggleSmartReturnSaver,
-              ),
-              if (provider.isSmartReturnSaver) ...[
-                Container(
-                  width: MediaQuery.of(context).size.width,
-                  padding: EdgeInsets.only(
-                    left: 16,
-                    right: 16,
-                    top: 15,
-                    bottom: 15,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorbackground,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+        // With / without OTP (owner item 6), once the backend takes it.
+        if (LaunchScope.otpChoice) ...[
+          Container(
+            key: const ValueKey('fare-otp-choice'),
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+            decoration: BoxDecoration(
+              color: colorWhite,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.verified_user_outlined, color: colorsecondary),
+                const SizedBox(width: 12),
+                Expanded(
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (provider.isSmartReturnSaver) ...[
-                        const SizedBox(height: 12),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  "pickup_flexibility".tr(),
-                                  style: TextStyle(
-                                    fontSize: Fonts.sizeBold,
-                                    color: colorLabel,
-                                    fontWeight: FontWeight.w600,
-                                    fontFamily: Fonts.satoshiRegular,
-                                  ),
-                                ),
-                                const SizedBox(width: 3),
-                                const MovezoInfoButton(
-                                  info: MovezoInfo.pickupFlexibility,
-                                  size: 12,
-                                ),
-                              ],
-                            ),
-                            Text(
-                              "save_up_10".tr(),
-                              style: TextStyle(
-                                fontSize: Fonts.sizeBold,
-                                color: colorLabel,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                      Text(
+                        'otp_choice_title'.tr(),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
                         ),
-                        const SizedBox(height: 15),
-                        Row(
-                          children: provider.flexibilityOptions.map((flex) {
-                            final isSelected =
-                                provider.selectedFlexibility == flex;
-                            return Expanded(
-                              child: GestureDetector(
-                                onTap: () => provider.setFlexibility(flex),
-                                child: Container(
-                                  margin: const EdgeInsets.only(right: 10),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 6,
-                                  ),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? const Color(0xFFEFF1FD)
-                                        : colorWhite,
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? const Color(0xFF262AC1)
-                                          : Color(0xFFD8D8D8),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    flex.localizeDigits(context),
-                                    style: TextStyle(
-                                      fontSize: isSelected
-                                          ? Fonts.sizeBold
-                                          : Fonts.sizeRegular,
-                                      fontWeight: isSelected
-                                          ? FontWeight.bold
-                                          : FontWeight.w500,
-                                      color: isSelected
-                                          ? const Color(0xFF2563EB)
-                                          : Colors.black87,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          }).toList(),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        provider.otpRequired
+                            ? 'otp_choice_on'.tr()
+                            : 'otp_choice_off'.tr(),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF6B7280),
                         ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
+                Switch(
+                  key: const ValueKey('fare-otp-switch'),
+                  value: provider.otpRequired,
+                  onChanged: provider.setOtpRequired,
+                ),
               ],
-            ],
+            ),
           ),
-        ),
+          const SizedBox(height: 16),
+        ],
+        // Not offered at launch: see LaunchScope.valueAddedDiscounts.
+        if (LaunchScope.valueAddedDiscounts) ...[
+          // Eco Delivery Option
+          Container(
+            width: MediaQuery.of(context).size.width,
+            padding: EdgeInsets.only(left: 16, right: 16, top: 15, bottom: 15),
+            decoration: BoxDecoration(
+              color: colorWhite,
 
-        // Sub-options for Smart Return Saver Flexibility
-        const SizedBox(height: 16),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: _buildToggleOptionRow(
+              icon: CommonImages.echo,
+              // iconColor: Colors.deepPurple,
+              title: "eco_delivery".tr(),
+              badgeText: "green_choice".tr(),
+              subtitle: "eco_delivery_sub".tr(),
+              value: provider.isEcoDelivery,
+              onChanged: provider.toggleEcoDelivery,
+            ),
+          ),
+          const SizedBox(height: 16),
 
-        // Capacity Share Option (Figma 2073:4137: padding 10, radius 10)
-        Container(
-          key: const ValueKey('fare-capacity-share'),
-          width: MediaQuery.of(context).size.width,
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: colorWhite,
-            borderRadius: BorderRadius.circular(10),
+          // Smart Return Saver Option
+          Container(
+            width: MediaQuery.of(context).size.width,
+            padding: EdgeInsets.only(left: 16, right: 16, top: 15, bottom: 15),
+            decoration: BoxDecoration(
+              color: colorWhite,
+
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              children: [
+                _buildToggleOptionRow(
+                  icon: CommonImages.smart_return,
+                  // iconColor: Colors.indigo,
+                  title: "smart_return_saver".tr(),
+                  badgeText: "save_more".tr(),
+                  subtitle: "smart_return_sub".tr(),
+                  value: provider.isSmartReturnSaver,
+                  onChanged: provider.toggleSmartReturnSaver,
+                ),
+                if (provider.isSmartReturnSaver) ...[
+                  Container(
+                    width: MediaQuery.of(context).size.width,
+                    padding: EdgeInsets.only(
+                      left: 16,
+                      right: 16,
+                      top: 15,
+                      bottom: 15,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorbackground,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      children: [
+                        if (provider.isSmartReturnSaver) ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    "pickup_flexibility".tr(),
+                                    style: TextStyle(
+                                      fontSize: Fonts.sizeBold,
+                                      color: colorLabel,
+                                      fontWeight: FontWeight.w600,
+                                      fontFamily: Fonts.satoshiRegular,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  const MovezoInfoButton(
+                                    info: MovezoInfo.pickupFlexibility,
+                                    size: 12,
+                                  ),
+                                ],
+                              ),
+                              Text(
+                                "save_up_10".tr(),
+                                style: TextStyle(
+                                  fontSize: Fonts.sizeBold,
+                                  color: colorLabel,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 15),
+                          Row(
+                            children: provider.flexibilityOptions.map((flex) {
+                              final isSelected =
+                                  provider.selectedFlexibility == flex;
+                              return Expanded(
+                                child: GestureDetector(
+                                  onTap: () => provider.setFlexibility(flex),
+                                  child: Container(
+                                    margin: const EdgeInsets.only(right: 10),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 6,
+                                    ),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? const Color(0xFFEFF1FD)
+                                          : colorWhite,
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: isSelected
+                                            ? const Color(0xFF262AC1)
+                                            : Color(0xFFD8D8D8),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      flex.localizeDigits(context),
+                                      style: TextStyle(
+                                        fontSize: isSelected
+                                            ? Fonts.sizeBold
+                                            : Fonts.sizeRegular,
+                                        fontWeight: isSelected
+                                            ? FontWeight.bold
+                                            : FontWeight.w500,
+                                        color: isSelected
+                                            ? const Color(0xFF2563EB)
+                                            : Colors.black87,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-          child: _buildToggleOptionRow(
-            icon: CommonImages.capacity_share,
-            //iconColor: Colors.blue,
-            title: "capacity_share".tr(),
-            badgeText: "lower_cost".tr(),
-            subtitle: "capacity_share_sub".tr(),
-            value: provider.isCapacityShare,
-            onChanged: provider.toggleCapacityShare,
+
+          // Sub-options for Smart Return Saver Flexibility
+          const SizedBox(height: 16),
+
+          // Capacity Share Option (Figma 2073:4137: padding 10, radius 10)
+          Container(
+            key: const ValueKey('fare-capacity-share'),
+            width: MediaQuery.of(context).size.width,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: colorWhite,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: _buildToggleOptionRow(
+              icon: CommonImages.capacity_share,
+              //iconColor: Colors.blue,
+              title: "capacity_share".tr(),
+              badgeText: "lower_cost".tr(),
+              subtitle: "capacity_share_sub".tr(),
+              value: provider.isCapacityShare,
+              onChanged: provider.toggleCapacityShare,
+            ),
           ),
-        ),
+        ],
         // Need Loader Stepper: only for the Up to 500 kg band.
         if (provider.isLoaderAvailable) ...[
           const SizedBox(height: 16),
@@ -1635,77 +1692,6 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
         ),
         child: Icon(icon, size: 16, color: Colors.black),
       ),
-    );
-  }
-
-  // -----------------------------------------------------------------
-  Widget _buildSavingsBanner(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.percent, color: Color(0xFF2563EB), size: 24),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildSavingsCol(
-                  "original_earnings".tr(),
-                  "₹1,680".localizeDigits(context),
-                  isLineThrough: true,
-                ),
-                Container(height: 24, width: 1, color: Colors.grey.shade800),
-                _buildSavingsCol(
-                  "rate_smart_saver".tr(),
-                  "₹1,420".localizeDigits(context),
-                ),
-                Container(height: 24, width: 1, color: Colors.grey.shade800),
-                _buildSavingsCol(
-                  "you_save".tr(),
-                  "₹260".localizeDigits(context),
-                  isHighlight: true,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSavingsCol(
-    String label,
-    String value, {
-    bool isLineThrough = false,
-    bool isHighlight = false,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: Fonts.sizeRegular,
-            color: Colors.grey,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: Fonts.sizeBold,
-            fontWeight: FontWeight.bold,
-            color: isHighlight ? const Color(0xFF38BDF8) : Colors.white,
-            decoration: isLineThrough ? TextDecoration.lineThrough : null,
-            decorationColor: Colors.grey,
-          ),
-        ),
-      ],
     );
   }
 }

@@ -69,6 +69,7 @@ class HomeActiveOrderSection extends StatelessWidget {
         const SizedBox(height: 12),
         ActiveTrackingCard(
           order: order,
+          compact: true,
           onTap: () => openShipmentOrder(context, order),
         ),
         const SizedBox(height: 20),

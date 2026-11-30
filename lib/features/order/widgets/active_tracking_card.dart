@@ -1,3 +1,4 @@
+import 'active_order_otp_line.dart';
 import 'package:flutter/material.dart';
 
 import '../provider/orders_provider.dart';
@@ -15,11 +16,17 @@ class ActiveTrackingCard extends StatelessWidget {
     required this.order,
     this.onTap,
     this.framed = true,
+    this.compact = false,
   });
 
   final ShipmentOrder order;
   final VoidCallback? onTap;
   final bool framed;
+
+  /// Home: no progress bar or Booked / Assigned / In Transit / Delivered row,
+  /// so the running order stays small (owner request 30 Nov). My Orders keeps
+  /// the full card.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -35,9 +42,9 @@ class ActiveTrackingCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(
-                child: OrderRouteBlock(order: order, showContacts: true),
-              ),
+              // The partner's contact is shown below, not the customer's
+              // own sender / receiver details.
+              Expanded(child: OrderRouteBlock(order: order)),
               const SizedBox(width: 12),
               if (order.hasDriver)
                 OrderDriverActions(order: order)
@@ -45,12 +52,15 @@ class ActiveTrackingCard extends StatelessWidget {
                 OrderPriceText(price: price),
             ],
           ),
+          ActiveOrderOtpLine(order: order),
           const OrderSectionDivider(),
           OrderEtaRow(order: order),
-          const SizedBox(height: 10),
-          OrderProgressTrack(progress: order.progress),
-          const SizedBox(height: 12),
-          OrderMilestones(step: order.step),
+          if (!compact) ...[
+            const SizedBox(height: 10),
+            OrderProgressTrack(progress: order.progress),
+            const SizedBox(height: 12),
+            OrderMilestones(step: order.step),
+          ],
           const SizedBox(height: 8),
         ],
       ),

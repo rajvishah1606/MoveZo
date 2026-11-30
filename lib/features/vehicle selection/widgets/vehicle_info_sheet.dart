@@ -3,6 +3,8 @@ import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/vehicle_category.dart';
+
 import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_font.dart';
 import '../../../core/utlis/localization_extension.dart';
@@ -47,7 +49,7 @@ class VehicleInfoButton extends StatelessWidget {
       padding: const EdgeInsets.only(left: 5),
       child: MovezoInfoButton.custom(
         size: 12,
-        semanticLabel: spec.nameKey.tr(),
+        semanticLabel: (twoWheelerNameKey(vehicleClass) ?? spec.nameKey).tr(),
         onTap: () => showVehicleInfoSheet(
           context,
           vehicleClass,
@@ -145,7 +147,10 @@ class _VehicleInfoSheet extends StatelessWidget {
                             children: [
                               _HeaderCard(
                                 imageUrl: imageUrl,
-                                title: spec.nameKey.tr(),
+                                title:
+                                    (twoWheelerNameKey(vehicleClass) ??
+                                            spec.nameKey)
+                                        .tr(),
                                 subtitle: '$weight · $size',
                               ),
                               const SizedBox(height: 12),

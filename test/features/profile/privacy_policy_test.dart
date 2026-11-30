@@ -76,7 +76,11 @@ void main() {
   test('the Terms and Privacy links load from the API', () {
     expect(LegalDocument.termsOfService.loader, isNotNull);
     expect(LegalDocument.privacy.loader, isNotNull);
-    expect(LegalDocument.refund.loader, isNull);
+    // Policies load their own document or the Terms that contain them;
+    // only home shifting (not in the launch) has no content.
+    expect(LegalDocument.refund.loader, isNotNull);
+    expect(LegalDocument.prohibitedGoods.loader, isNotNull);
+    expect(LegalDocument.homeShiftingTerms.loader, isNull);
   });
 
   Future<void> pump(

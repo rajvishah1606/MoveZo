@@ -89,7 +89,7 @@ void main() {
     expect(order.price, '₹183');
     expect(order.invoiceNumber, 'CRYO/26-27/000005');
     // Tests run without easy_localization, so the category key shows.
-    expect(order.vehicleInfoKey, 'vehicle_category_two_wheeler • GJ18FN1422');
+    expect(order.vehicleInfoKey, 'vehicle_name_bike • GJ18FN1422');
     // completedAt is null: the drop-arrival time is used, not the start.
     final arrived = DateTime.parse('2026-11-20T10:21:18.232Z').toLocal();
     expect(order.timestamp, startsWith('${arrived.day}/${arrived.month}/'));

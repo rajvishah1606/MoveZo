@@ -15,6 +15,9 @@ import '../../../core/services/google_routes_service.dart';
 import '../../../core/widgets/movezo_dashed_line.dart';
 import '../../../core/widgets/vehicle_image.dart';
 import '../../../routes/app_navigator.dart';
+import '../../../routes/app_pages.dart';
+import '../../dashboard/provider/dashboard_provider.dart';
+import '../booking_scheduled_sheet.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../fare estimation/model/pricing_estimate_request.dart';
@@ -189,7 +192,7 @@ class VehicleSelectionScreen extends StatelessWidget {
                       onPressed:
                           provider.isFindingDriver || provider.isStartingBooking
                           ? () {}
-                          : () async {
+                          : () => provider.runBookingFlow(() async {
                               if (estimate == null && nextScreen != null) {
                                 AppNavigator.pushRoute(
                                   context,
@@ -322,6 +325,36 @@ class VehicleSelectionScreen extends StatelessWidget {
                                   );
                                 return;
                               }
+                              // Figma "Booking Scheduled!": confirm the slot
+                              // before showing the booking.
+                              final placed = request;
+                              final quote = provider.selectedVehicle?.quote;
+                              if (provider.isScheduled &&
+                                  nextScreen == null &&
+                                  placed != null) {
+                                final choice = await showBookingScheduledSheet(
+                                  context,
+                                  pickup: placed.pickup.address,
+                                  drop: placed.drop.address,
+                                  distanceKm: placed.distanceKm,
+                                  slotStart: placed.scheduledAt,
+                                  fare: quote == null
+                                      ? '—'
+                                      : '₹${quote.total.round()}',
+                                );
+                                if (!context.mounted) return;
+                                if (choice ==
+                                    BookingScheduledChoice.myBookings) {
+                                  context.read<DashboardProvider>().updateIndex(
+                                    1,
+                                  );
+                                  AppNavigator.pushAndRemoveUntil(
+                                    context,
+                                    Routes.dashboard,
+                                  );
+                                  return;
+                                }
+                              }
                               AppNavigator.pushRoute(
                                 context,
                                 MaterialPageRoute(
@@ -329,7 +362,7 @@ class VehicleSelectionScreen extends StatelessWidget {
                                       nextScreen ?? const FindingDriverScreen(),
                                 ),
                               );
-                            },
+                            }),
                     ),
                   ],
                 ),
@@ -1186,6 +1219,19 @@ class _SelectedVehicleContent extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 9),
+          // Figma CA-188: the Launch Offer saving under the selected card,
+          // when the quote applies it (server-decided amount).
+          if ((quote.breakdown.launchOffer?.applied ?? false) &&
+              quote.breakdown.launchOffer!.discount > 0) ...[
+            Text(
+              'launch_vehicle_saving'.tr(
+                args: [_launchSaving(quote.breakdown.launchOffer!.discount)],
+              ),
+              key: ValueKey('vehicle-launch-saving-${vehicle.id}'),
+              style: officeText(10, FontWeight.w700, const Color(0xFF00A73A)),
+            ),
+            const SizedBox(height: 6),
+          ],
           if (chips.isNotEmpty)
             Row(
               children: chips
@@ -1327,3 +1373,8 @@ String _scheduleLabel(DateTime scheduledAt) {
       : DateFormat('hh:mm a').format(local);
   return '${isToday ? 'Today' : DateFormat('dd MMM').format(local)} • $time';
 }
+
+/// Whole rupees when exact, otherwise two decimals.
+String _launchSaving(double rupees) => rupees == rupees.roundToDouble()
+    ? rupees.toStringAsFixed(0)
+    : rupees.toStringAsFixed(2);

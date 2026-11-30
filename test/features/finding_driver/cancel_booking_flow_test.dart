@@ -180,10 +180,8 @@ void main() {
       find.byKey(const ValueKey('cancel-reason-driver_not_allocated')),
     );
     await tester.pump();
-    await tester.enterText(
-      find.byKey(const ValueKey('cancel-reason-note')),
-      'Waited 5 minutes',
-    );
+    // Figma: the comment box is only for "Other (please specify)".
+    expect(find.byKey(const ValueKey('cancel-reason-note')), findsNothing);
     await tester.tap(submit);
     await _settle(tester);
 
@@ -191,7 +189,7 @@ void main() {
     expect(find.byKey(const ValueKey('cancel-retain-sheet')), findsNothing);
     expect(api.calls.single.$1, ApiEndpoints.cancelLoad('load-7'));
     expect(api.calls.single.$2, {
-      'reason': 'driver_not_allocated: Waited 5 minutes',
+      'reason': 'driver_not_allocated',
     });
     // The success dialog (cancel_shipment.png) comes before Home.
     expect(find.byKey(const ValueKey('cancel-success-dialog')), findsOneWidget);

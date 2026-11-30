@@ -244,43 +244,68 @@ class _CancelReasonSheetState extends State<CancelReasonSheet> {
                                 style: _style(12, FontWeight.w500, _errorColor),
                               ),
                             ),
-                          const SizedBox(height: 14),
-                          TextField(
-                            key: const ValueKey('cancel-reason-note'),
-                            controller: _commentController,
-                            inputFormatters: [
-                              LengthLimitingTextInputFormatter(_noteMax),
-                            ],
-                            onChanged: (_) {
-                              if (_showNoteError) {
-                                setState(() => _showNoteError = false);
-                              }
-                            },
-                            minLines: 3,
-                            maxLines: 5,
-                            textCapitalization: TextCapitalization.sentences,
-                            style: _style(15, FontWeight.w500),
-                            decoration: InputDecoration(
-                              hintText: 'cancel_reason_comment_hint'.tr(),
-                              hintMaxLines: 2,
-                              hintStyle: _style(
-                                15,
-                                FontWeight.w400,
-                                const Color(0xFF8A94A6),
-                              ),
-                              filled: true,
-                              fillColor: const Color(0xFFF1F3F7),
-                              contentPadding: const EdgeInsets.all(16),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                  color: colorsecondary,
-                                  width: 1.5,
+                          // Figma CA-125: the comment box opens only for
+                          // "Other (please specify)".
+                          if (_reason == 'other') ...[
+                            const SizedBox(height: 14),
+                            TextField(
+                              key: const ValueKey('cancel-reason-note'),
+                              controller: _commentController,
+                              // Figma CA-125: a counter under the box.
+                              maxLength: _noteMax,
+                              onChanged: (_) {
+                                if (_showNoteError) {
+                                  setState(() => _showNoteError = false);
+                                }
+                              },
+                              minLines: 3,
+                              maxLines: 5,
+                              textCapitalization: TextCapitalization.sentences,
+                              style: _style(15, FontWeight.w500),
+                              decoration: InputDecoration(
+                                hintText: 'cancel_reason_comment_hint'.tr(),
+                                hintMaxLines: 2,
+                                hintStyle: _style(
+                                  15,
+                                  FontWeight.w400,
+                                  const Color(0xFF8A94A6),
                                 ),
+                                filled: true,
+                                fillColor: const Color(0xFFF1F3F7),
+                                contentPadding: const EdgeInsets.all(16),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: BorderSide.none,
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: BorderSide(
+                                    color: colorsecondary,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 10),
+                          Center(
+                            child: TextButton.icon(
+                              key: const ValueKey('cancel-read-policy'),
+                              onPressed: () => openLegalDocument(
+                                context,
+                                LegalDocument.cancellation,
+                              ),
+                              icon: Icon(
+                                Icons.info_outline_rounded,
+                                size: 16,
+                                color: _mutedColor,
+                              ),
+                              label: Text(
+                                'cancel_read_policy'.tr(),
+                                style: _style(12, FontWeight.w500, _mutedColor)
+                                    .copyWith(
+                                      decoration: TextDecoration.underline,
+                                    ),
                               ),
                             ),
                           ),

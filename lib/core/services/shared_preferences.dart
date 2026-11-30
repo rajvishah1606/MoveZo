@@ -123,6 +123,8 @@ class AppPreferences {
     await prefs.remove(userKey);
     // Per-customer choices must not become the next customer's defaults.
     await prefs.remove(pickupModeDefaultKey);
+    // The running trip's drop OTP (DeliveryOtpMemory).
+    await prefs.remove('delivery_otp_by_trip');
     await prefs.remove(pushNotificationsKey);
     await prefs.remove(recentBookingsKey);
   }

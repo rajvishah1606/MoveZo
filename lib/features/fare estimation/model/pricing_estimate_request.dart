@@ -47,7 +47,18 @@ class PricingEstimateRequest {
     this.type = 'instant',
     this.stops = const [],
     this.isFlex = false,
+    this.otpRequired,
   });
+
+  /// false = the customer chose no OTP at pickup and drop. null (the
+  /// default, also when the choice is not offered) sends nothing, which
+  /// means "with OTP" (LaunchScope.otpChoice, backend gap G-10).
+  final bool? otpRequired;
+
+  /// The value to send for the customer's OTP switch: false only when the
+  /// choice is offered and the customer turned OTP off, otherwise null.
+  static bool? otpFlagFor({required bool offered, required bool withOtp}) =>
+      offered && !withOtp ? false : null;
 
   final String type;
   final String vehicleClass;
@@ -104,6 +115,7 @@ class PricingEstimateRequest {
     type: type,
     stops: stops,
     isFlex: true,
+    otpRequired: otpRequired,
   );
 
   Map<String, dynamic> toJson() => {
@@ -133,6 +145,10 @@ class PricingEstimateRequest {
     'pickupPin': pickup.pin,
     'dropPin': drop.pin,
     if (isFlex) ...{'isFlex': true, 'wait15Minutes': false},
+    if (otpRequired != null) ...{
+      'pickupOtpRequired': otpRequired,
+      'deliveryOtpRequired': otpRequired,
+    },
   };
 
   Map<String, String> toMultipartFields() => toJson().map(

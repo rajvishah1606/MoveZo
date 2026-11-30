@@ -441,6 +441,16 @@ class FareEstimationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _otpRequired = true;
+
+  /// With OTP by default; the customer may book without (LaunchScope.otpChoice).
+  bool get otpRequired => _otpRequired;
+
+  void setOtpRequired(bool value) {
+    _otpRequired = value;
+    notifyListeners();
+  }
+
   void toggleFragile(bool value) {
     _isFragile = value;
     notifyListeners();

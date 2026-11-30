@@ -7,6 +7,7 @@ import 'package:http_parser/http_parser.dart';
 import '../utils/app_logger.dart';
 import 'shared_preferences.dart';
 import 'auth_session_manager.dart';
+import 'auth_token_refresher.dart';
 
 class ApiService {
   ApiService({http.Client? client}) : _client = client ?? http.Client();
@@ -131,8 +132,10 @@ class ApiService {
     final headers = await _getHeaders(requiresAuth: requiresAuth);
     AppLogger.apiRequest(method: 'GET', uri: Uri.parse(url), headers: headers);
 
-    final response = await _send(
-      () => _client.get(Uri.parse(url), headers: headers),
+    final response = await _sendWithRefresh(
+      requiresAuth: requiresAuth,
+      headers: headers,
+      request: (h) => _client.get(Uri.parse(url), headers: h),
     );
     return _processResponse(response, handleUnauthorized: requiresAuth);
   }
@@ -149,7 +152,11 @@ class ApiService {
     final uri = Uri.parse(url);
     AppLogger.apiRequest(method: 'GET', uri: uri, headers: headers);
 
-    final response = await _send(() => _client.get(uri, headers: headers));
+    final response = await _sendWithRefresh(
+      requiresAuth: requiresAuth,
+      headers: headers,
+      request: (h) => _client.get(uri, headers: h),
+    );
     if (response.statusCode == 200 || response.statusCode == 201) {
       AppLogger.apiResponse(
         statusCode: response.statusCode,
@@ -192,8 +199,11 @@ class ApiService {
     _logRequest('POST', uri, headers, encodedBody);
 
     try {
-      final response = await _send(
-        () => _client.post(uri, headers: headers, body: encodedBody),
+      // A caller-supplied token is not ours to refresh.
+      final response = await _sendWithRefresh(
+        requiresAuth: requiresAuth && (token == null || token.isEmpty),
+        headers: headers,
+        request: (h) => _client.post(uri, headers: h, body: encodedBody),
       );
       return _processResponse(
         response,
@@ -384,8 +394,10 @@ class ApiService {
     _logRequest('PATCH', uri, headers, encodedBody);
 
     try {
-      final response = await _send(
-        () => _client.patch(uri, headers: headers, body: encodedBody),
+      final response = await _sendWithRefresh(
+        requiresAuth: requiresAuth,
+        headers: headers,
+        request: (h) => _client.patch(uri, headers: h, body: encodedBody),
       );
       return _processResponse(response, handleUnauthorized: requiresAuth);
     } catch (e) {
@@ -401,7 +413,11 @@ class ApiService {
     _logRequest('DELETE', uri, headers, null);
 
     try {
-      final response = await _send(() => _client.delete(uri, headers: headers));
+      final response = await _sendWithRefresh(
+        requiresAuth: requiresAuth,
+        headers: headers,
+        request: (h) => _client.delete(uri, headers: h),
+      );
       return _processResponse(response, handleUnauthorized: requiresAuth);
     } catch (e) {
       AppLogger.debug('HTTP DELETE Error: $e');
@@ -421,6 +437,26 @@ class ApiService {
       headers: headers,
       body: body,
     );
+  }
+
+  /// Sends [request]; when an authenticated call gets 401, swaps the refresh
+  /// token for a new access token once and resends with it. Only a failed
+  /// refresh reaches [AuthSessionManager.handleUnauthorized]. A 401 is
+  /// rejected before the server acts, so resending once cannot duplicate it.
+  Future<http.Response> _sendWithRefresh({
+    required bool requiresAuth,
+    required Map<String, String> headers,
+    required Future<http.Response> Function(Map<String, String> headers)
+    request,
+  }) async {
+    final response = await _send(() => request(headers));
+    if (!requiresAuth || response.statusCode != 401) return response;
+    if (!await AuthTokenRefresher.refresh(client: _client)) return response;
+    final accessToken = await AppPreferences.getAccessToken();
+    if (accessToken == null || accessToken.isEmpty) return response;
+    final retryHeaders = Map<String, String>.from(headers)
+      ..['Authorization'] = 'Bearer $accessToken';
+    return _send(() => request(retryHeaders));
   }
 
   Future<http.Response> _send(Future<http.Response> Function() request) async {
