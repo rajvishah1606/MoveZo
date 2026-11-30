@@ -16,22 +16,24 @@ class StartingScreen extends StatefulWidget {
 }
 
 class _StartingScreenState extends State<StartingScreen> {
+  /// Was a fixed 5 s; the logo now shows only as long as this minimum.
+  static const Duration _minimumLogoTime = Duration(milliseconds: 1200);
+
   @override
   void initState() {
     super.initState();
 
-    // Timer to hold the screen for 5 seconds before navigating
     _checkLoginStatus();
   }
 
   Future<void> _checkLoginStatus() async {
-    // Show logo for 5 seconds
-    await Future.delayed(const Duration(seconds: 5));
-
-    if (!mounted) return;
-
+    // Read the session while the logo shows, then wait only for whatever is
+    // left of a short minimum so the logo does not just flash.
+    final shownSince = DateTime.now();
     final accessToken = await AppPreferences.getAccessToken();
-    print('Access Token: $accessToken'); // Debugging line
+    final left = _minimumLogoTime - DateTime.now().difference(shownSince);
+    if (left > Duration.zero) await Future.delayed(left);
+
     if (!mounted) return;
 
     if (accessToken != null && accessToken.isNotEmpty) {
