@@ -241,7 +241,12 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
       toll: 0,
       flexibleReturn:
           LaunchScope.valueAddedDiscounts && provider.isSmartReturnSaver,
-      otpRequired: LaunchScope.otpChoice ? provider.otpRequired : null,
+      // Sent only when the customer turns OTP off: a missing flag means
+      // "with OTP", the default today and how the partner app reads it.
+      otpRequired: PricingEstimateRequest.otpFlagFor(
+        offered: LaunchScope.otpChoice,
+        withOtp: provider.otpRequired,
+      ),
       receiverName: provider.nameController.text.trim(),
       receiverPhone: provider.phoneController.text.trim(),
       note: provider.notesController.text.trim(),

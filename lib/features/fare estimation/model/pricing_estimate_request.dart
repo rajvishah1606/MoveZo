@@ -50,9 +50,15 @@ class PricingEstimateRequest {
     this.otpRequired,
   });
 
-  /// With OTP (true) / without OTP (false) for pickup and drop; null when the
-  /// choice is not offered, so nothing is sent (LaunchScope.otpChoice).
+  /// false = the customer chose no OTP at pickup and drop. null (the
+  /// default, also when the choice is not offered) sends nothing, which
+  /// means "with OTP" (LaunchScope.otpChoice, backend gap G-10).
   final bool? otpRequired;
+
+  /// The value to send for the customer's OTP switch: false only when the
+  /// choice is offered and the customer turned OTP off, otherwise null.
+  static bool? otpFlagFor({required bool offered, required bool withOtp}) =>
+      offered && !withOtp ? false : null;
 
   final String type;
   final String vehicleClass;
