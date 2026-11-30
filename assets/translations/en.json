@@ -1275,7 +1275,7 @@
   "launch_caps_title": "Most you save on one booking",
   "launch_cap_value": "₹{}",
   "launch_cap_bicycle": "Bicycle",
-  "launch_cap_two_wheeler": "2 Wheeler",
+  "launch_cap_two_wheeler": "Bike / Scooter",
   "launch_cap_three_wheeler_ev": "3 Wheeler · EV",
   "launch_cap_three_wheeler_cargo": "3 Wheeler · Cargo",
   "launch_cap_tata_ace": "Tata Ace",
@@ -1290,5 +1290,7 @@
   "booking_scheduled_body": "Your partner will arrive within the slot below. Cancelling is free until the partner arrives.",
   "booking_scheduled_fare": "Estimated Fare",
   "booking_scheduled_view": "View Booking",
-  "booking_scheduled_my_bookings": "My Bookings"
+  "booking_scheduled_my_bookings": "My Bookings",
+  "vehicle_name_bike": "Bike",
+  "vehicle_name_scooter": "Scooter"
 }

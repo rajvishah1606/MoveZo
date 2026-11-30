@@ -27,6 +27,9 @@ class VehicleModel {
   VehicleSpec? get spec => VehicleSpec.forClass(id);
 
   String get name {
+    // Owner rule 30 Nov 2026: two-wheelers are only "Bike" or "Scooter".
+    final twoWheeler = twoWheelerNameKey(id);
+    if (twoWheeler != null) return twoWheeler.tr();
     final rowName = spec?.nameKey.tr();
     if (rowName != null) {
       final variant = VehicleSpec.variantKeyForClass(id)?.tr();
@@ -106,12 +109,12 @@ class VehicleSelectionProvider extends ChangeNotifier {
     Future<void> Function(String?)? savePickupModeDefault,
     this.isScheduled = false,
   }) : _estimate = estimate,
-       _vehicles =
-           estimate?.vehicles
-               .where((quote) => _takesStops(quote, estimate))
-               .map(VehicleModel.new)
-               .toList() ??
-           [],
+       _vehicles = _bikeAndScooterOnly(
+         estimate?.vehicles
+                 .where((quote) => _takesStops(quote, estimate))
+                 .toList() ??
+             const [],
+       ).map(VehicleModel.new).toList(),
        _apiService = apiService ?? ApiService(),
        _savePickupModeDefault =
            savePickupModeDefault ?? AppPreferences.setPickupModeDefault {
@@ -119,6 +122,26 @@ class VehicleSelectionProvider extends ChangeNotifier {
     _defaultLoaded = _loadPickupModeDefault(
       loadPickupModeDefault ?? AppPreferences.getPickupModeDefault,
     );
+  }
+
+  /// Owner rule 30 Nov 2026: the customer picks only Bike or Scooter. An
+  /// EV two-wheeler quote is a second "Bike", so it is left out when a
+  /// petrol bike is quoted; any two-wheeler partner should get the order
+  /// (dispatch is the server's job, backend gap G-17).
+  static List<VehicleQuote> _bikeAndScooterOnly(List<VehicleQuote> quotes) {
+    bool evBike(VehicleQuote quote) {
+      final code = quote.vehicleClass.toLowerCase();
+      return twoWheelerNameKey(code) == 'vehicle_name_bike' &&
+          (code.endsWith('_ev') || code.contains('electric'));
+    }
+
+    final hasPetrolBike = quotes.any(
+      (quote) =>
+          twoWheelerNameKey(quote.vehicleClass) == 'vehicle_name_bike' &&
+          !evBike(quote),
+    );
+    if (!hasPetrolBike) return quotes;
+    return quotes.where((quote) => !evBike(quote)).toList();
   }
 
   /// Each vehicle takes only so many stops between pickup and drop.

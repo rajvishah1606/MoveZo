@@ -1275,7 +1275,7 @@
   "launch_caps_title": "એક બુકિંગ પર મહત્તમ બચત",
   "launch_cap_value": "₹{}",
   "launch_cap_bicycle": "સાયકલ",
-  "launch_cap_two_wheeler": "2 વ્હીલર",
+  "launch_cap_two_wheeler": "બાઇક / સ્કૂટર",
   "launch_cap_three_wheeler_ev": "3 વ્હીલર · ઈવી",
   "launch_cap_three_wheeler_cargo": "3 વ્હીલર · કાર્ગો",
   "launch_cap_tata_ace": "ટાટા એસ",
@@ -1290,5 +1290,7 @@
   "booking_scheduled_body": "તમારો પાર્ટનર નીચેના સ્લોટમાં પહોંચશે. પાર્ટનર પહોંચે ત્યાં સુધી રદ કરવું મફત છે.",
   "booking_scheduled_fare": "અંદાજિત ભાડું",
   "booking_scheduled_view": "બુકિંગ જુઓ",
-  "booking_scheduled_my_bookings": "મારી બુકિંગ"
+  "booking_scheduled_my_bookings": "મારી બુકિંગ",
+  "vehicle_name_bike": "બાઇક",
+  "vehicle_name_scooter": "સ્કૂટર"
 }
