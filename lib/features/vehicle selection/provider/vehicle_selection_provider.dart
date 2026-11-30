@@ -26,18 +26,30 @@ class VehicleModel {
   /// without a row (cycle, truck_19ft) keep their previous card copy.
   VehicleSpec? get spec => VehicleSpec.forClass(id);
 
-  String get name =>
-      spec?.nameKey.tr() ??
-      switch (id) {
-        'cycle' => 'Cycle',
-        'truck_19ft' => 'Truck 19 ft',
-        _ =>
-          id
-              .split('_')
-              .where((word) => word.isNotEmpty)
-              .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
-              .join(' '),
-      };
+  String get name {
+    final rowName = spec?.nameKey.tr();
+    if (rowName != null) {
+      final variant = VehicleSpec.variantKeyForClass(id)?.tr();
+      return variant == null ? rowName : '$rowName · $variant';
+    }
+    return switch (id) {
+      'cycle' || 'bicycle' => 'Cycle',
+      'truck_19ft' => 'Truck 19 ft',
+      _ => readableVehicleCode(id),
+    };
+  }
+
+  /// `pickup_9ft` → "Pickup 9 ft", `three_wheeler_ev` → "Three Wheeler EV".
+  static String readableVehicleCode(String code) => code
+      .split('_')
+      .where((word) => word.isNotEmpty)
+      .map((word) {
+        if (word == 'ev') return 'EV';
+        final feet = RegExp(r'^(\d+)ft$').firstMatch(word);
+        if (feet != null) return '${feet.group(1)} ft';
+        return '${word[0].toUpperCase()}${word.substring(1)}';
+      })
+      .join(' ');
 
   String get capacityLabel {
     final spec = this.spec;
@@ -45,7 +57,7 @@ class VehicleModel {
       return 'vehicle_spec_weight'.tr(args: ['${spec.maxWeightKg}']);
     }
     return switch (id) {
-      'cycle' => 'Up to 5 kg',
+      'cycle' || 'bicycle' => 'Up to 5 kg',
       'truck_19ft' => 'Up to 15000 kg',
       _ => 'Capacity on request',
     };
@@ -59,7 +71,7 @@ class VehicleModel {
       );
     }
     return switch (id) {
-      'cycle' => 'Best for small parcels',
+      'cycle' || 'bicycle' => 'Best for small parcels',
       'truck_19ft' => '19ft loading deck',
       _ => 'Vehicle dimensions vary',
     };

@@ -1211,5 +1211,9 @@
   "open_search_cancel_body": "ઓર્ડર #{} માટે પાર્ટનરની શોધ બંધ થશે. કોઈ ચાર્જ લાગશે નહીં.",
   "open_search_cancel_confirm": "બુકિંગ રદ કરો",
   "open_search_cancelled": "બુકિંગ રદ થઈ ગયું",
-  "place_search_unavailable": "સરનામું શોધ હમણાં કામ કરતી નથી. સાચવેલું સરનામું પસંદ કરો અથવા નકશા પર જગ્યા પસંદ કરો."
+  "place_search_unavailable": "સરનામું શોધ હમણાં કામ કરતી નથી. સાચવેલું સરનામું પસંદ કરો અથવા નકશા પર જગ્યા પસંદ કરો.",
+  "vehicle_variant_ev": "ઈવી",
+  "vehicle_variant_petrol": "પેટ્રોલ",
+  "vehicle_variant_scooter": "સ્કૂટર",
+  "vehicle_variant_cargo": "કાર્ગો"
 }

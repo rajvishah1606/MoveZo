@@ -1211,5 +1211,9 @@
   "open_search_cancel_body": "Order #{} will stop searching for a partner. No charge applies.",
   "open_search_cancel_confirm": "Cancel booking",
   "open_search_cancelled": "Booking cancelled",
-  "place_search_unavailable": "Address search isn't working right now. Choose a saved address or set the spot on the map."
+  "place_search_unavailable": "Address search isn't working right now. Choose a saved address or set the spot on the map.",
+  "vehicle_variant_ev": "EV",
+  "vehicle_variant_petrol": "Petrol",
+  "vehicle_variant_scooter": "Scooter",
+  "vehicle_variant_cargo": "Cargo"
 }
