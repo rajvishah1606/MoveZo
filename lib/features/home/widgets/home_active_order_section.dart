@@ -7,6 +7,7 @@ import '../../dashboard/provider/dashboard_provider.dart';
 import '../../order/order_navigation.dart';
 import '../../order/provider/orders_provider.dart';
 import '../../order/widgets/active_tracking_card.dart';
+import 'home_trip_otp_row.dart';
 
 /// Home "Active Orders": the customer's current trip from
 /// [OrdersProvider.activeOrder], shown with the same card as My Orders.
@@ -69,6 +70,8 @@ class HomeActiveOrderSection extends StatelessWidget {
         const SizedBox(height: 12),
         ActiveTrackingCard(
           order: order,
+          compact: true,
+          footer: HomeTripOtpRow(order: order),
           onTap: () => openShipmentOrder(context, order),
         ),
         const SizedBox(height: 20),

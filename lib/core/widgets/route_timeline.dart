@@ -12,6 +12,9 @@ class RouteTimelinePoint {
     this.label,
     this.caption,
     this.captionKey,
+    this.onEdit,
+    this.editKey,
+    this.editTooltip,
   });
 
   /// Usually a `RoutePointMarker`.
@@ -27,6 +30,11 @@ class RouteTimelinePoint {
   /// Small line under the address, e.g. "Delivered · 2 Nov, 4:10 PM".
   final String? caption;
   final Key? captionKey;
+
+  /// Shows an edit icon at the end of the box (e.g. change the pickup).
+  final VoidCallback? onEdit;
+  final Key? editKey;
+  final String? editTooltip;
 }
 
 /// The Movezo pickup → stops → drop design: each point's marker on a dashed
@@ -99,51 +107,76 @@ class RouteTimeline extends StatelessWidget {
   );
 
   Widget _box(BuildContext context, RouteTimelinePoint point) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    padding: EdgeInsets.fromLTRB(14, 12, point.onEdit == null ? 14 : 6, 12),
     decoration: BoxDecoration(
       color: const Color(0xFFF4F5F7),
       borderRadius: BorderRadius.circular(12),
     ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (point.label != null) ...[
-          Text(
-            point.label!,
-            style: _smallStyle.copyWith(fontWeight: FontWeight.w700),
+    child: point.onEdit == null
+        ? _details(context, point)
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _details(context, point)),
+              IconButton(
+                key: point.editKey,
+                tooltip: point.editTooltip,
+                onPressed: point.onEdit,
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 36,
+                  height: 36,
+                ),
+                padding: EdgeInsets.zero,
+                icon: const Icon(
+                  Icons.edit_outlined,
+                  size: 20,
+                  color: Color(0xFF2563EB),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 2),
-        ],
+  );
+
+  Widget _details(BuildContext context, RouteTimelinePoint point) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (point.label != null) ...[
         Text(
-          point.title.localizeDigits(context),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontFamily: Fonts.fontFamily,
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: _titleColor,
-          ),
+          point.label!,
+          style: _smallStyle.copyWith(fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 3),
-        Text(
-          point.address,
-          key: addressKey,
-          maxLines: addressMaxLines,
-          overflow: addressMaxLines == null ? null : TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontFamily: Fonts.fontFamily,
-            fontSize: 14,
-            height: 1.35,
-            color: _mutedColor,
-          ),
-        ),
-        if (point.caption != null) ...[
-          const SizedBox(height: 4),
-          Text(point.caption!, key: point.captionKey, style: _smallStyle),
-        ],
+        const SizedBox(height: 2),
       ],
-    ),
+      Text(
+        point.title.localizeDigits(context),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontFamily: Fonts.fontFamily,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: _titleColor,
+        ),
+      ),
+      const SizedBox(height: 3),
+      Text(
+        point.address,
+        key: addressKey,
+        maxLines: addressMaxLines,
+        overflow: addressMaxLines == null ? null : TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontFamily: Fonts.fontFamily,
+          fontSize: 14,
+          height: 1.35,
+          color: _mutedColor,
+        ),
+      ),
+      if (point.caption != null) ...[
+        const SizedBox(height: 4),
+        Text(point.caption!, key: point.captionKey, style: _smallStyle),
+      ],
+    ],
   );
 }
 

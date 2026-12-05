@@ -318,33 +318,49 @@ class MovezoSheetPrimaryButton extends StatelessWidget {
   const MovezoSheetPrimaryButton({
     required this.label,
     required this.onPressed,
+    this.busy = false,
     super.key,
   });
   final String label;
-  final VoidCallback onPressed;
+
+  /// Null greys the button out and ignores taps.
+  final VoidCallback? onPressed;
+
+  /// Shows a spinner in place of the label and ignores taps.
+  final bool busy;
 
   @override
   Widget build(BuildContext context) => Material(
     color: Colors.transparent,
     child: InkWell(
-      onTap: onPressed,
+      onTap: busy ? null : onPressed,
       borderRadius: BorderRadius.circular(10),
       child: Ink(
         height: 45,
         width: double.infinity,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF1648FF), Color(0xFF262AC1)],
+            colors: onPressed == null && !busy
+                ? const [Color(0xFFB8BCC8), Color(0xFFA3A7B5)]
+                : const [Color(0xFF1648FF), Color(0xFF262AC1)],
           ),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Center(
-          child: Text(
-            label,
-            style: _infoStyle(16, FontWeight.w700, Colors.white),
-          ),
+          child: busy
+              ? const SizedBox.square(
+                  dimension: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: Colors.white,
+                  ),
+                )
+              : Text(
+                  label,
+                  style: _infoStyle(16, FontWeight.w700, Colors.white),
+                ),
         ),
       ),
     ),

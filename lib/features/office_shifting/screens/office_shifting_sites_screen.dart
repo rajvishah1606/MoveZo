@@ -16,6 +16,7 @@ import '../../../core/widgets/movezo_dashed_line.dart';
 import '../../../core/widgets/movezo_info_button.dart';
 import 'office_site_details_screen.dart';
 import 'office_shifting_survey_screen.dart';
+import '../../../core/utlis/indian_mobile_formatter.dart';
 
 class OfficeShiftingSitesScreen extends StatefulWidget {
   const OfficeShiftingSitesScreen({super.key});
@@ -200,10 +201,7 @@ class _OfficeShiftingSitesScreenState extends State<OfficeShiftingSitesScreen> {
                   controller: provider.sitePhoneController,
                   leading: Image.asset(CommonImages.phone),
                   keyboardType: TextInputType.phone,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(10),
-                  ],
+                  inputFormatters: IndianMobileTextFormatter.field,
                   validationEnabled: _validationSubmitted,
                   validator: InputValidators.mobileNumber,
                 ),

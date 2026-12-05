@@ -34,16 +34,16 @@ class _RouteSelectorCardState extends State<RouteSelectorCard> {
       home.dropLatitude != null &&
       home.dropLongitude != null;
 
-  /// Says so when the drop is within 100 m of the pickup.
-  bool _dropIsPickup(BuildContext context, HomeProvider home) {
-    final same = InputValidators.isSamePlace(
+  /// Says so when the drop is within 1 km of the pickup.
+  bool _dropTooClose(BuildContext context, HomeProvider home) {
+    final tooClose = InputValidators.isDropTooClose(
       home.pickupLatitude!,
       home.pickupLongitude!,
       home.dropLatitude!,
       home.dropLongitude!,
     );
-    if (same) _showLocationError(context, 'v_drop_same'.tr());
-    return same;
+    if (tooClose) _showLocationError(context, 'v_drop_too_close'.tr());
+    return tooClose;
   }
 
   /// Validates the route, then opens Add More Details (Fare Estimation) so the
@@ -51,7 +51,7 @@ class _RouteSelectorCardState extends State<RouteSelectorCard> {
   void _findVehicle(BuildContext context, HomeProvider homeState) {
     setState(() => _validationSubmitted = true);
     if (!_hasRoute(homeState)) return;
-    if (_dropIsPickup(context, homeState)) return;
+    if (_dropTooClose(context, homeState)) return;
     AppNavigator.pushRoute(
       context,
       MaterialPageRoute(
@@ -79,7 +79,7 @@ class _RouteSelectorCardState extends State<RouteSelectorCard> {
   ) async {
     setState(() => _validationSubmitted = true);
     if (!_hasRoute(homeState)) return;
-    if (_dropIsPickup(context, homeState)) return;
+    if (_dropTooClose(context, homeState)) return;
 
     final scheduledAt = await pickDeliverySlot(
       context,

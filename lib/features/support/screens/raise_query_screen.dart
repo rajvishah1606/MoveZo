@@ -483,7 +483,32 @@ class _UploadTile extends StatelessWidget {
   );
 }
 
-/// Bottom sheet listing the customer's trips to attach to the query.
+/// The newest [limit] of [orders] that have a trip ID (the dispute API needs
+/// one), each trip once, newest first. Orders without a time keep their
+/// place after the ones that have one.
+List<ShipmentOrder> latestOrderChoices(
+  List<ShipmentOrder> orders, {
+  int limit = 15,
+}) {
+  final seen = <int>{};
+  final unique = [
+    for (final order in orders)
+      if (order.tripId != null && seen.add(order.tripId!)) order,
+  ];
+  final indexed = unique.indexed.toList()
+    ..sort((a, b) {
+      final x = a.$2.time;
+      final y = b.$2.time;
+      if (x != null && y != null) {
+        final byTime = y.compareTo(x);
+        if (byTime != 0) return byTime;
+      }
+      return a.$1.compareTo(b.$1);
+    });
+  return [for (final entry in indexed.take(limit)) entry.$2];
+}
+
+/// Bottom sheet listing the customer's last 15 trips to attach to the query.
 ///
 /// Loads the orders when none are known yet, and only lists trips with an
 /// ID (the dispute API needs one).
@@ -510,15 +535,14 @@ class _OrderPickerSheetState extends State<_OrderPickerSheet> {
     }
   }
 
-  List<ShipmentOrder> get _choices {
-    final seen = <int>{};
-    return [
-          if (_orders.activeOrder != null) _orders.activeOrder!,
-          ..._orders.history,
-        ]
-        .where((order) => order.tripId != null && seen.add(order.tripId!))
-        .toList();
-  }
+  /// Only the latest bookings are offered.
+  static const maxOrders = 15;
+
+  /// The customer's last [maxOrders] bookings with a trip ID, newest first.
+  List<ShipmentOrder> get _choices => latestOrderChoices([
+    if (_orders.activeOrder != null) _orders.activeOrder!,
+    ..._orders.history,
+  ], limit: maxOrders);
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(

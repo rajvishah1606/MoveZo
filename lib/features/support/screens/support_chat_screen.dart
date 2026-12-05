@@ -10,8 +10,10 @@ import '../../../core/widgets/app_image_icon.dart';
 import '../../../core/widgets/movezo_text_field.dart';
 import '../../../routes/app_navigator.dart';
 import '../../finding_driver/widgets/shipment_help_sheet.dart';
+import '../model/support_catalog.dart';
 import '../model/support_ticket.dart';
 import '../widgets/support_widgets.dart';
+import 'support_screen.dart';
 
 /// One bubble of the support conversation.
 class SupportChatMessage {
@@ -167,6 +169,256 @@ class SupportChatScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One chip a Movezo Support message offers as a quick reply.
+class _ChatOption {
+  const _ChatOption({
+    required this.key,
+    required this.label,
+    required this.onTap,
+  });
+
+  final String key;
+  final String label;
+  final VoidCallback onTap;
+}
+
+class _ChatTurn {
+  const _ChatTurn({required this.message, this.options = const []});
+
+  final SupportChatMessage message;
+  final List<_ChatOption> options;
+}
+
+/// "Chat with Support" on Help & Support: a conversation that opens with
+/// Movezo Support's own greeting and the six help categories as quick
+/// replies. Picking one shows that category's common issues, and an issue
+/// opens its Raise Query form. (The backend has no live chat yet, so typing
+/// says so, like the ticket chat.)
+class SupportHelpChatScreen extends StatefulWidget {
+  const SupportHelpChatScreen({super.key});
+
+  @override
+  State<SupportHelpChatScreen> createState() => _SupportHelpChatScreenState();
+}
+
+class _SupportHelpChatScreenState extends State<SupportHelpChatScreen> {
+  final _scroll = ScrollController();
+  final _turns = <_ChatTurn>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _turns.add(
+      _ChatTurn(
+        message: SupportChatMessage(
+          text: '',
+          fromCustomer: false,
+          at: DateTime.now(),
+        ),
+        options: _categoryOptions(),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  List<_ChatOption> _categoryOptions() => [
+    for (final category in supportCategories)
+      _ChatOption(
+        key: 'support-chat-category-${category.id}',
+        label: category.titleKey.tr(),
+        onTap: () => _pickCategory(category),
+      ),
+  ];
+
+  void _pickCategory(SupportCategory category) {
+    setState(() {
+      _turns.add(
+        _ChatTurn(
+          message: SupportChatMessage(
+            text: category.titleKey.tr(),
+            fromCustomer: true,
+            at: DateTime.now(),
+          ),
+        ),
+      );
+      _turns.add(
+        _ChatTurn(
+          message: SupportChatMessage(
+            text: 'support_bot_category'.tr(args: [category.titleKey.tr()]),
+            fromCustomer: false,
+            at: DateTime.now(),
+          ),
+          options: [
+            for (final issue in category.issues)
+              _ChatOption(
+                key: 'support-chat-issue-${issue.id}',
+                label: issue.titleKey.tr(),
+                onTap: () => openSupportIssue(context, category, issue),
+              ),
+            _ChatOption(
+              key: 'support-chat-other-topics',
+              label: 'support_bot_other_topics'.tr(),
+              onTap: _showTopics,
+            ),
+          ],
+        ),
+      );
+    });
+    _scrollToEnd();
+  }
+
+  void _showTopics() {
+    setState(() {
+      _turns.add(
+        _ChatTurn(
+          message: SupportChatMessage(
+            text: 'support_bot_other_topics'.tr(),
+            fromCustomer: true,
+            at: DateTime.now(),
+          ),
+        ),
+      );
+      _turns.add(
+        _ChatTurn(
+          message: SupportChatMessage(
+            text: 'support_bot_greeting'.tr(),
+            fromCustomer: false,
+            at: DateTime.now(),
+          ),
+          options: _categoryOptions(),
+        ),
+      );
+    });
+    _scrollToEnd();
+  }
+
+  void _scrollToEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!_scroll.hasClients) return;
+    _scroll.animateTo(
+      _scroll.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  });
+
+  Future<void> _call() async {
+    final phone = await loadPublishedSupportPhone();
+    if (!mounted) return;
+    if (phone == null) {
+      _snack('help_support_phone_unavailable'.tr());
+      return;
+    }
+    var launched = false;
+    try {
+      launched = await launchUrl(
+        Uri(scheme: 'tel', path: phone.replaceAll(RegExp(r'[^\d+]'), '')),
+      );
+    } catch (_) {
+      launched = false;
+    }
+    if (!mounted || launched) return;
+    _snack('call_dialer_failed'.tr());
+  }
+
+  void _snack(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: supportSnackText(text),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    key: const ValueKey('support-help-chat'),
+    backgroundColor: colorbackground,
+    body: SafeArea(
+      child: Column(
+        children: [
+          _Header(
+            onBack: () => AppNavigator.pop(context),
+            onCall: _call,
+            onSolve: () => showSupportComingSoon(context),
+          ),
+          Expanded(
+            child: ListView(
+              controller: _scroll,
+              padding: const EdgeInsets.fromLTRB(
+                MovezoLayout.pageHorizontalPadding,
+                12,
+                MovezoLayout.pageHorizontalPadding,
+                12,
+              ),
+              children: [
+                for (final (index, turn) in _turns.indexed) ...[
+                  _Bubble(
+                    message: index == 0
+                        ? SupportChatMessage(
+                            text: 'support_bot_greeting'.tr(),
+                            fromCustomer: false,
+                            at: turn.message.at,
+                          )
+                        : turn.message,
+                  ),
+                  // Only the latest question is still open for an answer.
+                  if (index == _turns.length - 1 && turn.options.isNotEmpty)
+                    _Options(options: turn.options),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+    bottomNavigationBar: SafeArea(
+      top: false,
+      child: _Composer(onSend: () => _snack('support_chat_unavailable'.tr())),
+    ),
+  );
+}
+
+/// Quick-reply chips under a Movezo Support message.
+class _Options extends StatelessWidget {
+  const _Options({required this.options});
+
+  final List<_ChatOption> options;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final option in options)
+          InkWell(
+            key: ValueKey(option.key),
+            onTap: option.onTap,
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: supportBlue),
+              ),
+              child: Text(
+                option.label,
+                style: supportText(12, FontWeight.w600, supportBlue),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class _Header extends StatelessWidget {

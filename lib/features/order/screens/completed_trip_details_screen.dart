@@ -560,59 +560,51 @@ class _CompletedTripDetailsScreenState
           ),
         ],
       ),
-      bottomNavigationBar: _isCancelled
-          ? SafeArea(
-              top: false,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(
-                  MovezoLayout.pageHorizontalPadding,
-                  14,
-                  MovezoLayout.pageHorizontalPadding,
-                  14,
-                ),
-                color: Colors.white,
-                child: BookAgainButton(order: widget.order),
-              ),
-            )
-          : SafeArea(
-              top: false,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(
-                  MovezoLayout.pageHorizontalPadding,
-                  14,
-                  MovezoLayout.pageHorizontalPadding,
-                  14,
-                ),
-                color: Colors.white,
-                child: SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    key: const ValueKey('completed-trip-download-invoice'),
-                    onPressed: _isDownloadingInvoice ? null : _downloadInvoice,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                      side: BorderSide(color: colorsecondary, width: 1.5),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: Text(
-                      _isDownloadingInvoice
-                          ? 'downloading_pdf'.tr()
-                          : 'download_invoice'.tr(),
-                      style: TextStyle(
-                        color: colorsecondary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: Fonts.sizeBold,
-                        fontFamily: Fonts.helveticaBold,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(
+            MovezoLayout.pageHorizontalPadding,
+            14,
+            MovezoLayout.pageHorizontalPadding,
+            14,
+          ),
+          color: Colors.white,
+          child: Row(
+            children: [
+              // A cancelled trip has no invoice.
+              if (!_isCancelled) ...[
+                Expanded(child: _invoiceButton()),
+                const SizedBox(width: 12),
+              ],
+              Expanded(child: BookAgainButton(order: widget.order)),
+            ],
+          ),
+        ),
+      ),
     );
   }
+
+  Widget _invoiceButton() => OutlinedButton(
+    key: const ValueKey('completed-trip-download-invoice'),
+    onPressed: _isDownloadingInvoice ? null : _downloadInvoice,
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size.fromHeight(52),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      side: BorderSide(color: colorsecondary, width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    child: Text(
+      _isDownloadingInvoice ? 'downloading_pdf'.tr() : 'download_invoice'.tr(),
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        color: colorsecondary,
+        fontWeight: FontWeight.w700,
+        fontSize: Fonts.sizeBold,
+        fontFamily: Fonts.helveticaBold,
+      ),
+    ),
+  );
 
   Widget _card(Widget child) => Container(
     width: double.infinity,

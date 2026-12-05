@@ -17,6 +17,7 @@ class ShipmentOrder {
     required this.rating,
     required this.totalTrips,
     required this.vehicleInfoKey,
+    this.vehicleClass = '',
     required this.status,
     required this.pickupLocationKey,
     required this.dropoffLocationKey,
@@ -48,6 +49,9 @@ class ShipmentOrder {
   final double rating;
   final int totalTrips;
   final String vehicleInfoKey;
+
+  /// The API vehicle class (`two_wheeler_bike`, `tata_ace`), for its picture.
+  final String vehicleClass;
   final OrderStatus status;
   final String rawStatus;
   final String pickupLocationKey;
@@ -213,6 +217,14 @@ class ShipmentOrder {
           ) ??
           0,
       vehicleInfoKey: _vehicleText(vehicle, data),
+      vehicleClass: _text(
+        _first([
+          vehicle['vehicleClass'],
+          vehicle['type'],
+          vehicle['model'],
+          data['vehicleClass'],
+        ]),
+      ),
       status: status,
       rawStatus: backendStatus,
       pickupLocationKey: pickup.isEmpty ? 'Pickup unavailable' : pickup,
@@ -297,6 +309,8 @@ class ShipmentOrder {
     'picked_up',
     'in_transit',
     'arrived_at_drop',
+    'reached_destination',
+    'at_stop',
     'at_drop',
     'unloading',
   };
@@ -552,8 +566,14 @@ class OrdersProvider extends ChangeNotifier {
   Map<String, dynamic>? get selectedTripDetails => _selectedTripDetails;
   Map<String, dynamic>? get pickupOtp => _pickupOtp;
 
+  /// A refresh asked for while one is running is not lost: it runs next.
+  bool _reloadQueued = false;
+
   Future<void> loadOrders({bool refresh = false}) async {
-    if (_isLoading) return;
+    if (_isLoading) {
+      if (refresh) _reloadQueued = true;
+      return;
+    }
     _isLoading = true;
     _errorMessage = null;
     if (refresh) {
@@ -580,6 +600,10 @@ class OrdersProvider extends ChangeNotifier {
     _errorMessage = historyError ?? activeError;
     _isLoading = false;
     notifyListeners();
+    if (_reloadQueued) {
+      _reloadQueued = false;
+      await loadOrders(refresh: true);
+    }
   }
 
   Future<void> loadMoreHistory() async {

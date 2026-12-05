@@ -6,6 +6,7 @@ import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/services/server_message.dart';
 import '../../../core/services/auth_session_manager.dart';
 import '../../../core/services/current_location_service.dart';
 import '../../../core/services/push/status_notifier.dart';
@@ -60,6 +61,8 @@ class FindingDriverProvider extends ChangeNotifier {
   io.Socket? _socket;
   bool _isConnecting = false;
   bool _isSocketConnected = false;
+  static const _connectionFailed =
+      'Unable to connect. Please check your internet connection and try again.';
   String? _socketError;
   int? _customerId;
   String? _socketId;
@@ -113,6 +116,8 @@ class FindingDriverProvider extends ChangeNotifier {
   /// the trip it belongs to. Filled from any customer socket event or trip
   /// snapshot that carries it (see [deliveryOtpFrom]).
   String? _deliveryOtp;
+  String? _pickupOtp;
+  int? _pickupOtpTripId;
   int? _deliveryOtpTripId;
   PricingEstimateResponse? _estimate;
   PricingRoute? _shiftingRoute;
@@ -121,6 +126,10 @@ class FindingDriverProvider extends ChangeNotifier {
   PricingRoute? _routeOverride;
   bool _isCancelling = false;
   bool _cancelledByCustomer = false;
+
+  /// A partner cancelled after accepting: the booking stays open and is being
+  /// offered to other partners ("Searching for another driver").
+  bool _searchingForAnother = false;
   String? _bookingVehicleClass;
   String? _bookingVehicleName;
   String? _bookingSenderName;
@@ -175,6 +184,11 @@ class FindingDriverProvider extends ChangeNotifier {
   bool? get pickupOtpRequired => _pickupOtpRequired;
   bool? get deliveryOtpRequired => _deliveryOtpRequired;
 
+  /// The pickup OTP the server pushed for [tripId] (a `pickup:otp` event, or
+  /// a `pickupOtp` carried by a status event / snapshot), else null.
+  String? socketPickupOtpForTrip(int? tripId) =>
+      tripId != null && tripId == _pickupOtpTripId ? _pickupOtp : null;
+
   /// The drop OTP for [tripId], or null when none is known for that trip.
   String? deliveryOtpForTrip(int? tripId) =>
       tripId != null && tripId == _deliveryOtpTripId ? _deliveryOtp : null;
@@ -182,6 +196,9 @@ class FindingDriverProvider extends ChangeNotifier {
   PricingRoute? get trackingRoute =>
       _routeOverride ?? _shiftingRoute ?? _estimate?.route;
   bool get isCancelling => _isCancelling;
+
+  /// Searching again after the assigned partner cancelled.
+  bool get isSearchingForAnotherDriver => _searchingForAnother && _isSearching;
 
   /// True once this app cancelled the current booking, so screens can tell
   /// that apart from a cancel by the driver or the server.
@@ -262,6 +279,9 @@ class FindingDriverProvider extends ChangeNotifier {
       'delivered',
       'cancelled',
     };
+    // Nothing to cancel, and no right to offer it, until a status is known
+    // (a reopened trip, before its first check).
+    if (_bookingStatus == null) return false;
     if (blocked.contains(_bookingStatus?.toLowerCase())) return false;
     return bookingStage != CustomerBookingStage.inTransit &&
         bookingStage != CustomerBookingStage.delivered &&
@@ -343,6 +363,7 @@ class FindingDriverProvider extends ChangeNotifier {
     _shiftingRoute = route;
     _routeOverride = null;
     _cancelledByCustomer = false;
+    _searchingForAnother = false;
     _bookingVehicleClass = null;
     _bookingVehicleName = null;
     _bookingSenderName = null;
@@ -357,6 +378,8 @@ class FindingDriverProvider extends ChangeNotifier {
     _serverDistanceAt = null;
     _deliveryOtp = null;
     _deliveryOtpTripId = null;
+    _pickupOtp = null;
+    _pickupOtpTripId = null;
     _paymentStatus = null;
     _assignedDriver = null;
     _assignedVehicle = null;
@@ -485,6 +508,7 @@ class FindingDriverProvider extends ChangeNotifier {
     _shiftingRoute = null;
     _routeOverride = null;
     _cancelledByCustomer = false;
+    _searchingForAnother = false;
     _loadId = null;
     _tripId = null;
     _tripLocationRecordedAt = null;
@@ -492,6 +516,8 @@ class FindingDriverProvider extends ChangeNotifier {
     _serverDistanceAt = null;
     _deliveryOtp = null;
     _deliveryOtpTripId = null;
+    _pickupOtp = null;
+    _pickupOtpTripId = null;
     _paymentStatus = null;
     // A fresh search, also after a cancel / Get Another Driver: searching
     // state, no driver yet, and a restarted 3-minute acceptance countdown.
@@ -539,7 +565,9 @@ class FindingDriverProvider extends ChangeNotifier {
 
     final token = await AppPreferences.getAccessToken();
     if (token == null || token.isEmpty) {
-      _socketError = 'Customer access token not found';
+      // No server text: screens show their own connection message.
+      AppLogger.debug('Customer access token not found');
+      _socketError = null;
       notifyListeners();
       return false;
     }
@@ -602,6 +630,10 @@ class FindingDriverProvider extends ChangeNotifier {
       (payload) => handleServerEvent('delivery:otp', payload),
     );
     socket.on(
+      'pickup:otp',
+      (payload) => handleServerEvent('pickup:otp', payload),
+    );
+    socket.on(
       'payment.collected',
       (payload) => handleServerEvent('payment.collected', payload),
     );
@@ -645,7 +677,8 @@ class FindingDriverProvider extends ChangeNotifier {
       return await authenticated.future.timeout(const Duration(seconds: 10));
     } on TimeoutException {
       _isConnecting = false;
-      _socketError = 'Customer socket connection timed out';
+      AppLogger.debug('Customer socket connection timed out');
+      _socketError = null;
       notifyListeners();
       return false;
     }
@@ -675,9 +708,11 @@ class FindingDriverProvider extends ChangeNotifier {
       // REST snapshot on every (re)connect, so nothing missed while offline
       // is lost.
       onRealtimeReconnected?.call();
+      _subscribeToTripRoom();
     });
     realtime.onDisconnect((reason) {
       _isRealtimeConnected = false;
+      _subscribedTripId = null;
       AppLogger.debug('Realtime socket disconnected: $reason');
       notifyListeners();
     });
@@ -685,13 +720,29 @@ class FindingDriverProvider extends ChangeNotifier {
       'trip:location',
       'eta:update',
       'trip:status',
+      'trip:starting_soon',
       'delivery:otp',
+      'pickup:otp',
       'payment.collected',
     ]) {
       realtime.on(event, (payload) => handleRealtimeEvent(event, payload));
     }
     realtime.onAny(_notifyStatus);
     realtime.connect();
+  }
+
+  int? _subscribedTripId;
+
+  /// Joins the authorised trip room on `/realtime` so `trip:location` and
+  /// `eta:update` arrive. Repeats for the same connection and trip are
+  /// skipped; a reconnect joins again.
+  void _subscribeToTripRoom({bool force = false}) {
+    final tripId = _tripId;
+    final realtime = _realtimeSocket;
+    if (tripId == null || realtime == null || !_isRealtimeConnected) return;
+    if (!force && _subscribedTripId == tripId) return;
+    _subscribedTripId = tripId;
+    realtime.emit('subscribe:trip', {'tripId': tripId});
   }
 
   /// Every event on either socket may deserve a phone notification, including
@@ -729,8 +780,16 @@ class FindingDriverProvider extends ChangeNotifier {
         _recordEvent('eta:update', data);
       case 'trip:status':
         _onTripStatus(payload);
+        _subscribeToTripRoom();
+      case 'trip:starting_soon':
+        // The 30-minute reminder: join the trip room so the map goes live.
+        _tripId ??= tripId;
+        _subscribeToTripRoom();
+        notifyListeners();
       case 'delivery:otp':
         _onDeliveryOtp(payload);
+      case 'pickup:otp':
+        _onPickupOtp(payload);
     }
   }
 
@@ -789,6 +848,9 @@ class FindingDriverProvider extends ChangeNotifier {
       case 'delivery:otp':
         _onDeliveryOtp(payload);
         break;
+      case 'pickup:otp':
+        _onPickupOtp(payload);
+        break;
       case 'payment.collected':
         _onPaymentCollected(payload);
         break;
@@ -814,7 +876,8 @@ class FindingDriverProvider extends ChangeNotifier {
       return false;
     }
     if (!await connect() || _socket?.connected != true) {
-      _chatError = _socketError ?? 'Unable to connect to trip chat.';
+      _chatError =
+          _socketError ?? localizedOr('connection_failed', _connectionFailed);
       notifyListeners();
       return false;
     }
@@ -870,7 +933,9 @@ class FindingDriverProvider extends ChangeNotifier {
     final data = _data(payload);
     final succeeded = data['success'] != false && data['status'] != false;
     if (!succeeded) {
-      _chatError = data['message']?.toString() ?? 'Trip chat action failed.';
+      _chatError =
+          readableServerMessage(data['message']) ??
+          localizedOr('chat_action_failed', 'Trip chat action failed.');
     }
     switch (event) {
       case 'chat:joined':
@@ -978,12 +1043,55 @@ class FindingDriverProvider extends ChangeNotifier {
       return;
     }
     _loadId = loadId ?? _loadId;
+    // Back to searching after a partner was assigned: the partner cancelled
+    // and the booking is offered to others.
+    if (status?.toLowerCase() == 'searching_driver' &&
+        _assignedDriver != null) {
+      _searchForAnotherDriver();
+      _recordEvent('booking:status', data);
+      return;
+    }
     _bookingStatus = status;
     _uiStatus = data['uiStatus']?.toString() ?? _uiStatusForStatus(status);
     _step = _asInt(data['step']) ?? _step;
     _progress = _map(data['progress']);
     _isSearching = _bookingStatus == 'searching_driver';
     _recordEvent('booking:status', data);
+  }
+
+  /// A cancelled trip is the partner's cancel (not the customer's, Movezo's
+  /// or a trip that never had a partner) when a partner was assigned.
+  bool _isPartnerCancel(Map<String, dynamic> data) {
+    if (_cancelledByCustomer || _isCancelling || _assignedDriver == null) {
+      return false;
+    }
+    if (_shiftingBookingId != null) return false;
+    final by = '${data['cancelledBy'] ?? data['cancelled_by'] ?? ''}'
+        .toLowerCase();
+    return !const ['customer', 'admin', 'movezo', 'system'].any(by.contains);
+  }
+
+  /// Puts the booking back to searching without the partner that cancelled
+  /// (owner rule 29 Nov): no driver, trip or live position, a fresh search.
+  void _searchForAnotherDriver() {
+    _searchingForAnother = true;
+    _assignedDriver = null;
+    _assignedVehicle = null;
+    _tripId = null;
+    _tripLocation = null;
+    _tripLocationAt = null;
+    _tripLocationRecordedAt = null;
+    _deliveryOtp = null;
+    _deliveryOtpTripId = null;
+    _pickupOtp = null;
+    _pickupOtpTripId = null;
+    _bookingStatus = 'searching_driver';
+    _uiStatus = 'booked';
+    _isSearching = true;
+    _step = 1;
+    _progress = null;
+    _socketError = null;
+    _searchStartedAt = DateTime.now();
   }
 
   void _onDriverAssigned(dynamic payload) {
@@ -999,6 +1107,7 @@ class FindingDriverProvider extends ChangeNotifier {
     _pickupOtpRequired = _asBool(data['pickupOtpRequired']);
     _deliveryOtpRequired = _asBool(data['deliveryOtpRequired']);
     _isSearching = false;
+    _searchingForAnother = false;
     _recordEvent('driver:assigned', data);
   }
 
@@ -1009,6 +1118,13 @@ class FindingDriverProvider extends ChangeNotifier {
         eventTripId != null &&
         _tripId != null &&
         eventTripId != _tripId) {
+      return;
+    }
+    // The assigned partner cancelled: the booking goes on, searching again.
+    if (data['status']?.toString().trim().toLowerCase() == 'cancelled' &&
+        _isPartnerCancel(data)) {
+      _searchForAnotherDriver();
+      _recordEvent('trip:status', data);
       return;
     }
     _tripId = eventTripId ?? _tripId;
@@ -1045,6 +1161,26 @@ class FindingDriverProvider extends ChangeNotifier {
       _captureDeliveryOtp({'deliveryOtp': plain}, _tripId);
     }
     _recordEvent('delivery:otp', data);
+  }
+
+  void _onPickupOtp(dynamic payload) {
+    final data = _data(payload);
+    final eventTripId = _asInt(data['tripId']);
+    if (eventTripId != null && _tripId != null && eventTripId != _tripId) {
+      return;
+    }
+    // Only the field names are logged here, never the code.
+    AppLogger.debug('pickup:otp fields: ${data.keys.join(', ')}');
+    _tripId ??= eventTripId;
+    // The dedicated event may send the code as a plain `otp` / `code`.
+    final plain = pickupOtpFrom({
+      ...data,
+      'pickupOtp': data['pickupOtp'] ?? data['otp'] ?? data['code'],
+    });
+    if (plain != null) {
+      _capturePickupOtp({'pickupOtp': plain}, eventTripId ?? _tripId);
+    }
+    _recordEvent('pickup:otp', data);
   }
 
   String? _uiStatusForStatus(String? value) {
@@ -1164,7 +1300,7 @@ class FindingDriverProvider extends ChangeNotifier {
     if (event.endsWith('no_driver_found')) {
       _uiStatus = 'booked';
       _isSearching = false;
-      _socketError = data['message']?.toString() ?? 'No driver found nearby.';
+      _socketError = readableServerMessage(data['message']);
     } else if (event.endsWith('cancelled')) {
       _bookingStatus = 'cancelled';
       _applyShiftingStatus(_bookingStatus);
@@ -1326,19 +1462,21 @@ class FindingDriverProvider extends ChangeNotifier {
 
   void _recordEvent(String event, Map<String, dynamic> data) {
     _captureDeliveryOtp(data, _asInt(data['tripId']) ?? _tripId);
+    _capturePickupOtp(data, _asInt(data['tripId']) ?? _tripId);
     AppLogger.pretty('Customer socket $event', data);
     notifyListeners();
   }
 
   void _onSocketError(dynamic payload, Completer<bool> authenticated) {
     final data = _data(payload);
-    _socketError =
-        data['message']?.toString() ?? payload?.toString() ?? 'Socket error';
+    // Transport exceptions and raw payloads are for the log, not the screen.
+    _socketError = readableServerMessage(data['message']);
+    final raw = '${data['message'] ?? payload}';
     _isConnecting = false;
     _isSocketConnected = false;
     AppLogger.pretty('Customer socket error', payload);
     if (!authenticated.isCompleted) authenticated.complete(false);
-    if (_socketError!.toUpperCase().contains('UNAUTHORIZED')) {
+    if (raw.toUpperCase().contains('UNAUTHORIZED')) {
       unawaited(AuthSessionManager.handleUnauthorized());
     }
     notifyListeners();
@@ -1426,6 +1564,15 @@ class FindingDriverProvider extends ChangeNotifier {
         ? _bookingStatus?.toLowerCase()
         : null;
     var changed = _captureDeliveryOtp(root, tripId);
+    changed = _capturePickupOtp(root, tripId) || changed;
+    // Cancel acts on the booking of the trip on screen, so a reopened trip
+    // brings its own booking id.
+    final snapshotLoadId =
+        (root['loadId'] ?? _map(root['load'])?['id'])?.toString() ?? '';
+    if (snapshotLoadId.isNotEmpty && snapshotLoadId != _loadId) {
+      _loadId = snapshotLoadId;
+      changed = true;
+    }
     final reference = _referenceIn(root);
     if (reference != null &&
         (reference != _tripReference || tripId != _tripReferenceTripId)) {
@@ -1524,6 +1671,47 @@ class FindingDriverProvider extends ChangeNotifier {
     _deliveryOtp = otp;
     _deliveryOtpTripId = tripId;
     return true;
+  }
+
+  /// Keeps a pickup OTP found in [data] for [tripId]; returns whether it
+  /// changed.
+  bool _capturePickupOtp(Map<String, dynamic> data, int? tripId) {
+    final otp = pickupOtpFrom(data);
+    if (otp == null || tripId == null) return false;
+    if (otp == _pickupOtp && tripId == _pickupOtpTripId) return false;
+    _pickupOtp = otp;
+    _pickupOtpTripId = tripId;
+    return true;
+  }
+
+  /// A 4–6 digit pickup OTP from `pickupOtp` / `pickupOTP`, nested
+  /// `pickup.otp` or `otp.pickup` (`otp` as an object). A plain `otp` is only
+  /// trusted on the dedicated `pickup:otp` event (handled there), so the drop
+  /// OTP is never mistaken for it.
+  static String? pickupOtpFrom(Map<String, dynamic> data) {
+    Map<String, dynamic>? asMap(dynamic value) => value is Map
+        ? value.map((key, item) => MapEntry(key.toString(), item))
+        : null;
+    String? digits(dynamic value) {
+      if (value == null) return null;
+      if (value is Map) return digits(value['otp'] ?? value['code']);
+      if (value is List) return null;
+      final text = value.toString().replaceAll(RegExp(r'\D'), '');
+      return text.length >= 4 && text.length <= 6 ? text : null;
+    }
+
+    final pickup = asMap(data['pickup']);
+    final otp = asMap(data['otp']);
+    for (final value in [
+      data['pickupOtp'],
+      data['pickupOTP'],
+      pickup?['otp'],
+      otp?['pickup'],
+    ]) {
+      final found = digits(value);
+      if (found != null) return found;
+    }
+    return null;
   }
 
   /// A 4–6 digit drop OTP from `deliveryOtp` / `receiverOtp` / `dropOtp` /
@@ -1809,6 +1997,14 @@ class FindingDriverProvider extends ChangeNotifier {
     return text.isEmpty ? null : text;
   }
 
+  /// Shown when the pickup or drop can no longer be changed: a partner has
+  /// been matched.
+  static const locationLockedErrorKey = 'change_location_after_match';
+
+  /// Pickup can be changed on an instant booking; shifting moves have their
+  /// own pickup screens.
+  bool get canChangePickup => _shiftingBookingId == null;
+
   /// Changes the drop: `PATCH /loads/{id}` for instant loads, or the Home
   /// Shifting drop-location endpoint. The server decides whether the change
   /// is still allowed; its message is kept in [bookingActionError].
@@ -1818,12 +2014,58 @@ class FindingDriverProvider extends ChangeNotifier {
     required double longitude,
     String pin = '',
     String city = '',
+  }) {
+    if (!canChangeDrop) return Future.value(false);
+    return _changeRoutePoint(
+      pickup: false,
+      address: address,
+      latitude: latitude,
+      longitude: longitude,
+      pin: pin,
+      city: city,
+    );
+  }
+
+  /// Changes the pickup of an instant booking: `PATCH /loads/{id}` with the
+  /// new `pickup`. The server decides whether it is still allowed.
+  Future<bool> changePickupLocation({
+    required String address,
+    required double latitude,
+    required double longitude,
+    String pin = '',
+    String city = '',
+  }) {
+    if (!canChangePickup) return Future.value(false);
+    return _changeRoutePoint(
+      pickup: true,
+      address: address,
+      latitude: latitude,
+      longitude: longitude,
+      pin: pin,
+      city: city,
+    );
+  }
+
+  Future<bool> _changeRoutePoint({
+    required bool pickup,
+    required String address,
+    required double latitude,
+    required double longitude,
+    required String pin,
+    required String city,
   }) async {
-    if (_isChangingDrop || !canChangeDrop) return false;
+    if (_isChangingDrop) return false;
     final shiftingId = _shiftingBookingId;
     final loadId = _loadId;
     if (shiftingId == null && loadId == null) {
       _bookingActionError = 'booking_not_ready';
+      notifyListeners();
+      return false;
+    }
+    // The server edits an instant load only before a partner is matched
+    // (`400 Load can be edited only before it is matched`).
+    if (shiftingId == null && !_isSearching) {
+      _bookingActionError = locationLockedErrorKey;
       notifyListeners();
       return false;
     }
@@ -1839,7 +2081,7 @@ class FindingDriverProvider extends ChangeNotifier {
         );
       } else {
         await _apiService.patch(ApiEndpoints.load(loadId!), {
-          'drop': {
+          pickup ? 'pickup' : 'drop': {
             'address': address,
             if (pin.isNotEmpty) 'pin': pin,
             if (city.isNotEmpty) 'city': city,
@@ -1850,15 +2092,16 @@ class FindingDriverProvider extends ChangeNotifier {
       }
       final route = trackingRoute;
       if (route != null) {
+        final moved = PricingLocation(
+          address: address,
+          pin: pin,
+          lat: latitude,
+          lng: longitude,
+        );
         _routeOverride = PricingRoute(
-          pickup: route.pickup,
+          pickup: pickup ? moved : route.pickup,
           stops: route.stops,
-          drop: PricingLocation(
-            address: address,
-            pin: pin,
-            lat: latitude,
-            lng: longitude,
-          ),
+          drop: pickup ? route.drop : moved,
           estimatedDistanceKm: route.estimatedDistanceKm,
           scheduledAt: route.scheduledAt,
         );
@@ -1866,7 +2109,9 @@ class FindingDriverProvider extends ChangeNotifier {
       return true;
     } catch (error) {
       _bookingActionError = error is ApiException
-          ? error.message
+          ? (error.message.toLowerCase().contains('before it is matched')
+                ? locationLockedErrorKey
+                : error.message)
           : userFacingError(error);
       return false;
     } finally {

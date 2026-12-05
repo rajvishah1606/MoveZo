@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_font.dart';
 import '../../../core/constants/common_images.dart';
+import '../../../routes/app_navigator.dart';
+import '../screens/support_chat_screen.dart';
 
 /// Help & Support design tokens (Figma "Help & Support", iPhone 17 134–137).
 const supportBlue = Color(0xFF1648FF);
@@ -341,7 +343,10 @@ class _ChatPill extends StatelessWidget {
     child: InkWell(
       key: const ValueKey('support-chat-button'),
       borderRadius: BorderRadius.circular(4),
-      onTap: () => showSupportComingSoon(context),
+      onTap: () => AppNavigator.pushRoute(
+        context,
+        MaterialPageRoute(builder: (_) => const SupportHelpChatScreen()),
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Row(

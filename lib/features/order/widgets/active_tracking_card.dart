@@ -15,11 +15,19 @@ class ActiveTrackingCard extends StatelessWidget {
     required this.order,
     this.onTap,
     this.framed = true,
+    this.compact = false,
+    this.footer,
   });
 
   final ShipmentOrder order;
   final VoidCallback? onTap;
   final bool framed;
+
+  /// The My Orders list: no driver name, picture or order ID in the header.
+  final bool compact;
+
+  /// Extra content under the milestones (Home: the trip's OTPs).
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +38,7 @@ class ActiveTrackingCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          OrderCardHeader(order: order),
+          OrderCardHeader(order: order, compact: compact),
           const OrderSectionDivider(),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -52,6 +60,7 @@ class ActiveTrackingCard extends StatelessWidget {
           const SizedBox(height: 12),
           OrderMilestones(step: order.step),
           const SizedBox(height: 8),
+          if (footer != null) ...[const OrderSectionDivider(), footer!],
         ],
       ),
     );

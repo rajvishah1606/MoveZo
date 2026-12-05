@@ -8,6 +8,7 @@ import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/layout_constants.dart';
 import '../../../core/utlis/localization_extension.dart'; // Adjust path based on your architecture
 import '../../../core/utils/image_url_resolver.dart';
+import '../../../core/utils/phone_mask.dart';
 import '../../../core/services/shared_preferences.dart';
 import '../../finding_driver/provider/finding_driver_provider.dart';
 import '../model/epod_bundle.dart';
@@ -639,24 +640,38 @@ class _EpodInvoiceScreenState extends State<EpodInvoiceScreen> {
         ),
       );
     }
+    // Four equal square-ish tiles with rounded corners and a hairline border
+    // (Figma ePOD & Invoice); fewer photos leave the rest of the row empty.
+    const slots = 4;
+    const gap = 10.0;
     return Row(
-      children: List.generate(media.length, (index) {
+      children: List.generate(slots, (index) {
+        final tile = index < media.length
+            ? Container(
+                key: ValueKey('epod-media-$index'),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFE3E3E3)),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(13),
+                  child: _authenticatedImage(
+                    ImageUrlResolver.resolve(media[index]),
+                    height: double.infinity,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: () => Container(
+                      color: const Color(0xFFF1F5F9),
+                      child: const Icon(Icons.broken_image_outlined, size: 20),
+                    ),
+                  ),
+                ),
+              )
+            : const SizedBox.shrink();
         return Expanded(
           child: Padding(
-            padding: EdgeInsets.only(right: index == media.length - 1 ? 0 : 6),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: _authenticatedImage(
-                ImageUrlResolver.resolve(media[index]),
-                height: 64,
-                fit: BoxFit.cover,
-                errorBuilder: () => Container(
-                  height: 64,
-                  color: const Color(0xFFF1F5F9),
-                  child: const Icon(Icons.broken_image_outlined, size: 20),
-                ),
-              ),
-            ),
+            padding: EdgeInsets.only(right: index == slots - 1 ? 0 : gap),
+            child: AspectRatio(aspectRatio: 0.94, child: tile),
           ),
         );
       }),
@@ -760,12 +775,17 @@ class _EpodInvoiceScreenState extends State<EpodInvoiceScreen> {
       ? '--'
       : DateFormat('dd MMM yyyy, hh:mm a').format(epod!.capturedAt!);
 
+  /// "Name | ******3456": only the last four digits of the mobile show.
   String _receiverDetails(EpodBundle? epod) {
-    final values = [epod?.receiverName, epod?.receiverPhone]
-        .whereType<String>()
-        .map((value) => value.trim())
-        .where((value) => value.isNotEmpty)
-        .toList();
+    final values =
+        [
+              epod?.receiverName,
+              maskPhone(epod?.receiverPhone, showCountryCode: false),
+            ]
+            .whereType<String>()
+            .map((value) => value.trim())
+            .where((value) => value.isNotEmpty)
+            .toList();
     return values.isEmpty ? '--' : values.join(' | ');
   }
 

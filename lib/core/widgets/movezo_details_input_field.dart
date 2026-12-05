@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../constants/color_constant.dart';
 import 'movezo_text_field.dart';
+import '../utlis/indian_mobile_formatter.dart';
 
 /// Error red for the details field outline, tint and message.
 const movezoFieldErrorColor = Color(0xFFE5484D);
@@ -139,10 +140,7 @@ class MovezoDetailsInputField extends StatelessWidget {
               textAlignVertical: TextAlignVertical.center,
               keyboardType: isPhone ? TextInputType.phone : TextInputType.text,
               inputFormatters: isPhone
-                  ? [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(10),
-                    ]
+                  ? IndianMobileTextFormatter.field
                   : [
                       if (maxLength != null)
                         LengthLimitingTextInputFormatter(maxLength),

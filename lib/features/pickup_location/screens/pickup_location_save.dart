@@ -26,6 +26,7 @@ import '../../address/widgets/save_address_selector.dart';
 import '../../address/widgets/saved_address_list.dart';
 import '../../home/provider/home_provider.dart';
 import '../../profile/provider/profile_provider.dart';
+import '../../../core/utlis/indian_mobile_formatter.dart';
 
 // class PickUpLoactionSave extends StatefulWidget {
 //   const PickUpLoactionSave({super.key});
@@ -345,7 +346,7 @@ class _PickUpLoationSaveState extends State<PickUpLoactionSave> {
   GoogleMapController? _previewMap;
   bool _initializedFromArgs = false;
 
-  // House/apartment stay optional; landmark and sender fields are required.
+  // House, apartment and landmark are optional; sender fields are required.
   final _formKey = GlobalKey<FormState>();
 
   /// Whether the sender name/mobile are the logged-in customer's own.
@@ -529,8 +530,8 @@ class _PickUpLoationSaveState extends State<PickUpLoactionSave> {
       houseController.text = address.houseApartmentShop.isNotEmpty
           ? address.houseApartmentShop
           : address.line1;
-      apartmentController.text = address.society;
-      landmarkController.text = address.line2;
+      apartmentController.text = address.societyName;
+      landmarkController.text = address.landmark;
     });
     if (lat == null || lng == null) {
       // Older saved addresses may lack coordinates; resolve them best-effort.
@@ -761,28 +762,31 @@ class _PickUpLoationSaveState extends State<PickUpLoactionSave> {
                         controller: apartmentController,
                         label: "Apartment (optional)",
                         hintText: 'apartment_society_optional'.tr(),
-                        validator: (value) => InputValidators.length(
-                          value,
-                          'v_society'.tr(),
-                          min: 2,
-                          max: 60,
-                          optional: true,
-                        ),
+                        // A saved address needs a society; booking alone does not.
+                        validator: (value) =>
+                            _saveAs != null && (value ?? '').trim().isEmpty
+                            ? 'v_society_to_save'.tr()
+                            : InputValidators.length(
+                                value,
+                                'v_society'.tr(),
+                                min: 2,
+                                max: 60,
+                                optional: true,
+                              ),
                       ),
                     ),
                   ],
                 ),
                 buildInputField(
                   controller: landmarkController,
-                  label: 'landmark'.tr(),
+                  label: 'landmark_optional'.tr(),
                   hintText: 'landmark'.tr(),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'landmark_required'.tr()
-                      : InputValidators.length(
-                          value,
-                          'v_landmark'.tr(),
-                          max: 60,
-                        ),
+                  validator: (value) => InputValidators.length(
+                    value,
+                    'v_landmark'.tr(),
+                    max: 60,
+                    optional: true,
+                  ),
                 ),
                 if (_selectedSavedAddressId == null) ...[
                   buildInputField(
@@ -808,10 +812,7 @@ class _PickUpLoationSaveState extends State<PickUpLoactionSave> {
                     label: 'sender_mobile_label'.tr(),
                     hintText: 'receiver_phone_hint'.tr(),
                     keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(10),
-                    ],
+                    inputFormatters: IndianMobileTextFormatter.field,
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
                         return 'sender_mobile_required'.tr();

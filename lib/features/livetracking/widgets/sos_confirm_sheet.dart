@@ -1,8 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/common_font.dart';
 import '../../../core/widgets/movezo_bottom_sheet.dart';
+import '../../../core/widgets/movezo_confirm_dialog.dart';
 
 /// The categories `POST /trips/{id}/sos` accepts.
 const sosCategories = ['accident', 'medical', 'safety', 'breakdown', 'other'];
@@ -25,7 +27,30 @@ class SosConfirmSheet extends StatefulWidget {
 
 class _SosConfirmSheetState extends State<SosConfirmSheet> {
   static const _red = Color(0xFFDC2626);
+  static const _emergencyNumber = '112';
   String? _category;
+
+  /// Asks first, so a pocket tap never dials, then opens the phone dialer.
+  Future<void> _callEmergency() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showMovezoConfirmDialog(
+      context,
+      title: 'sos_call_112_title'.tr(),
+      message: 'sos_call_112_body'.tr(),
+      cancelLabel: 'cancel'.tr(),
+      confirmLabel: 'sos_call_112_confirm'.tr(),
+      confirmKey: const ValueKey('sos-call-112-confirm'),
+    );
+    if (!confirmed) return;
+    final launched = await launchUrl(
+      Uri(scheme: 'tel', path: _emergencyNumber),
+    );
+    if (!launched) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('call_dialer_failed'.tr())),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -54,7 +79,21 @@ class _SosConfirmSheetState extends State<SosConfirmSheet> {
                 ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const ValueKey('sos-call-112'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _red,
+                side: const BorderSide(color: _red),
+              ),
+              onPressed: _callEmergency,
+              icon: const Icon(Icons.call),
+              label: Text('sos_call_112'.tr()),
+            ),
+          ),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: FilledButton(

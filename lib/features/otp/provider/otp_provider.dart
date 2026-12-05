@@ -12,6 +12,7 @@ import '../../../core/services/shared_preferences.dart';
 import '../model/otp_session_model.dart';
 import '../../dashboard/provider/dashboard_provider.dart';
 import '../../../core/services/api_error_message.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class OtpProvider extends ChangeNotifier {
   OtpProvider({ApiService? apiService})
@@ -68,7 +69,102 @@ class OtpProvider extends ChangeNotifier {
   bool get isResending => _isResending;
   int get resendSeconds => _resendSeconds;
   bool get canResend =>
-      _resendSeconds == 0 && !_isResending && !resendLimitReached;
+      _resendSeconds == 0 && !_isResending && !resendLimitReached && !isLocked;
+
+  /// Wrong codes allowed before verification locks.
+  static const maxWrongAttempts = 3;
+
+  /// How long verification stays locked. Business rule to confirm; the
+  /// backend must enforce the same limit and is the real authority.
+  static const lockDuration = Duration(minutes: 15);
+
+  int _wrongAttempts = 0;
+  DateTime? _lockedUntil;
+  Timer? _lockTimer;
+  String _lockPhone = '';
+
+  bool get isLocked =>
+      _lockedUntil != null && DateTime.now().isBefore(_lockedUntil!);
+
+  /// `mm:ss` left on the lock.
+  String get lockRemainingLabel {
+    final left = _lockedUntil?.difference(DateTime.now()) ?? Duration.zero;
+    final total = left.isNegative ? 0 : left.inSeconds + 1;
+    final m = (total ~/ 60).toString().padLeft(2, '0');
+    final s = (total % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  String _lockKey(String phone) => 'otp_lock_until_$phone';
+  String _attemptsKey(String phone) => 'otp_wrong_attempts_$phone';
+
+  /// Restores the lock saved for [phone], so closing and reopening the app
+  /// does not clear it.
+  Future<void> loadLock(String? phone) async {
+    _lockPhone = phone?.trim() ?? '';
+    _wrongAttempts = 0;
+    _lockedUntil = null;
+    _lockTimer?.cancel();
+    if (_lockPhone.isNotEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      _wrongAttempts = prefs.getInt(_attemptsKey(_lockPhone)) ?? 0;
+      final until = prefs.getInt(_lockKey(_lockPhone));
+      if (until != null) {
+        final at = DateTime.fromMillisecondsSinceEpoch(until);
+        if (at.isAfter(DateTime.now())) {
+          _lockedUntil = at;
+        } else {
+          await _clearLock(prefs);
+        }
+      }
+    }
+    _watchLock();
+    notifyListeners();
+  }
+
+  Future<void> _clearLock([SharedPreferences? prefs]) async {
+    _wrongAttempts = 0;
+    _lockedUntil = null;
+    if (_lockPhone.isEmpty) return;
+    prefs ??= await SharedPreferences.getInstance();
+    await prefs.remove(_attemptsKey(_lockPhone));
+    await prefs.remove(_lockKey(_lockPhone));
+  }
+
+  void _watchLock() {
+    _lockTimer?.cancel();
+    if (!isLocked) return;
+    _lockTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!isLocked) {
+        timer.cancel();
+        unawaited(_clearLock());
+      }
+      notifyListeners();
+    });
+  }
+
+  Future<void> _lock() async {
+    _lockedUntil = DateTime.now().add(lockDuration);
+    clearInputs();
+    if (_lockPhone.isNotEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(
+        _lockKey(_lockPhone),
+        _lockedUntil!.millisecondsSinceEpoch,
+      );
+      await prefs.setInt(_attemptsKey(_lockPhone), _wrongAttempts);
+    }
+    _watchLock();
+  }
+
+  Future<void> _recordWrongAttempt() async {
+    _wrongAttempts++;
+    if (_wrongAttempts >= maxWrongAttempts) return _lock();
+    if (_lockPhone.isNotEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_attemptsKey(_lockPhone), _wrongAttempts);
+    }
+  }
 
   /// At most this many resends in an hour.
   static const maxResendsPerHour = 5;
@@ -137,6 +233,7 @@ class OtpProvider extends ChangeNotifier {
     String? phone,
     String? email,
   }) async {
+    if (isLocked) return;
     final otp = otpControllers.map((e) => e.text).join();
 
     validationSubmitted = true;
@@ -155,6 +252,8 @@ class OtpProvider extends ChangeNotifier {
 
       // 1. Call Verify OTP API
       final response = await _apiService.post(ApiEndpoints.verifyOtp, body);
+
+      await _clearLock();
 
       // 2. Parse and retain the authenticated session through a typed model.
       final session = OtpSessionModel.fromResponse(response);
@@ -178,8 +277,24 @@ class OtpProvider extends ChangeNotifier {
       context.read<DashboardProvider>().updateIndex(0);
       AppNavigator.pushAndRemoveUntil(context, Routes.dashboard);
     } catch (e) {
-      if (context.mounted) {
-        _showSnackBar(context, userFacingError(e));
+      // The server says too many tries (429 / 423), or a wrong code (4xx).
+      final status = e is ApiException ? e.statusCode : 0;
+      final serverLocked = status == 429 || status == 423;
+      final wrongCode = status >= 400 && status < 500 && !serverLocked;
+      if (serverLocked) {
+        _wrongAttempts = maxWrongAttempts;
+        await _lock();
+      } else if (wrongCode) {
+        await _recordWrongAttempt();
+      }
+      if (context.mounted && !isLocked) {
+        final left = maxWrongAttempts - _wrongAttempts;
+        _showSnackBar(
+          context,
+          wrongCode && left > 0
+              ? '${userFacingError(e)} ${'otp_attempts_left'.tr(args: ['$left'])}'
+              : userFacingError(e),
+        );
       }
     } finally {
       _isLoading = false;
@@ -208,6 +323,7 @@ class OtpProvider extends ChangeNotifier {
   @override
   void dispose() {
     _resendTimer?.cancel();
+    _lockTimer?.cancel();
     for (final controller in otpControllers) {
       controller.dispose();
     }

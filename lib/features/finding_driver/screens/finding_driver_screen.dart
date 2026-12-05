@@ -140,7 +140,9 @@ class _FindingDriverScreenState extends State<FindingDriverScreen> {
               titleWidget: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(
-                  orderLabel.isEmpty
+                  provider.isSearchingForAnotherDriver
+                      ? 'finding_another_title'.tr()
+                      : orderLabel.isEmpty
                       ? 'finding_driver_title'.tr()
                       : 'finding_trip_title'.tr(args: [orderLabel]),
                   key: const ValueKey('finding-driver-title'),
@@ -193,8 +195,15 @@ class _FindingDriverScreenState extends State<FindingDriverScreen> {
                       24,
                     ),
                     children: [
+                      if (provider.isSearchingForAnotherDriver) ...[
+                        const _PartnerCancelledNotice(),
+                        const SizedBox(height: 16),
+                      ],
                       if (provider.isSearching)
                         SearchingDriverCard(
+                          searchingKey: provider.isSearchingForAnotherDriver
+                              ? 'searching_another_driver'
+                              : 'searching_drivers_nearby',
                           startedAt: provider.searchStartedAt,
                           window: FindingDriverProvider.driverAcceptWindow,
                           onSearchAgain: provider.canGetAnotherDriver
@@ -218,6 +227,16 @@ class _FindingDriverScreenState extends State<FindingDriverScreen> {
                           receiverPhone: provider.bookingReceiverPhone,
                           onViewDetails: hasEstimate
                               ? () => _openOrderDetails(provider)
+                              : null,
+                          // While searching, the customer can still move the
+                          // pickup or the drop.
+                          onChangePickup:
+                              provider.isSearching && provider.canChangePickup
+                              ? () => changePickupFromMenu(context)
+                              : null,
+                          onChangeDrop:
+                              provider.isSearching && provider.canChangeDrop
+                              ? () => changeDropFromMenu(context)
                               : null,
                         ),
                       ],
@@ -537,6 +556,36 @@ class _ShareButton extends StatelessWidget {
 }
 
 /// White, 20 px-radius section card used on Finding Driver.
+/// "Your driver cancelled": the booking is still active and is offered to
+/// other drivers.
+class _PartnerCancelledNotice extends StatelessWidget {
+  const _PartnerCancelledNotice();
+
+  @override
+  Widget build(BuildContext context) => _FindingCard(
+    key: const ValueKey('finding-driver-partner-cancelled'),
+    padding: const EdgeInsets.all(14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.info_outline, color: Color(0xFFD97706)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'partner_cancelled_notice'.tr(),
+            style: const TextStyle(
+              fontFamily: Fonts.fontFamily,
+              fontSize: 14,
+              height: 1.35,
+              color: Color(0xFF1F2937),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _FindingCard extends StatelessWidget {
   const _FindingCard({
     required this.child,
@@ -570,8 +619,12 @@ class SearchingDriverCard extends StatefulWidget {
     this.now = DateTime.now,
     this.onSearchAgain,
     this.onCancel,
+    this.searchingKey = 'searching_drivers_nearby',
     super.key,
   });
+
+  /// The heading while the search is running.
+  final String searchingKey;
 
   /// Offered once [window] has passed; null hides the choice.
   final VoidCallback? onSearchAgain;
@@ -687,8 +740,7 @@ class _SearchingDriverCardState extends State<SearchingDriverCard>
           ),
           const SizedBox(height: 14),
           Text(
-            (expired ? 'waiting_driver_longer' : 'searching_drivers_nearby')
-                .tr(),
+            (expired ? 'waiting_driver_longer' : widget.searchingKey).tr(),
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontFamily: Fonts.fontFamily,
@@ -858,9 +910,13 @@ class _RouteCard extends StatelessWidget {
     this.receiverName,
     this.receiverPhone,
     this.onViewDetails,
+    this.onChangePickup,
+    this.onChangeDrop,
   });
 
   final PricingRoute route;
+  final VoidCallback? onChangePickup;
+  final VoidCallback? onChangeDrop;
   final String? senderName;
   final String? senderPhone;
   final String? receiverName;
@@ -885,6 +941,9 @@ class _RouteCard extends StatelessWidget {
         title: sender.isEmpty ? 'recent_pickup'.tr() : sender,
         address: address(route.pickup.address),
         marker: const RoutePointMarker.pickup(),
+        onEdit: onChangePickup,
+        editKey: const ValueKey('finding-driver-change-pickup'),
+        editTooltip: 'menu_change_pickup'.tr(),
       ),
       for (final (index, stop) in route.stops.indexed)
         RouteTimelinePoint(
@@ -896,6 +955,9 @@ class _RouteCard extends StatelessWidget {
         title: receiver.isEmpty ? 'recent_drop'.tr() : receiver,
         address: address(route.drop.address),
         marker: const RoutePointMarker.drop(),
+        onEdit: onChangeDrop,
+        editKey: const ValueKey('finding-driver-change-drop'),
+        editTooltip: 'menu_change_drop'.tr(),
       ),
     ];
     return _FindingCard(

@@ -6,8 +6,8 @@ import '../../../core/constants/common_font.dart';
 import '../provider/orders_provider.dart';
 import 'rebook_flow.dart';
 
-/// "Book Again" on a cancelled order; shows progress while it works. Full
-/// width by default, or a small button when [compact].
+/// "Book Again" on a finished (completed or cancelled) order; shows progress
+/// while it works. Full width by default, or a small button when [compact].
 class BookAgainButton extends StatefulWidget {
   const BookAgainButton({
     required this.order,

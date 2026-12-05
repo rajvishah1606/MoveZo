@@ -191,6 +191,11 @@ class StatusUpdate {
         return update('delivery_otp', subject: 'delivery-otp-${id ?? ''}');
       case 'match.assigned':
         return update('match_assigned', stage: DeliveryStage.assigned);
+      case 'trip.starting.soon':
+      case 'trip.reminder':
+        // 30 minutes before a scheduled pickup (backend event, see the
+        // reference). Same subject as the trip, so it replaces earlier text.
+        return update('trip_starting_soon', stage: DeliveryStage.assigned);
       case 'pool.match.found':
         return update('pool_match', subject: 'pool-${id ?? ''}');
       case 'pool.confirmed':

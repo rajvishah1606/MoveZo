@@ -7,6 +7,7 @@ import 'package:http_parser/http_parser.dart';
 import '../utils/app_logger.dart';
 import 'shared_preferences.dart';
 import 'auth_session_manager.dart';
+import 'server_message.dart';
 
 class ApiService {
   ApiService({http.Client? client}) : _client = client ?? http.Client();
@@ -104,26 +105,18 @@ class ApiService {
     _ => 'Something went wrong. Please try again.',
   };
 
+  /// The server's own sentence, never its JSON or rule codes.
   String _apiMessage(dynamic body, {required String fallback}) {
     if (body is! Map) return fallback;
     final error = body['error'];
-    if (error is String && error.trim().isNotEmpty) return error.trim();
-    if (error is Map) {
-      final details = error['details'];
-      if (details is Map) {
-        final validationErrors = details['validationErrors'];
-        if (validationErrors is List && validationErrors.isNotEmpty) {
-          return validationErrors.first.toString();
-        }
-      }
-      final message = error['message']?.toString().trim();
-      if (message != null && message.isNotEmpty) return message;
-    }
-    final rawMessage = body['message'];
-    final message = (rawMessage is List ? rawMessage.firstOrNull : rawMessage)
-        ?.toString()
-        .trim();
-    return message == null || message.isEmpty ? fallback : message;
+    final details = error is Map ? error['details'] : null;
+    return readableServerMessage([
+          if (details is Map) details['validationErrors'],
+          if (error is Map) error['message'],
+          body['message'],
+          error,
+        ]) ??
+        fallback;
   }
 
   // GET Request

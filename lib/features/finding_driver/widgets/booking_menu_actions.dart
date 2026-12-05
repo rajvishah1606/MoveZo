@@ -1,3 +1,4 @@
+import '../../../core/widgets/movezo_info_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -94,10 +95,10 @@ Future<void> showBookingCancelledByOther(BuildContext context) async {
         title: Text('booking_cancelled_title'.tr()),
         content: Text('booking_cancelled_body'.tr()),
         actions: [
-          TextButton(
+          MovezoSheetPrimaryButton(
             key: const ValueKey('booking-cancelled-ok'),
+            label: 'booking_cancelled_home'.tr(),
             onPressed: () => AppNavigator.pop(dialogContext),
-            child: Text('booking_cancelled_home'.tr()),
           ),
         ],
       ),
@@ -137,7 +138,62 @@ Future<void> shareTrackingFromMenu(BuildContext context) async {
   );
 }
 
-/// Change drop location (Live Tracking): pick a place, confirm, update.
+/// Change pickup location (Finding Driver): pick a place, confirm, update.
+Future<void> changePickupFromMenu(BuildContext context) async {
+  final picked = await AppNavigator.pushRoute<SelectedLocation>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => PlaceSearchScreen(
+        title: 'menu_change_pickup'.tr(),
+        returnSelection: true,
+        purpose: RecentAddressType.pickup,
+      ),
+    ),
+  );
+  if (picked == null || !context.mounted) return;
+  final booking = context.read<FindingDriverProvider>();
+  final route = booking.trackingRoute;
+  final current = route?.pickup;
+  if (current != null &&
+      InputValidators.isSamePlace(
+        current.lat,
+        current.lng,
+        picked.latitude,
+        picked.longitude,
+      )) {
+    return _snack(context, 'v_pickup_unchanged'.tr());
+  }
+  final drop = route?.drop;
+  if (drop != null &&
+      InputValidators.isDropTooClose(
+        picked.latitude,
+        picked.longitude,
+        drop.lat,
+        drop.lng,
+      )) {
+    return _snack(context, 'v_drop_too_close'.tr());
+  }
+  final confirmed = await _confirm(
+    context,
+    title: 'change_pickup_title'.tr(),
+    body: 'change_pickup_body'.tr(args: [picked.address]),
+    confirm: 'confirm_change'.tr(),
+  );
+  if (!confirmed || !context.mounted) return;
+  final ok = await booking.changePickupLocation(
+    address: picked.address,
+    latitude: picked.latitude,
+    longitude: picked.longitude,
+    pin: picked.pincode,
+    city: picked.city,
+  );
+  if (!context.mounted) return;
+  if (!ok) return _showError(context, booking);
+  _snack(context, 'pickup_location_updated'.tr());
+}
+
+/// Change drop location (Finding Driver, Live Tracking): pick a place,
+/// confirm, update.
 Future<void> changeDropFromMenu(BuildContext context) async {
   final picked = await AppNavigator.pushRoute<SelectedLocation>(
     context,
@@ -159,6 +215,19 @@ Future<void> changeDropFromMenu(BuildContext context) async {
         picked.longitude,
       )) {
     return _snack(context, 'v_drop_unchanged'.tr());
+  }
+  // The 1 km minimum is for orders; a shifting move may be next door.
+  final booking = context.read<FindingDriverProvider>();
+  final pickup = booking.trackingRoute?.pickup;
+  if (booking.shiftingBookingId == null &&
+      pickup != null &&
+      InputValidators.isDropTooClose(
+        pickup.lat,
+        pickup.lng,
+        picked.latitude,
+        picked.longitude,
+      )) {
+    return _snack(context, 'v_drop_too_close'.tr());
   }
   final confirmed = await _confirm(
     context,
@@ -202,6 +271,7 @@ void _showError(BuildContext context, FindingDriverProvider socket) {
     error == null
         ? 'booking_action_failed'.tr()
         : error == 'booking_not_ready' ||
+              error == FindingDriverProvider.locationLockedErrorKey ||
               error == 'cancel_not_allowed_after_arrival'
         ? error.tr()
         : error,

@@ -96,7 +96,7 @@ Future<void> runFlexBooking(
     );
     if (!await tracking.connect()) {
       if (context.mounted) {
-        say(tracking.socketError ?? 'Unable to connect customer socket');
+        say(tracking.socketError ?? 'connection_failed'.tr());
       }
       return;
     }

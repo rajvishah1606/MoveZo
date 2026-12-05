@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'google_api_headers.dart';
+import '../utils/app_logger.dart';
 
 /// Autocomplete could not reach Google or was rejected (e.g. a blocked or
 /// mis-restricted API key), as opposed to a search with no matches.
@@ -57,7 +57,7 @@ class GooglePlacesService {
         final data = jsonDecode(response.body);
         return data["suggestions"] ?? [];
       }
-      debugPrint(
+      AppLogger.debug(
         'Places autocomplete failed (${response.statusCode}): ${response.body}',
       );
       throw PlacesSearchException(
@@ -90,7 +90,7 @@ class GooglePlacesService {
       if (response.statusCode == 200) {
         return jsonDecode(response.body);
       }
-      debugPrint(
+      AppLogger.debug(
         'Place details failed (${response.statusCode}): ${response.body}',
       );
     } on TimeoutException catch (_) {

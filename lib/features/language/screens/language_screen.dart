@@ -9,7 +9,11 @@ import '../provider/language_provider.dart';
 import '../../../core/utils/image_url_resolver.dart';
 
 class LanguageScreen extends StatelessWidget {
-  const LanguageScreen({super.key});
+  const LanguageScreen({this.onContinue, super.key});
+
+  /// First start, before Login: the screen has no back button and a
+  /// Continue button that calls this once a language is chosen.
+  final VoidCallback? onContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +25,50 @@ class LanguageScreen extends StatelessWidget {
       appBar: CommonAppBar(
         title: "language_title",
         subtitle: "choose_language_subtitle",
+        showBackButton: onContinue == null,
       ),
+      bottomNavigationBar: onContinue == null
+          ? null
+          : SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  MovezoLayout.pageHorizontalPadding,
+                  8,
+                  MovezoLayout.pageHorizontalPadding,
+                  16,
+                ),
+                child: SizedBox(
+                  height: 54,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: primaryGradient,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: ElevatedButton(
+                      key: const ValueKey('language-continue'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: onContinue,
+                      child: Text(
+                        'continue'.tr(),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: colorWhite,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
       body: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: MovezoLayout.pageHorizontalPadding,

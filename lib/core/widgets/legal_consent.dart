@@ -7,6 +7,7 @@ import '../../routes/app_navigator.dart';
 import '../constants/color_constant.dart';
 import '../constants/common_font.dart';
 import '../services/published_content.dart';
+import 'prohibited_items_sheet.dart';
 
 /// Legal documents the customer app links to (T&C touchpoints sheet).
 ///
@@ -37,17 +38,22 @@ enum LegalDocument {
 }
 
 /// Opens [document] in the shared legal page.
-Future<void> openLegalDocument(BuildContext context, LegalDocument document) =>
-    AppNavigator.pushRoute(
-      context,
-      MaterialPageRoute(
-        builder: (_) => LegalInformationScreen(
-          titleKey: document.titleKey,
-          bodyKey: document.bodyKey,
-          loadDocuments: document.loader,
-        ),
+Future<void> openLegalDocument(BuildContext context, LegalDocument document) {
+  // The prohibited goods link opens the Restricted Items sheet.
+  if (document == LegalDocument.prohibitedGoods) {
+    return showProhibitedItemsSheet(context);
+  }
+  return AppNavigator.pushRoute(
+    context,
+    MaterialPageRoute(
+      builder: (_) => LegalInformationScreen(
+        titleKey: document.titleKey,
+        bodyKey: document.bodyKey,
+        loadDocuments: document.loader,
       ),
-    );
+    ),
+  );
+}
 
 TextStyle _linkStyle(double size) => TextStyle(
   fontFamily: Fonts.fontFamily,

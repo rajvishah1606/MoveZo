@@ -68,20 +68,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   /// Orders shown under the selected tab: Shipments = everything that is not
-  /// cancelled, Cancelled = cancelled trips, Bidding = none yet (no bidding
-  /// API for customers).
+  /// cancelled, Cancelled = cancelled trips.
   List<ShipmentOrder> _ordersFor(_OrdersTab tab, List<ShipmentOrder> all) =>
       switch (tab) {
         _OrdersTab.shipments =>
           all.where((o) => o.status != OrderStatus.cancelled).toList(),
         _OrdersTab.cancelled =>
           all.where((o) => o.status == OrderStatus.cancelled).toList(),
-        _OrdersTab.bidding => const [],
       };
 
   String _emptyKey(_OrdersTab tab) => switch (tab) {
     _OrdersTab.shipments => 'orders_empty',
-    _OrdersTab.bidding => 'orders_bidding_empty',
     _OrdersTab.cancelled => 'orders_cancelled_empty',
   };
 
@@ -90,10 +87,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     final orders = _ordersFor(_tab, state.ordersHistory);
-    // History pages load lazily; Bidding has no paged data.
+    // History pages load lazily.
     final showFooterRow =
-        _tab != _OrdersTab.bidding &&
-        (state.isLoadingMore || (state.hasMore && state.errorMessage != null));
+        state.isLoadingMore || (state.hasMore && state.errorMessage != null);
 
     // One white panel: tabs on top, then the orders separated by dividers
     // (design "My Orders", 2026-11-21). Each list item paints its own slice
@@ -174,11 +170,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     ? ActiveTrackingCard(
                         order: orderItem,
                         framed: false,
+                        compact: true,
                         onTap: () => _openOrder(orderItem),
                       )
                     : CompletedInvoiceCard(
                         order: orderItem,
                         framed: false,
+                        compact: true,
                         onTap: () => _openOrder(orderItem),
                       ),
               ],
@@ -248,7 +246,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
 const Color _dividerColor = Color(0xFFEEEEEE);
 
-enum _OrdersTab { shipments, bidding, cancelled }
+enum _OrdersTab { shipments, cancelled }
 
 /// One horizontal slice of the white My Orders panel; [top] / [bottom] round
 /// the matching corners.
@@ -286,7 +284,6 @@ class _OrdersTabs extends StatelessWidget {
 
   static const _labels = {
     _OrdersTab.shipments: 'orders_tab_shipments',
-    _OrdersTab.bidding: 'orders_tab_bidding',
     _OrdersTab.cancelled: 'orders_tab_cancelled',
   };
 

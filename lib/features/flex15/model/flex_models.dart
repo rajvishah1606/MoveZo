@@ -39,25 +39,6 @@ class FlexEligibility {
   final String customerTermsVersion;
   static const termsRequiredReason = 'customer_flex_terms_required';
 
-  /// The customer Flex rules version in force for this app build.
-  static const minimumTermsVersion = '1.3';
-
-  /// The server's rules version when it is newer than [minimumTermsVersion],
-  /// else that version: an older or missing value is refused on acceptance.
-  static String _termsVersion(String server) {
-    List<int> parts(String version) => [
-      for (final part in version.split('.')) int.tryParse(part) ?? 0,
-    ];
-    final offered = parts(server);
-    final minimum = parts(minimumTermsVersion);
-    for (var i = 0; i < offered.length || i < minimum.length; i++) {
-      final a = i < offered.length ? offered[i] : 0;
-      final b = i < minimum.length ? minimum[i] : 0;
-      if (a != b) return a > b ? server : minimumTermsVersion;
-    }
-    return minimumTermsVersion;
-  }
-
   bool get needsTerms => reasons.contains(termsRequiredReason);
 
   /// The rules are asked for only when they are the one thing locking Flex;
@@ -84,9 +65,7 @@ class FlexEligibility {
       windowMinutes: _int(data['windowMinutes']) == 0
           ? 15
           : _int(data['windowMinutes']),
-      customerTermsVersion: _termsVersion(
-        _string(data['customerTermsVersion']),
-      ),
+      customerTermsVersion: _string(data['customerTermsVersion']),
     );
   }
 }

@@ -7,12 +7,12 @@ import 'package:movezo/core/widgets/legal_consent.dart';
 import 'package:movezo/core/widgets/auth_switch_prompt.dart';
 import 'package:flutter/material.dart';
 import '../../../core/utlis/input_validators.dart';
-import 'package:flutter/services.dart';
 import 'package:movezo/features/registration/provider/registration_provider.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_font.dart';
 import '../../../core/constants/layout_constants.dart';
+import '../../../core/utlis/indian_mobile_formatter.dart';
 
 class RegistrationScreen extends StatelessWidget {
   const RegistrationScreen({super.key});
@@ -211,10 +211,7 @@ class RegistrationScreen extends StatelessWidget {
               ? InputValidators.emailMaxLength
               : 30,
           inputFormatters: keyboardType == TextInputType.phone
-              ? [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(10),
-                ]
+              ? IndianMobileTextFormatter.field
               : null,
           decoration: InputDecoration(
             labelText: labelKey.tr(),

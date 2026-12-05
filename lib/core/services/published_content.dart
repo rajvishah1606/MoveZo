@@ -10,12 +10,16 @@ class PublishedContent {
     required this.title,
     required this.content,
     this.updatedAt,
+    this.version,
   });
 
   final int? id;
   final String title;
   final String content;
   final DateTime? updatedAt;
+
+  /// The published version of a legal document (`1.7`), when it has one.
+  final String? version;
 
   factory PublishedContent.fromJson(Map<String, dynamic> json) =>
       PublishedContent(
@@ -67,6 +71,7 @@ class PublishedContent {
         title: '${data['title'] ?? ''}'.trim(),
         content: text,
         updatedAt: DateTime.tryParse('${data['effectiveFrom']}'),
+        version: '${data['version'] ?? ''}'.trim(),
       ),
     ];
   }
@@ -106,6 +111,12 @@ class PublishedContentApi {
   Future<List<PublishedContent>> flexTerms() async =>
       PublishedContent.fromLegalDocument(
         await _apiService.get(ApiEndpoints.legalDocument('flex-15')),
+      );
+
+  /// `GET /delete-account`: what is deleted, what is kept and for how long.
+  Future<List<PublishedContent>> accountDeletion() async =>
+      PublishedContent.listFrom(
+        await _apiService.get(ApiEndpoints.deleteAccountInstructions),
       );
 
   /// `GET /help-and-support`: the published support content (the admin

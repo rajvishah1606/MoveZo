@@ -41,11 +41,7 @@ class ApiEndpoints {
     required String vehicleClass,
   }) => Uri.parse('$baseUrl/flex/eligibility')
       .replace(
-        queryParameters: {
-          'estimateId': estimateId,
-          'vehicle': vehicleClass,
-          'onlinePayment': 'true',
-        },
+        queryParameters: {'estimateId': estimateId, 'vehicle': vehicleClass},
       )
       .toString();
   static const String flexTermsAccept = '$baseUrl/flex/terms/accept';
@@ -160,4 +156,15 @@ class ApiEndpoints {
 
   static String recentAddress(String id) => '$recentAddresses/$id';
   static String get logout => '$baseUrl/auth/logout';
+
+  /// `GET` (public, no auth) — published Delete Account instructions.
+  static const String deleteAccountInstructions = '$baseUrl/delete-account';
+
+  /// `GET` the customer's deletion requests; `POST {reason}` (5–2000
+  /// characters) submits one for admin review.
+  static const String accountDeletionRequests =
+      '$deleteAccountInstructions/requests';
+
+  /// `GET` the customer's home and office shifting bookings.
+  static const String myShiftingBookings = '$shifting/bookings/mine';
 }

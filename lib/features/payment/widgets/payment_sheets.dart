@@ -16,12 +16,13 @@ const _blueGradient = LinearGradient(
 );
 
 /// "The shipment is completed" sheet shown by Pay Now: the amount owed to
-/// the driver with **Paid in Cash** and **Pay via UPI** actions.
+/// the driver with **Paid in Cash** and, when [onPayViaUpi] is given,
+/// **Pay via UPI** actions. Without it the sheet is cash only.
 Future<void> showPaymentCompleteSheet(
   BuildContext context, {
   required String amount,
   required VoidCallback onPaidInCash,
-  required VoidCallback onPayViaUpi,
+  VoidCallback? onPayViaUpi,
 }) => showMovezoModalBottomSheet<void>(
   context: context,
   builder: (sheetContext) => SafeArea(
@@ -66,7 +67,7 @@ Future<void> showPaymentCompleteSheet(
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'cash_or_upi'.tr(),
+                      (onPayViaUpi == null ? 'cash_only' : 'cash_or_upi').tr(),
                       style: const TextStyle(
                         fontSize: Fonts.sizeRegular,
                         color: Color(0xFF626262),
@@ -95,18 +96,20 @@ Future<void> showPaymentCompleteSheet(
                   },
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _GradientButton(
-                  key: const ValueKey('payment-pay-via-upi'),
-                  label: 'pay_via_upi'.tr(),
-                  icon: Image.asset(CommonImages.scan, width: 24, height: 24),
-                  onPressed: () {
-                    Navigator.pop(sheetContext);
-                    onPayViaUpi();
-                  },
+              if (onPayViaUpi != null) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _GradientButton(
+                    key: const ValueKey('payment-pay-via-upi'),
+                    label: 'pay_via_upi'.tr(),
+                    icon: Image.asset(CommonImages.scan, width: 24, height: 24),
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      onPayViaUpi();
+                    },
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ],

@@ -197,6 +197,33 @@ class InputValidators {
     double longitudeA,
     double latitudeB,
     double longitudeB,
+  ) =>
+      metersBetween(latitudeA, longitudeA, latitudeB, longitudeB) <
+      samePlaceMeters;
+
+  /// An order's drop must be at least this far (straight line) from pickup.
+  static const double minDropMeters = 1000;
+
+  static bool isDropTooClose(
+    double pickupLatitude,
+    double pickupLongitude,
+    double dropLatitude,
+    double dropLongitude,
+  ) =>
+      metersBetween(
+        pickupLatitude,
+        pickupLongitude,
+        dropLatitude,
+        dropLongitude,
+      ) <
+      minDropMeters;
+
+  /// Straight-line distance between two points.
+  static double metersBetween(
+    double latitudeA,
+    double longitudeA,
+    double latitudeB,
+    double longitudeB,
   ) {
     double radians(double degrees) => degrees * pi / 180;
     final dLat = radians(latitudeB - latitudeA);
@@ -206,7 +233,7 @@ class InputValidators {
         cos(radians(latitudeA)) *
             cos(radians(latitudeB)) *
             pow(sin(dLng / 2), 2);
-    return 2 * 6371000 * asin(min(1, sqrt(h))) < samePlaceMeters;
+    return 2 * 6371000 * asin(min(1, sqrt(h)));
   }
 
   /// The translation key of what is wrong with a scheduled pickup, or null. A

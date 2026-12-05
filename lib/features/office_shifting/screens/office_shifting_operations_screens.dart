@@ -1,3 +1,4 @@
+import '../../../core/widgets/movezo_info_button.dart';
 import '../../../core/constants/common_font.dart';
 import '../../support/widgets/dispute_trip_card.dart';
 import 'package:movezo/core/constants/common_images.dart';
@@ -8,6 +9,7 @@ import 'dart:typed_data';
 import 'package:movezo/core/widgets/movezo_text_field.dart';
 import 'package:movezo/routes/app_navigator.dart';
 import 'package:easy_localization/easy_localization.dart';
+import '../../../core/utils/app_logger.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:image_picker/image_picker.dart';
@@ -639,10 +641,10 @@ class _OfficeRateTripScreenState extends State<OfficeRateTripScreen> {
         backgroundColor: Colors.white,
         title: Text('rating_thanks'.tr()),
         actions: [
-          TextButton(
+          MovezoSheetPrimaryButton(
             key: const ValueKey('rating-thanks-ok'),
+            label: 'ok'.tr(),
             onPressed: () => AppNavigator.pop(dialogContext),
-            child: Text('ok'.tr()),
           ),
         ],
       ),
@@ -846,10 +848,11 @@ class _OfficeDisputeScreenState extends State<OfficeDisputeScreen> {
         );
       }
     } catch (error) {
+      AppLogger.debug('Unable to select images: $error');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to select images: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('office_item_image_failed'.tr())));
     }
   }
 

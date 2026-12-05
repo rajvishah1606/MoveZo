@@ -7,6 +7,7 @@ import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_font.dart';
 import '../../../core/constants/common_images.dart';
 import '../../../core/utils/image_url_resolver.dart';
+import '../../../core/utils/vehicle_asset.dart';
 import '../../../core/utlis/eta_format.dart';
 import '../../../core/utlis/localization_extension.dart';
 import '../../../core/widgets/app_image_icon.dart';
@@ -88,18 +89,47 @@ class OrderSectionDivider extends StatelessWidget {
 
 /// Avatar (or calendar badge when no driver yet), "Driver" caption, name with
 /// rating and trip count, vehicle line, and the order ID with its status pill.
+///
+/// [compact] (the My Orders list) leaves out the avatar, driver name and
+/// order ID: just the vehicle and the status pill.
 class OrderCardHeader extends StatelessWidget {
-  const OrderCardHeader({super.key, required this.order});
+  const OrderCardHeader({super.key, required this.order, this.compact = false});
 
   final ShipmentOrder order;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
+    if (compact) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          _VehicleBadge(order: order),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              order.vehicleInfoKey.localizeDigits(context),
+              key: const ValueKey('order-card-vehicle'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: Fonts.sizeBold,
+                color: _titleColor,
+                fontFamily: Fonts.helveticaBold,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          OrderStatusPill(order: order),
+        ],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         order.hasDriver
-            ? _DriverAvatar(imageUrl: order.driverAvatar)
+            ? _VehicleBadge(order: order)
             : const _UnassignedBadge(),
         const SizedBox(width: 10),
         Expanded(
@@ -224,6 +254,32 @@ class _DriverNameLine extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// The picture of the booked vehicle in the avatar's place: a bike for a
+/// two-wheeler, a truck for a four-wheeler. The driver's photo is the
+/// fallback for a vehicle class with no bundled picture.
+class _VehicleBadge extends StatelessWidget {
+  const _VehicleBadge({required this.order});
+
+  final ShipmentOrder order;
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = vehicleAssetFor(order.vehicleClass);
+    if (asset == null) return _DriverAvatar(imageUrl: order.driverAvatar);
+    return Container(
+      key: const ValueKey('order-card-vehicle-image'),
+      width: 40,
+      height: 40,
+      padding: const EdgeInsets.all(6),
+      decoration: const BoxDecoration(
+        color: Color(0xFFF1F5F9),
+        shape: BoxShape.circle,
+      ),
+      child: Image.asset(asset, fit: BoxFit.contain),
     );
   }
 }

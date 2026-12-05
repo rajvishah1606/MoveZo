@@ -18,6 +18,7 @@ import '../../../core/services/notification_permission_service.dart';
 import '../../../core/widgets/movezo_confirm_dialog.dart';
 import '../../../core/widgets/movezo_bottom_sheet.dart';
 import '../../../core/widgets/movezo_text_field.dart';
+import '../../delete_account/screens/delete_account_screen.dart';
 import '../../language/screens/language_screen.dart';
 import '../../my profile/screens/my_profile_screen.dart';
 import '../provider/profile_provider.dart';
@@ -316,6 +317,19 @@ class _ProfileScreenState extends State<ProfileScreen>
                         titleColor: colorregulartext,
                         showChevron: true,
                         onTap: () => _showLogoutDialog(context),
+                      ),
+                      _buildMenuRow(
+                        icon: CommonImages.user,
+                        title: "delete_account".tr(),
+                        subtitle: "delete_account_subtitle".tr(),
+                        titleColor: Theme.of(context).colorScheme.error,
+                        showChevron: true,
+                        onTap: () => AppNavigator.pushRoute(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const DeleteAccountScreen(),
+                          ),
+                        ),
                       ),
                     ]),
                     const SizedBox(height: 24),

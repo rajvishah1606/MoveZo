@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/color_constant.dart';
+import '../../../core/constants/common_app_bar.dart';
+import '../../../routes/app_navigator.dart';
 import '../../../core/constants/common_font.dart';
 import '../../../core/constants/layout_constants.dart';
 import '../../../core/utils/phone_mask.dart';
@@ -27,7 +29,12 @@ class _OtpScreenState extends State<OtpScreen> {
     _countdownStarted = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final phone =
+          (ModalRoute.of(context)?.settings.arguments
+                  as Map<String, dynamic>?)?['phone']
+              as String?;
       context.read<OtpProvider>()
+        ..loadLock(phone)
         ..clearInputs()
         ..startResendCountdown();
     });
@@ -52,7 +59,15 @@ class _OtpScreenState extends State<OtpScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 50),
+              const SizedBox(height: 12),
+              // Back to the previous screen (Login or Sign up), e.g. to fix a
+              // wrong number.
+              CommonAppBarButton.back(
+                key: const ValueKey('otp-back'),
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onTap: () => AppNavigator.pop(context),
+              ),
+              const SizedBox(height: 26),
               const Center(child: MovezoLogo()),
               const SizedBox(height: 50),
               Text(
@@ -83,6 +98,30 @@ class _OtpScreenState extends State<OtpScreen> {
                 ),
               ),
               const SizedBox(height: 32),
+              if (provider.isLocked) ...[
+                Container(
+                  key: const ValueKey('otp-locked-message'),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'otp_locked_message'.tr(
+                      args: [
+                        '${OtpProvider.maxWrongAttempts}',
+                        provider.lockRemainingLabel,
+                      ],
+                    ),
+                    style: TextStyle(
+                      color: Colors.red.shade700,
+                      fontSize: Fonts.sizeRegular,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
 
               // 5-Digit Form Input Block Row
               InlineFieldValidation(
@@ -132,6 +171,7 @@ class _OtpScreenState extends State<OtpScreen> {
                         controller: provider.otpInput,
                         focusNode: provider.otpInputFocus,
                         autofocus: true,
+                        enabled: !provider.isLocked,
                         keyboardType: TextInputType.number,
                         autofillHints: const [AutofillHints.oneTimeCode],
                         enableInteractiveSelection: false,
@@ -164,7 +204,9 @@ class _OtpScreenState extends State<OtpScreen> {
                 width: double.infinity,
                 height: 54,
                 // Faded while Verify is disabled.
-                foregroundDecoration: provider.isLoading || provider.isComplete
+                foregroundDecoration:
+                    provider.isLoading ||
+                        provider.isComplete && !provider.isLocked
                     ? null
                     : BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.5),
@@ -184,7 +226,10 @@ class _OtpScreenState extends State<OtpScreen> {
                       ),
                       elevation: 0,
                     ),
-                    onPressed: provider.isLoading || !provider.isComplete
+                    onPressed:
+                        provider.isLoading ||
+                            !provider.isComplete ||
+                            provider.isLocked
                         ? null
                         : () {
                             provider.verifyOtpCode(

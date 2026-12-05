@@ -102,8 +102,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             children: [
               TopIdentityHeader(),
               const SizedBox(height: 20),
-              // The running trip comes first, so it is seen without scrolling.
-              const HomeActiveOrderSection(),
               PromoBannerCard(),
               RouteSelectorCard(),
               const SizedBox(height: 20),
@@ -115,6 +113,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               // SizedBox(height: 12),
               ServicesGridMatrix(),
               const SizedBox(height: 20),
+              // Below Other Services; renders nothing without a running trip.
+              const HomeActiveOrderSection(),
               SecondaryPromoBannerBox(),
               const SizedBox(height: 20),
               // QuickActionShortcutsMatrix(),

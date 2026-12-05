@@ -35,6 +35,7 @@ import '../../profile/provider/profile_provider.dart';
 import '../provider/home_shifting_provider.dart';
 import '../widgets/home_flow_widgets.dart';
 import 'package:movezo/core/utlis/eta_format.dart';
+import '../../../core/utlis/indian_mobile_formatter.dart';
 
 void _prepareHomeTracking(
   FindingDriverProvider socket,
@@ -1632,7 +1633,7 @@ class HomeShiftingOptionsScreen extends StatelessWidget {
                       state.update(
                         () => state.errorMessage =
                             customerSocket.socketError ??
-                            'Unable to connect to driver network.',
+                            'connection_failed'.tr(),
                       );
                       return;
                     }
@@ -1764,7 +1765,7 @@ class HomeShiftingBidsScreen extends StatelessWidget {
                                         state.update(
                                           () => state.errorMessage =
                                               customerSocket.socketError ??
-                                              'Unable to connect to driver network.',
+                                              'connection_failed'.tr(),
                                         );
                                         return;
                                       }
@@ -2888,12 +2889,7 @@ class _HomeDetailsField extends StatelessWidget {
     labelFontSize: 8,
     textFontSize: 11.5,
     keyboardType: isPhone ? TextInputType.phone : TextInputType.text,
-    inputFormatters: isPhone
-        ? [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(10),
-          ]
-        : null,
+    inputFormatters: isPhone ? IndianMobileTextFormatter.field : null,
   );
 }
 

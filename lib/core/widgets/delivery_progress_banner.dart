@@ -134,13 +134,16 @@ class DeliveryProgressCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(
-                  value: steps == 0 ? 0 : step / steps,
-                  minHeight: 6,
-                  color: _blue,
-                  backgroundColor: const Color(0xFFE2E4EA),
+              // The step label says the same, so no "50" is read out.
+              ExcludeSemantics(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: steps == 0 ? 0 : step / steps,
+                    minHeight: 6,
+                    color: _blue,
+                    backgroundColor: const Color(0xFFE2E4EA),
+                  ),
                 ),
               ),
               if (notification.stepLabel != null) ...[

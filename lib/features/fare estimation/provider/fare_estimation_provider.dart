@@ -11,6 +11,8 @@ import '../model/pricing_estimate_request.dart';
 import '../model/pricing_estimate_response.dart';
 import '../model/weight_option_model.dart';
 import '../../../core/services/api_error_message.dart';
+import '../../../core/services/server_message.dart';
+import '../../../core/utlis/input_validators.dart';
 import '../../../core/services/vehicle_image_cache.dart';
 
 class FareEstimationProvider extends ChangeNotifier {
@@ -72,7 +74,12 @@ class FareEstimationProvider extends ChangeNotifier {
   final List<XFile> _selectedMedia = [];
   double? _mediaUploadProgress;
 
-  static const int maxShipmentImageBytes = 1024 * 1024;
+  static const int maxShipmentImageBytes = 10 * 1024 * 1024;
+
+  /// Phone photos are scaled down to this width and compressed when picked,
+  /// before the size check.
+  static const double shipmentImageMaxWidth = 1920;
+  static const int shipmentImageQuality = 80;
   static const int maxShipmentImages = 5;
 
   static const String shipmentImageTooLargeErrorKey =
@@ -129,6 +136,10 @@ class FareEstimationProvider extends ChangeNotifier {
   /// "Do you need loader?" is offered for every band above Up to 20 kg.
   bool get isLoaderAvailable => _weightKg > 20;
 
+  /// Smart Return Saver and Capacity Share are offered only above this weight.
+  static const double shareableAboveKg = 100;
+  bool get isShareableLoad => _weightKg > shareableAboveKg;
+
   bool get isEstimating => _isEstimating;
   String? get estimateError => _estimateError;
   PricingEstimateResponse? get estimateResponse => _estimateResponse;
@@ -151,6 +162,20 @@ class FareEstimationProvider extends ChangeNotifier {
     List<XFile> files = const [],
   }) async {
     if (_isEstimating) return false;
+    // Every order is priced here, whichever screen chose the route.
+    if (InputValidators.isDropTooClose(
+      request.pickup.lat,
+      request.pickup.lng,
+      request.drop.lat,
+      request.drop.lng,
+    )) {
+      _estimateError = localizedOr(
+        'v_drop_too_close',
+        'Please select a drop-off location at least 1 km away to place your order.',
+      );
+      notifyListeners();
+      return false;
+    }
     // A photo deleted after it was picked would fail the whole multipart
     // request (PathNotFoundException): remove it and ask to re-add instead.
     if (files.any(_isMissing)) {
@@ -303,12 +328,14 @@ class FareEstimationProvider extends ChangeNotifier {
         // pickMultiImage requires a limit of at least 2.
         final image = await _imagePicker.pickImage(
           source: source,
-          imageQuality: 82,
+          imageQuality: shipmentImageQuality,
+          maxWidth: shipmentImageMaxWidth,
         );
         images = image == null ? const [] : [image];
       } else {
         images = await _imagePicker.pickMultiImage(
-          imageQuality: 82,
+          imageQuality: shipmentImageQuality,
+          maxWidth: shipmentImageMaxWidth,
           limit: remaining,
         );
       }
@@ -426,6 +453,11 @@ class FareEstimationProvider extends ChangeNotifier {
     _weightKg = kg;
     // A hidden loader option must not be priced.
     if (!isLoaderAvailable) _loaderCount = 0;
+    // Hidden options must not be priced either.
+    if (!isShareableLoad) {
+      _isSmartReturnSaver = false;
+      _isCapacityShare = false;
+    }
     notifyListeners();
   }
 
@@ -452,6 +484,7 @@ class FareEstimationProvider extends ChangeNotifier {
   }
 
   void toggleSmartReturnSaver(bool value) {
+    if (value && !isShareableLoad) return;
     _isSmartReturnSaver = value;
     notifyListeners();
   }
@@ -462,6 +495,7 @@ class FareEstimationProvider extends ChangeNotifier {
   }
 
   void toggleCapacityShare(bool value) {
+    if (value && !isShareableLoad) return;
     _isCapacityShare = value;
     notifyListeners();
   }

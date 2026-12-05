@@ -30,7 +30,6 @@ import '../../order/rebook/open_search_check.dart';
 import '../model/pickup_mode.dart';
 import '../widgets/pickup_mode_sheet.dart';
 import '../widgets/vehicle_info_sheet.dart';
-import '../../finding_driver/widgets/fare_summary_sheet.dart';
 import '../../../core/widgets/route_point_marker.dart';
 import '../../../core/utlis/delivery_slot.dart';
 
@@ -134,17 +133,6 @@ class VehicleSelectionScreen extends StatelessWidget {
                               lowestFare: provider.isLowestFare(vehicle),
                               onTap: () => provider.selectVehicle(vehicle.id),
                             ),
-                            // The charges behind the estimate, before booking.
-                            if (provider.selectedVehicleId == vehicle.id &&
-                                vehicle.quote.total > 0)
-                              TextButton(
-                                key: const ValueKey('vehicle-view-breakup'),
-                                onPressed: () => showFareSummarySheet(
-                                  context,
-                                  vehicle.quote,
-                                ),
-                                child: Text('view_breakup'.tr()),
-                              ),
                           ],
                         ),
                       ),
@@ -277,7 +265,7 @@ class VehicleSelectionScreen extends StatelessWidget {
                                     SnackBar(
                                       content: Text(
                                         customerSocket.socketError ??
-                                            'Unable to connect customer socket',
+                                            'connection_failed'.tr(),
                                       ),
                                       behavior: SnackBarBehavior.floating,
                                     ),
@@ -1040,15 +1028,6 @@ class _CompactVehicleContent extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'estimated_short'.tr(),
-                  maxLines: 1,
-                  style: officeText(8, FontWeight.w400, vehicleBodyColor),
-                ),
-              ),
-              const SizedBox(height: 7),
               _FarePrice(
                 text: _money(vehicle.quote),
                 style: officeText(14, FontWeight.w700, vehicleTitleColor),
@@ -1154,20 +1133,7 @@ class _SelectedVehicleContent extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          SizedBox(height: 20),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'estimated_short'.tr(),
-                              maxLines: 1,
-                              style: officeText(
-                                8,
-                                FontWeight.w400,
-                                vehicleBodyColor,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 32),
                           _FarePrice(
                             text: _money(quote),
                             style: officeText(

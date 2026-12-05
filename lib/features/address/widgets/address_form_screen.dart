@@ -16,6 +16,7 @@ import '../../profile/provider/profile_provider.dart';
 import '../model/address_listmodel.dart';
 import '../provider/address_provider.dart';
 import 'address_input_field.dart';
+import '../../../core/utlis/indian_mobile_formatter.dart';
 
 /// Opens the full-screen map and returns the pinned place.
 typedef AddressPinPicker =
@@ -50,7 +51,8 @@ class AddressFormScreen extends StatefulWidget {
 class _AddressFormScreenState extends State<AddressFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _line1;
-  late final TextEditingController _line2;
+  late final TextEditingController _society;
+  late final TextEditingController _landmark;
   late final TextEditingController _fullAddress;
   late final TextEditingController _city;
   late final TextEditingController _state;
@@ -85,11 +87,8 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
         address?.line1,
       ]),
     );
-    _line2 = TextEditingController(
-      text: address?.society.isNotEmpty == true
-          ? address!.society
-          : address?.line2 ?? '',
-    );
+    _society = TextEditingController(text: address?.societyName ?? '');
+    _landmark = TextEditingController(text: address?.landmark ?? '');
     _fullAddress = TextEditingController(text: address?.fullAddress ?? '');
     _city = TextEditingController(text: address?.city ?? '');
     _state = TextEditingController(text: address?.state ?? '');
@@ -113,7 +112,8 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
 
   List<TextEditingController> get _controllers => [
     _line1,
-    _line2,
+    _society,
+    _landmark,
     _fullAddress,
     _city,
     _state,
@@ -311,9 +311,9 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
       type: type,
       label: type.name,
       houseApartmentShop: _line1.text,
-      society: _line2.text,
+      society: _society.text,
       line1: _line1.text,
-      line2: _line2.text,
+      line2: _landmark.text,
       city: _city.text,
       state: _state.text,
       postalCode: _postalCode.text,
@@ -396,7 +396,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                             ),
                             AddressInputField(
                               label: 'society'.tr(),
-                              controller: _line2,
+                              controller: _society,
                               validator: (value) => InputValidators.length(
                                 value,
                                 'v_society'.tr(),
@@ -412,6 +412,17 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                                 'v_address'.tr(),
                                 min: 5,
                                 max: 150,
+                              ),
+                            ),
+                            AddressInputField(
+                              key: const ValueKey('address-landmark'),
+                              label: 'landmark_optional'.tr(),
+                              controller: _landmark,
+                              validator: (value) => InputValidators.length(
+                                value,
+                                'v_landmark'.tr(),
+                                max: 60,
+                                optional: true,
                               ),
                             ),
                             AddressInputField(
@@ -466,10 +477,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                               label: 'address_mobile_label'.tr(),
                               controller: _phone,
                               keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(10),
-                              ],
+                              inputFormatters: IndianMobileTextFormatter.field,
                               validator: (value) =>
                                   InputValidators.mobileNumber(
                                     value,

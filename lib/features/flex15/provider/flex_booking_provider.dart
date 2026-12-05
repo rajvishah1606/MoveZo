@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -82,7 +83,18 @@ class FlexBookingProvider extends ChangeNotifier {
     }
     _begin(FlexBookingStep.booking);
     try {
-      await _api.acceptTerms(eligibility.customerTermsVersion);
+      // The customer accepts the document as published now: its text must
+      // be readable, and its version is the one sent.
+      final terms = await _api.publishedTerms();
+      final version = terms?.version?.isNotEmpty == true
+          ? terms!.version!
+          : eligibility.customerTermsVersion;
+      if (terms == null || version.isEmpty) {
+        _error = 'flex_terms_pending'.tr();
+        _step = FlexBookingStep.ready;
+        return null;
+      }
+      await _api.acceptTerms(version);
       _eligibility = await _api.eligibility(
         estimateId: estimate.estimateId,
         vehicleClass: vehicle,

@@ -203,7 +203,11 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
     return otherTrip ? null : _driverUpiAddress(socket.assignedDriver);
   }
 
-  /// Pay Now: the "shipment completed" sheet with Paid in Cash / Pay via UPI.
+  /// Pay via UPI is hidden for now (cash only); set true to bring it back.
+  static const _upiPaymentEnabled = false;
+
+  /// Pay Now: the "shipment completed" sheet with Paid in Cash (and Pay via
+  /// UPI when [_upiPaymentEnabled]).
   void _showPaymentOptions({
     required FindingDriverProvider socket,
     required String driverName,
@@ -213,8 +217,13 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
       context,
       amount: _money(amount),
       onPaidInCash: _continueToEpod,
-      onPayViaUpi: () =>
-          _showUpiSheet(socket: socket, driverName: driverName, amount: amount),
+      onPayViaUpi: !_upiPaymentEnabled
+          ? null
+          : () => _showUpiSheet(
+              socket: socket,
+              driverName: driverName,
+              amount: amount,
+            ),
     );
   }
 

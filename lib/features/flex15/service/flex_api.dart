@@ -2,6 +2,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/services/published_content.dart';
 import '../../fare estimation/model/pricing_estimate_request.dart';
 import '../../fare estimation/model/pricing_estimate_response.dart';
 import '../model/flex_models.dart';
@@ -12,8 +13,9 @@ class FlexApi {
 
   final ApiService _api;
 
-  /// Customer rules document sent with the acceptance record.
-  static const customerRulesSlug = 'customer-flex-rules';
+  /// The Flex 15 terms document: shown to the customer and accepted by its
+  /// slug and published version.
+  static const termsSlug = 'flex-15';
 
   /// Version of this app build, stored with the terms acceptance.
   static const appVersion = '1.0.0';
@@ -47,9 +49,20 @@ class FlexApi {
     ),
   );
 
+  /// The published Flex 15 terms (text and version), or null while they
+  /// cannot be read.
+  Future<PublishedContent?> publishedTerms() async {
+    try {
+      final documents = await PublishedContentApi(apiService: _api).flexTerms();
+      return documents.firstOrNull;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> acceptTerms(String version) =>
       _api.post(ApiEndpoints.flexTermsAccept, {
-        'documentSlug': customerRulesSlug,
+        'documentSlug': termsSlug,
         'documentVersion': version,
         'appVersion': appVersion,
       }, requiresAuth: true);

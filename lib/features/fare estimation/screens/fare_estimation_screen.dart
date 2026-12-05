@@ -222,6 +222,11 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
         lng: drop.longitude,
       ),
       stops: widget.stops,
+      // Schedule sends its own type with the chosen date and time; Now is
+      // instant.
+      type: _scheduledAt == null
+          ? PricingEstimateRequest.instantType
+          : PricingEstimateRequest.scheduleType,
       scheduledAt: scheduledAt,
       weightKg: provider.weightKg,
       goodsType: provider.selectedGoodsTypeValue,
@@ -1311,151 +1316,154 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
             onChanged: provider.toggleEcoDelivery,
           ),
         ),
-        const SizedBox(height: 16),
+        // Smart Return Saver and Capacity Share are for loads above 100 kg.
+        if (provider.isShareableLoad) ...[
+          const SizedBox(height: 16),
 
-        // Smart Return Saver Option
-        Container(
-          width: MediaQuery.of(context).size.width,
-          padding: EdgeInsets.only(left: 16, right: 16, top: 15, bottom: 15),
-          decoration: BoxDecoration(
-            color: colorWhite,
+          // Smart Return Saver Option
+          Container(
+            width: MediaQuery.of(context).size.width,
+            padding: EdgeInsets.only(left: 16, right: 16, top: 15, bottom: 15),
+            decoration: BoxDecoration(
+              color: colorWhite,
 
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            children: [
-              _buildToggleOptionRow(
-                icon: CommonImages.smart_return,
-                // iconColor: Colors.indigo,
-                title: "smart_return_saver".tr(),
-                badgeText: "save_more".tr(),
-                subtitle: "smart_return_sub".tr(),
-                value: provider.isSmartReturnSaver,
-                onChanged: provider.toggleSmartReturnSaver,
-              ),
-              if (provider.isSmartReturnSaver) ...[
-                Container(
-                  width: MediaQuery.of(context).size.width,
-                  padding: EdgeInsets.only(
-                    left: 16,
-                    right: 16,
-                    top: 15,
-                    bottom: 15,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorbackground,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    children: [
-                      if (provider.isSmartReturnSaver) ...[
-                        const SizedBox(height: 12),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  "pickup_flexibility".tr(),
-                                  style: TextStyle(
-                                    fontSize: Fonts.sizeBold,
-                                    color: colorLabel,
-                                    fontWeight: FontWeight.w600,
-                                    fontFamily: Fonts.satoshiRegular,
-                                  ),
-                                ),
-                                const SizedBox(width: 3),
-                                const MovezoInfoButton(
-                                  info: MovezoInfo.pickupFlexibility,
-                                  size: 12,
-                                ),
-                              ],
-                            ),
-                            Text(
-                              "save_up_10".tr(),
-                              style: TextStyle(
-                                fontSize: Fonts.sizeBold,
-                                color: colorLabel,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 15),
-                        Row(
-                          children: provider.flexibilityOptions.map((flex) {
-                            final isSelected =
-                                provider.selectedFlexibility == flex;
-                            return Expanded(
-                              child: GestureDetector(
-                                onTap: () => provider.setFlexibility(flex),
-                                child: Container(
-                                  margin: const EdgeInsets.only(right: 10),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 6,
-                                  ),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? const Color(0xFFEFF1FD)
-                                        : colorWhite,
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? const Color(0xFF262AC1)
-                                          : Color(0xFFD8D8D8),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    flex.localizeDigits(context),
-                                    style: TextStyle(
-                                      fontSize: isSelected
-                                          ? Fonts.sizeBold
-                                          : Fonts.sizeRegular,
-                                      fontWeight: isSelected
-                                          ? FontWeight.bold
-                                          : FontWeight.w500,
-                                      color: isSelected
-                                          ? const Color(0xFF2563EB)
-                                          : Colors.black87,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ],
-                    ],
-                  ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              children: [
+                _buildToggleOptionRow(
+                  icon: CommonImages.smart_return,
+                  // iconColor: Colors.indigo,
+                  title: "smart_return_saver".tr(),
+                  badgeText: "save_more".tr(),
+                  subtitle: "smart_return_sub".tr(),
+                  value: provider.isSmartReturnSaver,
+                  onChanged: provider.toggleSmartReturnSaver,
                 ),
+                if (provider.isSmartReturnSaver) ...[
+                  Container(
+                    width: MediaQuery.of(context).size.width,
+                    padding: EdgeInsets.only(
+                      left: 16,
+                      right: 16,
+                      top: 15,
+                      bottom: 15,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorbackground,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      children: [
+                        if (provider.isSmartReturnSaver) ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    "pickup_flexibility".tr(),
+                                    style: TextStyle(
+                                      fontSize: Fonts.sizeBold,
+                                      color: colorLabel,
+                                      fontWeight: FontWeight.w600,
+                                      fontFamily: Fonts.satoshiRegular,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  const MovezoInfoButton(
+                                    info: MovezoInfo.pickupFlexibility,
+                                    size: 12,
+                                  ),
+                                ],
+                              ),
+                              Text(
+                                "save_up_10".tr(),
+                                style: TextStyle(
+                                  fontSize: Fonts.sizeBold,
+                                  color: colorLabel,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 15),
+                          Row(
+                            children: provider.flexibilityOptions.map((flex) {
+                              final isSelected =
+                                  provider.selectedFlexibility == flex;
+                              return Expanded(
+                                child: GestureDetector(
+                                  onTap: () => provider.setFlexibility(flex),
+                                  child: Container(
+                                    margin: const EdgeInsets.only(right: 10),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 6,
+                                    ),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? const Color(0xFFEFF1FD)
+                                          : colorWhite,
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: isSelected
+                                            ? const Color(0xFF262AC1)
+                                            : Color(0xFFD8D8D8),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      flex.localizeDigits(context),
+                                      style: TextStyle(
+                                        fontSize: isSelected
+                                            ? Fonts.sizeBold
+                                            : Fonts.sizeRegular,
+                                        fontWeight: isSelected
+                                            ? FontWeight.bold
+                                            : FontWeight.w500,
+                                        color: isSelected
+                                            ? const Color(0xFF2563EB)
+                                            : Colors.black87,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
 
-        // Sub-options for Smart Return Saver Flexibility
-        const SizedBox(height: 16),
+          // Sub-options for Smart Return Saver Flexibility
+          const SizedBox(height: 16),
 
-        // Capacity Share Option (Figma 2073:4137: padding 10, radius 10)
-        Container(
-          key: const ValueKey('fare-capacity-share'),
-          width: MediaQuery.of(context).size.width,
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: colorWhite,
-            borderRadius: BorderRadius.circular(10),
+          // Capacity Share Option (Figma 2073:4137: padding 10, radius 10)
+          Container(
+            key: const ValueKey('fare-capacity-share'),
+            width: MediaQuery.of(context).size.width,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: colorWhite,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: _buildToggleOptionRow(
+              icon: CommonImages.capacity_share,
+              //iconColor: Colors.blue,
+              title: "capacity_share".tr(),
+              badgeText: "lower_cost".tr(),
+              subtitle: "capacity_share_sub".tr(),
+              value: provider.isCapacityShare,
+              onChanged: provider.toggleCapacityShare,
+            ),
           ),
-          child: _buildToggleOptionRow(
-            icon: CommonImages.capacity_share,
-            //iconColor: Colors.blue,
-            title: "capacity_share".tr(),
-            badgeText: "lower_cost".tr(),
-            subtitle: "capacity_share_sub".tr(),
-            value: provider.isCapacityShare,
-            onChanged: provider.toggleCapacityShare,
-          ),
-        ),
+        ],
         // Need Loader Stepper: only for the Up to 500 kg band.
         if (provider.isLoaderAvailable) ...[
           const SizedBox(height: 16),

@@ -20,11 +20,15 @@ class CompletedInvoiceCard extends StatelessWidget {
     required this.order,
     this.onTap,
     this.framed = true,
+    this.compact = false,
   });
 
   final ShipmentOrder order;
   final VoidCallback? onTap;
   final bool framed;
+
+  /// The My Orders list: no driver name, picture, order ID or invoice number.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +40,7 @@ class CompletedInvoiceCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          OrderCardHeader(order: order),
+          OrderCardHeader(order: order, compact: compact),
           const OrderSectionDivider(),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -46,7 +50,7 @@ class CompletedInvoiceCard extends StatelessWidget {
                   order: order,
                   showContacts: true,
                   // Beside Book Again instead, below.
-                  showTime: !isCancelled,
+                  showTime: false,
                 ),
               ),
               if (price != null) ...[
@@ -55,17 +59,15 @@ class CompletedInvoiceCard extends StatelessWidget {
               ],
             ],
           ),
-          if (isCancelled) ...[
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(child: OrderTimeText(order: order)),
-                const SizedBox(width: 12),
-                BookAgainButton(order: order, compact: true),
-              ],
-            ),
-          ],
-          if (order.invoiceNumber != null && !isCancelled) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(child: OrderTimeText(order: order)),
+              const SizedBox(width: 12),
+              BookAgainButton(order: order, compact: true),
+            ],
+          ),
+          if (order.invoiceNumber != null && !isCancelled && !compact) ...[
             const SizedBox(height: 8),
             _InvoiceNumberLine(number: order.invoiceNumber!),
           ],

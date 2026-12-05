@@ -1,3 +1,4 @@
+import '../widgets/movezo_info_button.dart';
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -30,9 +31,10 @@ class AuthSessionManager {
           title: Text('session_expired_title'.tr()),
           content: Text('please_login_again'.tr()),
           actions: [
-            FilledButton(
+            MovezoSheetPrimaryButton(
+              key: const ValueKey('session-expired-ok'),
+              label: 'ok'.tr(),
               onPressed: () => AppNavigator.pop(dialogContext),
-              child: Text('ok'.tr()),
             ),
           ],
         ),

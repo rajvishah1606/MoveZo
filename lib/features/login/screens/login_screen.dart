@@ -11,6 +11,7 @@ import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_font.dart';
 import '../../../core/constants/layout_constants.dart';
 import '../provider/login_provider.dart';
+import '../../../core/widgets/legal_consent.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
@@ -163,6 +164,19 @@ class LoginScreen extends StatelessWidget {
                           ),
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 14),
+                    // Consent under the button (T&C touchpoint: Login).
+                    LegalNotice(
+                      key: const ValueKey('login-legal-notice'),
+                      lead: 'legal_login_notice'.tr(),
+                      documents: const [
+                        LegalDocument.termsOfService,
+                        LegalDocument.privacy,
+                      ],
+                      tail: '.',
+                      fontSize: 12,
+                      textAlign: TextAlign.center,
                     ),
                   ],
                 ),

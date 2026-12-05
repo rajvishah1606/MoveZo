@@ -154,7 +154,7 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
     final destination = provider.routeStops.last;
     final pickupLatitude = provider.pickupLatitude;
     final pickupLongitude = provider.pickupLongitude;
-    // No two stops in a row, and no drop at the pickup.
+    // No two stops in a row, and the drop at least 1 km from the pickup.
     final route = [
       if (pickupLatitude != null && pickupLongitude != null)
         (pickupLatitude, pickupLongitude),
@@ -166,8 +166,15 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
     for (var i = 1; i < route.length; i++) {
       if (same(route[i - 1], route[i])) routeError = 'v_stop_same';
     }
-    if (pickupLatitude != null && same(route.first, route.last)) {
-      routeError = 'v_drop_same';
+    if (pickupLatitude != null &&
+        pickupLongitude != null &&
+        InputValidators.isDropTooClose(
+          pickupLatitude,
+          pickupLongitude,
+          destination.latitude!,
+          destination.longitude!,
+        )) {
+      routeError = 'v_drop_too_close';
     }
     if (routeError != null) {
       ScaffoldMessenger.of(context)

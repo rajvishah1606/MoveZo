@@ -44,10 +44,17 @@ class PricingEstimateRequest {
     this.receiverName = '',
     this.receiverPhone = '',
     this.note = '',
-    this.type = 'instant',
+    this.type = instantType,
     this.stops = const [],
     this.isFlex = false,
   });
+
+  /// `type` of a booking that is picked up right away.
+  static const instantType = 'instant';
+
+  /// `type` of a booking with a chosen pickup date and time (the Schedule
+  /// choice); its `scheduledAt` is that slot.
+  static const scheduleType = 'scheduled';
 
   final String type;
   final String vehicleClass;
@@ -106,6 +113,17 @@ class PricingEstimateRequest {
     isFlex: true,
   );
 
+  /// [time] in Indian Standard Time with its offset
+  /// (`2026-12-04T12:00:00+05:30` for a 12 PM pickup), whatever the phone's
+  /// own timezone. It is the same moment as the UTC form.
+  static String localIso(DateTime time) {
+    final ist = time.toUtc().add(const Duration(hours: 5, minutes: 30));
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${ist.year.toString().padLeft(4, '0')}-${two(ist.month)}-'
+        '${two(ist.day)}T${two(ist.hour)}:${two(ist.minute)}:'
+        '${two(ist.second)}+05:30';
+  }
+
   Map<String, dynamic> toJson() => {
     'type': type,
     'vehicleClass': vehicleClass,
@@ -113,7 +131,7 @@ class PricingEstimateRequest {
     'pickup': pickup.toJson(),
     'drop': drop.toJson(),
     if (stops.isNotEmpty) 'stops': stops.map((stop) => stop.toJson()).toList(),
-    'scheduledAt': scheduledAt.toUtc().toIso8601String(),
+    'scheduledAt': localIso(scheduledAt),
     'weightKg': weightKg,
     'goodsType': goodsType,
     'fragileItems': fragileItems,

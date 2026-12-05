@@ -14,6 +14,7 @@ import '../../profile/provider/profile_provider.dart';
 import '../provider/office_shifting_provider.dart';
 import '../widgets/office_flow_widgets.dart';
 import 'office_shifting_scope_screen.dart';
+import '../../../core/utlis/indian_mobile_formatter.dart';
 
 class OfficeShiftingCompanyDetailsScreen extends StatefulWidget {
   const OfficeShiftingCompanyDetailsScreen({super.key});
@@ -242,10 +243,7 @@ class _CompanyDetailsCard extends StatelessWidget {
             liveValidationAt: 10,
             controller: provider.contactNumberController,
             keyboardType: TextInputType.phone,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(10),
-            ],
+            inputFormatters: IndianMobileTextFormatter.field,
             validator: _phoneError,
             validationEnabled: validationEnabled,
           ),

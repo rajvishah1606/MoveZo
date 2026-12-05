@@ -85,6 +85,8 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
               saved.city,
               saved.state,
             ].where((part) => part.trim().isNotEmpty).join(', '),
+      // Without a full address, [address] already includes the landmark.
+      landmark: saved.fullAddress.trim().isEmpty ? '' : saved.landmark,
       pincode: saved.postalCode,
       city: saved.city,
       state: saved.state,

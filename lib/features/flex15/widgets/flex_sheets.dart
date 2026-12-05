@@ -10,6 +10,7 @@ import '../../../core/widgets/legal_consent.dart';
 import '../../../core/widgets/movezo_bottom_sheet.dart';
 import '../../../core/widgets/movezo_info_button.dart';
 import '../model/flex_models.dart';
+import '../service/flex_api.dart';
 
 /// Flex 15 accent (Figma Flex frames).
 const flexPurple = Color(0xFF6D35D9);
@@ -276,6 +277,21 @@ class _FlexRulesSheet extends StatefulWidget {
 class _FlexRulesSheetState extends State<_FlexRulesSheet> {
   bool _agreed = false;
 
+  /// Agreeing is possible only once the terms text has loaded.
+  bool _termsLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTerms();
+  }
+
+  Future<void> _loadTerms() async {
+    final terms = await FlexApi().publishedTerms();
+    if (!mounted) return;
+    setState(() => _termsLoaded = terms != null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final amount = widget.payNowPaise;
@@ -364,9 +380,9 @@ class _FlexRulesSheetState extends State<_FlexRulesSheet> {
             ),
             const SizedBox(height: 14),
             IgnorePointer(
-              ignoring: !_agreed,
+              ignoring: !_agreed || !_termsLoaded,
               child: AnimatedOpacity(
-                opacity: _agreed ? 1 : 0.45,
+                opacity: _agreed && _termsLoaded ? 1 : 0.45,
                 duration: const Duration(milliseconds: 150),
                 child: MovezoSheetPrimaryButton(
                   key: const ValueKey('flex-rules-accept'),
@@ -375,11 +391,12 @@ class _FlexRulesSheetState extends State<_FlexRulesSheet> {
                 ),
               ),
             ),
-            if (!_agreed) ...[
+            if (!_agreed || !_termsLoaded) ...[
               const SizedBox(height: 10),
               Center(
                 child: Text(
-                  'flex_tick_to_continue'.tr(),
+                  (_agreed ? 'flex_terms_pending' : 'flex_tick_to_continue')
+                      .tr(),
                   style: _style(13, FontWeight.w400, colorDarkGrey),
                 ),
               ),

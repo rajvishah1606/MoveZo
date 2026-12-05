@@ -39,6 +39,19 @@ class AddressModel {
   final double? longitude;
   final bool isDefault;
 
+  /// The landmark. The API has no field for it, so it is kept in [line2].
+  /// Older records repeat the society there (or have only [line2] for the
+  /// society), which is not a landmark.
+  String get landmark {
+    final value = line2.trim();
+    final name = society.trim().toLowerCase();
+    return name.isEmpty || value.toLowerCase() == name ? '' : value;
+  }
+
+  /// The apartment / society, read from [line2] on older records without one.
+  String get societyName =>
+      society.trim().isNotEmpty ? society.trim() : line2.trim();
+
   AddressModel copyWith({bool? isDefault}) => AddressModel(
     id: id,
     type: type,
@@ -87,7 +100,7 @@ class AddressModel {
     'houseApartmentShop': houseApartmentShop.trim().isEmpty
         ? line1.trim()
         : houseApartmentShop.trim(),
-    'society': society.trim().isEmpty ? line2.trim() : society.trim(),
+    'society': society.trim(),
     'address': fullAddress.trim().isEmpty
         ? [
             line1.trim(),

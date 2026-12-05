@@ -95,5 +95,6 @@ class CommonImages {
   static const bookingOrderBanner = "$assets/booking_order_banner.png";
   static const supportRequestBanner = "$assets/support_request_banner.png";
   static const raiseQueryBanner = "$assets/raise_query_banner.png";
+  static const restrictedBanner = "$assets/restricted_banner.png";
   static const requestSubmittedBanner = "$assets/request_Submited_banner.png";
 }

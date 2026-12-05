@@ -142,8 +142,8 @@ class _DropLoactionSaveState extends State<DropLoactionSave> {
       houseController.text = address.houseApartmentShop.isNotEmpty
           ? address.houseApartmentShop
           : address.line1;
-      apartmentController.text = address.society;
-      landmarkController.text = address.line2;
+      apartmentController.text = address.societyName;
+      landmarkController.text = address.landmark;
     });
     if (lat == null || lng == null) {
       // Older saved addresses may lack coordinates; resolve them best-effort.
@@ -214,6 +214,19 @@ class _DropLoactionSaveState extends State<DropLoactionSave> {
 
     final pickupLat = homeProvider.pickupLatitude;
     final pickupLng = homeProvider.pickupLongitude;
+    if (pickupLat != null &&
+        pickupLng != null &&
+        InputValidators.isDropTooClose(
+          pickupLat,
+          pickupLng,
+          dropLat,
+          dropLng,
+        )) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('v_drop_too_close'.tr())));
+      return;
+    }
     AppNavigator.pushRoute(
       context,
       MaterialPageRoute(
@@ -392,28 +405,31 @@ class _DropLoactionSaveState extends State<DropLoactionSave> {
                         controller: apartmentController,
                         label: "Apartment (optional)",
                         hintText: 'apartment_society_optional'.tr(),
-                        validator: (value) => InputValidators.length(
-                          value,
-                          'v_society'.tr(),
-                          min: 2,
-                          max: 60,
-                          optional: true,
-                        ),
+                        // A saved address needs a society; booking alone does not.
+                        validator: (value) =>
+                            _saveAs != null && (value ?? '').trim().isEmpty
+                            ? 'v_society_to_save'.tr()
+                            : InputValidators.length(
+                                value,
+                                'v_society'.tr(),
+                                min: 2,
+                                max: 60,
+                                optional: true,
+                              ),
                       ),
                     ),
                   ],
                 ),
                 buildInputField(
                   controller: landmarkController,
-                  label: 'landmark'.tr(),
+                  label: 'landmark_optional'.tr(),
                   hintText: 'landmark'.tr(),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'landmark_required'.tr()
-                      : InputValidators.length(
-                          value,
-                          'v_landmark'.tr(),
-                          max: 60,
-                        ),
+                  validator: (value) => InputValidators.length(
+                    value,
+                    'v_landmark'.tr(),
+                    max: 60,
+                    optional: true,
+                  ),
                 ),
                 SaveAddressSelector(
                   selectedType: _saveAs,
