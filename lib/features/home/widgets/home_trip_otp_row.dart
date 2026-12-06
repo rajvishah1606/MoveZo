@@ -8,6 +8,7 @@ import '../../../core/constants/common_font.dart';
 import '../../../core/utlis/localization_extension.dart';
 import '../../finding_driver/provider/finding_driver_provider.dart';
 import '../../order/provider/orders_provider.dart';
+import '../../order/trip_otp.dart';
 
 /// The active trip's OTPs on Home: the Pickup OTP the customer gives the
 /// driver at pickup, then the Drop OTP the receiver gives at drop. They come
@@ -83,8 +84,7 @@ class _HomeTripOtpRowState extends State<HomeTripOtpRow> {
           !orders.isGeneratingPickupOtp &&
           !orders.pickupOtpVerifiedForTrip(tripId) &&
           (force ||
-              (socket.socketPickupOtpForTrip(tripId) == null &&
-                  orders.pickupOtpForTrip(tripId) == null))) {
+              pickupOtpFor(tripId, socket: socket, orders: orders) == null)) {
         await orders.generatePickupOtp(tripId);
       }
     } finally {
@@ -97,9 +97,8 @@ class _HomeTripOtpRowState extends State<HomeTripOtpRow> {
     final tripId = widget.order.tripId;
     final orders = context.watch<OrdersProvider>();
     final socket = context.watch<FindingDriverProvider>();
-    final pickup =
-        socket.socketPickupOtpForTrip(tripId) ??
-        orders.pickupOtpForTrip(tripId);
+    // The same choice Live Tracking makes, so both always show one code.
+    final pickup = pickupOtpFor(tripId, socket: socket, orders: orders);
     final drop = socket.deliveryOtpForTrip(tripId);
     final toDrop = _toDrop;
     // Pickup OTP until the pickup is done; the Drop OTP after it.

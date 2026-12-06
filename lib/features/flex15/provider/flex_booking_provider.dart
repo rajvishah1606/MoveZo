@@ -11,7 +11,8 @@ import '../service/flex_api.dart';
 enum FlexBookingStep { idle, quoting, ready, booking, booked }
 
 /// Customer Flex 15 booking: Flex quote → eligibility → rules → choose
-/// vehicle. The partner is paid directly, so there is no payment step.
+/// vehicle. Flex is paid online (Wallet or Razorpay), chosen before the
+/// eligibility check passes.
 class FlexBookingProvider extends ChangeNotifier {
   FlexBookingProvider({FlexApi? api}) : _api = api ?? FlexApi();
 
@@ -21,6 +22,7 @@ class FlexBookingProvider extends ChangeNotifier {
   PricingEstimateResponse? _estimate;
   FlexEligibility? _eligibility;
   String? _vehicleClass;
+  String? _paymentMethod;
   String? _loadId;
   DateTime? _windowEndsAt;
   String? _error;
@@ -32,6 +34,9 @@ class FlexBookingProvider extends ChangeNotifier {
   PricingEstimateResponse? get estimate => _estimate;
   FlexEligibility? get eligibility => _eligibility;
   String? get loadId => _loadId;
+
+  /// `WALLET` or `RAZORPAY` once the customer chose online payment.
+  String? get paymentMethod => _paymentMethod;
   DateTime? get windowEndsAt => _windowEndsAt;
   String? get error => _error;
 
@@ -62,11 +67,38 @@ class FlexBookingProvider extends ChangeNotifier {
       _eligibility = await _api.eligibility(
         estimateId: estimate.estimateId,
         vehicleClass: vehicleClass,
+        onlinePayment: _paymentMethod != null,
       );
       _step = FlexBookingStep.ready;
       return _eligibility;
     } catch (e) {
       _fail(e);
+      return null;
+    } finally {
+      _notify();
+    }
+  }
+
+  /// The customer chose online payment ([method] `WALLET` or `RAZORPAY`):
+  /// checks eligibility again with `onlinePayment=true`.
+  Future<FlexEligibility?> selectPaymentMethod(String method) async {
+    final estimate = _estimate;
+    final vehicle = _vehicleClass;
+    if (isBusy || estimate == null || vehicle == null) return null;
+    _begin(FlexBookingStep.quoting);
+    try {
+      _paymentMethod = method;
+      _eligibility = await _api.eligibility(
+        estimateId: estimate.estimateId,
+        vehicleClass: vehicle,
+        onlinePayment: true,
+      );
+      _step = FlexBookingStep.ready;
+      return _eligibility;
+    } catch (e) {
+      _paymentMethod = null;
+      _fail(e);
+      _step = FlexBookingStep.ready;
       return null;
     } finally {
       _notify();
@@ -83,21 +115,19 @@ class FlexBookingProvider extends ChangeNotifier {
     }
     _begin(FlexBookingStep.booking);
     try {
-      // The customer accepts the document as published now: its text must
-      // be readable, and its version is the one sent.
-      final terms = await _api.publishedTerms();
-      final version = terms?.version?.isNotEmpty == true
-          ? terms!.version!
-          : eligibility.customerTermsVersion;
-      if (terms == null || version.isEmpty) {
+      // The customer accepts what GET /flex/terms returns now: its slug and
+      // version are the ones sent.
+      final terms = await _api.terms();
+      if (terms == null) {
         _error = 'flex_terms_pending'.tr();
         _step = FlexBookingStep.ready;
         return null;
       }
-      await _api.acceptTerms(version);
+      await _api.acceptTerms(terms);
       _eligibility = await _api.eligibility(
         estimateId: estimate.estimateId,
         vehicleClass: vehicle,
+        onlinePayment: _paymentMethod != null,
       );
       _step = FlexBookingStep.ready;
       return _eligibility;
@@ -116,12 +146,15 @@ class FlexBookingProvider extends ChangeNotifier {
     final vehicle = _vehicleClass;
     if (isBusy || estimate == null || vehicle == null) return null;
     if (_eligibility?.eligible != true) return null;
+    final method = _paymentMethod;
+    if (method == null) return null;
     _begin(FlexBookingStep.booking);
     try {
       if (_loadId == null) {
         final selection = await _api.chooseVehicle(
           estimateId: estimate.estimateId,
           vehicleClass: vehicle,
+          paymentMethod: method,
         );
         if (selection.loadId.isEmpty) {
           throw const FormatException('Could not create the booking.');

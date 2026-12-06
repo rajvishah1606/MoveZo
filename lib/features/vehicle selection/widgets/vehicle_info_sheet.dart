@@ -7,16 +7,17 @@ import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_font.dart';
 import '../../../core/utlis/localization_extension.dart';
 import '../../../core/widgets/movezo_info_button.dart';
-import 'package:provider/provider.dart';
-import '../provider/vehicle_selection_provider.dart';
 import '../../../core/widgets/vehicle_image.dart';
 import '../model/vehicle_spec.dart';
 
-const _sheetBackground = Color(0xFFF5F6F8);
-const _panelBlue = Color(0xFFDCE7FF);
-const _gridLine = Color(0x141648FF);
-const _titleColor = Color(0xFF1F1F1F);
-const _mutedColor = Color(0xFF4F4F53);
+const _sheetBackground = Color(0xFFFCFCFD);
+// The vehicle panel is white (no blue tint); the faint grey grid and border
+// keep it readable against the sheet.
+const _panelBlue = Color(0xFFFFFFFF);
+const _gridLine = Color(0x14000000);
+const _titleColor = Color(0xFF1F2A44);
+const _mutedColor = Color(0xFF6B7280);
+const _doneBlue = Color(0xFF0A5CFF);
 
 TextStyle _style(double size, FontWeight weight, [Color color = _titleColor]) =>
     TextStyle(
@@ -68,18 +69,7 @@ class VehicleInfoButton extends StatelessWidget {
         size: 12,
         semanticLabel: spec.nameKey.tr(),
         onTap: () {
-          final route = context
-              .read<VehicleSelectionProvider?>()
-              ?.estimate
-              ?.route;
-          showVehicleInfoSheet(
-            context,
-            vehicleClass,
-            spec,
-            imageUrl: imageUrl,
-            pickupAddress: route?.pickup.address ?? '',
-            dropAddress: route?.drop.address ?? '',
-          );
+          showVehicleInfoSheet(context, vehicleClass, spec, imageUrl: imageUrl);
         },
       ),
     );
@@ -91,8 +81,6 @@ Future<void> showVehicleInfoSheet(
   String vehicleClass,
   VehicleSpec spec, {
   String imageUrl = '',
-  String pickupAddress = '',
-  String dropAddress = '',
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -102,34 +90,43 @@ Future<void> showVehicleInfoSheet(
     vehicleClass: vehicleClass,
     spec: spec,
     imageUrl: imageUrl,
-    pickupAddress: pickupAddress,
-    dropAddress: dropAddress,
   ),
 );
+
+/// "7" for 7.0, "3.5" for 3.5: whole numbers lose the trailing ".0".
+String _trim(double v) {
+  final r = (v * 10).round() / 10;
+  return r == r.roundToDouble() ? r.round().toString() : r.toString();
+}
 
 class _VehicleInfoSheet extends StatelessWidget {
   const _VehicleInfoSheet({
     required this.vehicleClass,
     required this.spec,
     required this.imageUrl,
-    required this.pickupAddress,
-    required this.dropAddress,
   });
 
   final String vehicleClass;
   final VehicleSpec spec;
   final String imageUrl;
-  final String pickupAddress;
-  final String dropAddress;
+
+  /// Two-wheelers are quoted in cm, everything bigger in feet.
+  bool get _inCm => spec.key == 'two_wheeler' || spec.key == 'cycle';
+
+  String _dim(int cm) => _inCm ? '$cm' : _trim(cm / 30.48);
+  String get _unit => _inCm ? 'cm' : 'ft';
 
   @override
   Widget build(BuildContext context) {
-    final size = 'vehicle_spec_size'
-        .tr(args: ['${spec.lengthCm}', '${spec.widthCm}', '${spec.heightCm}'])
-        .localizeDigits(context);
-    final weight = 'vehicle_spec_weight'
-        .tr(args: ['${spec.maxWeightKg}'])
-        .localizeDigits(context);
+    final l = _dim(spec.lengthCm);
+    final w = _dim(spec.widthCm);
+    final h = _dim(spec.heightCm);
+    final sizeText = _inCm
+        ? '${l}cm x ${w}cm x $h cm'
+        : '${l}ft x ${w}ft x ${h}ft';
+    final subtitle = '${spec.maxWeightKg} kg  •  $sizeText'.localizeDigits(
+      context,
+    );
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * 0.9,
@@ -139,12 +136,13 @@ class _VehicleInfoSheet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Padding(
-            padding: const EdgeInsets.only(right: 20, bottom: 12),
+            padding: const EdgeInsets.only(right: 16, bottom: 12),
             child: Material(
               color: colorWhite,
               shape: const CircleBorder(),
               elevation: 2,
               child: InkWell(
+                key: const ValueKey('vehicle-info-close'),
                 customBorder: const CircleBorder(),
                 onTap: () => Navigator.pop(context),
                 child: const SizedBox(
@@ -164,56 +162,80 @@ class _VehicleInfoSheet extends StatelessWidget {
               width: double.infinity,
               decoration: const BoxDecoration(
                 color: _sheetBackground,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                boxShadow: movezoBottomSurfaceShadows,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: SafeArea(
                 top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: SingleChildScrollView(
-                          child: Column(
-                            children: [
-                              _HeaderCard(
-                                imageUrl: imageUrl,
-                                asset: vehicleSheetAsset(vehicleClass),
-                                spec: spec,
-                                title: spec.nameKey.tr(),
-                                subtitle: '$weight · $size',
-                              ),
-                              const SizedBox(height: 12),
-                              if (pickupAddress.isNotEmpty ||
-                                  dropAddress.isNotEmpty) ...[
-                                _RouteCard(
-                                  pickup: pickupAddress,
-                                  drop: dropAddress,
-                                ),
-                                const SizedBox(height: 12),
-                              ],
-                              _DetailsCard(
-                                rows: [
-                                  (
-                                    'vehicle_spec_fleet_includes'.tr(),
-                                    spec.fleetKey.tr(),
-                                  ),
-                                  (
-                                    'vehicle_spec_good_for'.tr(),
-                                    spec.goodForKey.tr(),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              const _NotesCard(),
-                            ],
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                        child: Column(
+                          children: [
+                            _ArtworkPanel(
+                              imageUrl: imageUrl,
+                              asset: imageUrl.trim().isEmpty
+                                  ? vehicleSheetAsset(vehicleClass)
+                                  : null,
+                              title: spec.nameKey.tr(),
+                              widthLabel: '$w $_unit'.localizeDigits(context),
+                              heightLabel: '$h $_unit'.localizeDigits(context),
+                            ),
+                            const SizedBox(height: 22),
+                            Text(
+                              spec.nameKey.tr(),
+                              textAlign: TextAlign.center,
+                              style: _style(30, FontWeight.w700),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              subtitle,
+                              textAlign: TextAlign.center,
+                              style: _style(20, FontWeight.w500),
+                            ),
+                            const SizedBox(height: 18),
+                            Text(
+                              '${'vehicle_spec_fleet_includes'.tr()}: '
+                              '${spec.fleetKey.tr()}',
+                              key: const ValueKey('vehicle-info-fleet'),
+                              textAlign: TextAlign.center,
+                              style: _style(15, FontWeight.w400, _mutedColor),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              spec.goodForKey.tr(),
+                              textAlign: TextAlign.center,
+                              style: _style(15, FontWeight.w400, _mutedColor),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: 56,
+                        child: FilledButton(
+                          key: const ValueKey('vehicle-info-done'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _doneBlue,
+                            foregroundColor: colorWhite,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          onPressed: () => Navigator.pop(context),
+                          child: Text(
+                            'vehicle_spec_done'.tr(),
+                            style: _style(18, FontWeight.w700, colorWhite),
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -224,102 +246,72 @@ class _VehicleInfoSheet extends StatelessWidget {
   }
 }
 
-class _HeaderCard extends StatelessWidget {
-  const _HeaderCard({
+/// Light-blue measuring panel: our vehicle artwork with its width called out
+/// above and its height beside it.
+class _ArtworkPanel extends StatelessWidget {
+  const _ArtworkPanel({
     required this.imageUrl,
     required this.asset,
-    required this.spec,
     required this.title,
-    required this.subtitle,
+    required this.widthLabel,
+    required this.heightLabel,
   });
 
   final String imageUrl;
   final String? asset;
-  final VehicleSpec spec;
   final String title;
-  final String subtitle;
+  final String widthLabel;
+  final String heightLabel;
 
   @override
   Widget build(BuildContext context) => Container(
+    height: 240,
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
-      color: colorWhite,
+      color: _panelBlue,
       borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFE5E7EB)),
     ),
-    child: Column(
-      children: [
-        Container(
-          height: 220,
-          color: _panelBlue,
-          child: CustomPaint(
-            painter: _GridPainter(),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 16, 14),
-              // Multiply drops the artwork's white backdrop into the blue
-              // panel. Our bundled artwork is used when the app has it for
-              // this class, else the API image. The width and height of the
-              // load space are called out beside it.
-              child: Column(
+    child: CustomPaint(
+      painter: _GridPainter(),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+        child: Column(
+          children: [
+            _WidthBracket(label: widthLabel),
+            const SizedBox(height: 8),
+            Expanded(
+              child: Row(
                 children: [
-                  _WidthBracket(
-                    label: 'vehicle_spec_cm'
-                        .tr(args: ['${spec.widthCm}'])
-                        .localizeDigits(context),
-                  ),
-                  const SizedBox(height: 6),
                   Expanded(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: asset != null
-                              ? Image.asset(
-                                  asset!,
-                                  fit: BoxFit.contain,
-                                  filterQuality: FilterQuality.high,
-                                  color: _panelBlue,
-                                  colorBlendMode: BlendMode.multiply,
-                                  semanticLabel: title,
-                                )
-                              : VehicleImage(
-                                  imageUrl: imageUrl,
-                                  semanticLabel: title,
-                                  color: _panelBlue,
-                                  colorBlendMode: BlendMode.multiply,
-                                ),
-                        ),
-                        const SizedBox(width: 10),
-                        _HeightBracket(
-                          label: 'vehicle_spec_cm'
-                              .tr(args: ['${spec.heightCm}'])
-                              .localizeDigits(context),
-                        ),
-                      ],
-                    ),
+                    // The API `imageUrl` (vehicle-types/<type>/primary/...)
+                    // is used for every vehicle; bundled artwork only when
+                    // the API sent none. Multiply drops the artwork's white
+                    // backdrop into the blue panel.
+                    child: asset != null
+                        ? Image.asset(
+                            asset!,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.high,
+                            color: _panelBlue,
+                            colorBlendMode: BlendMode.multiply,
+                            semanticLabel: title,
+                          )
+                        : VehicleImage(
+                            imageUrl: imageUrl,
+                            semanticLabel: title,
+                            color: _panelBlue,
+                            colorBlendMode: BlendMode.multiply,
+                          ),
                   ),
+                  const SizedBox(width: 10),
+                  _HeightBracket(label: heightLabel),
                 ],
               ),
             ),
-          ),
+          ],
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-          child: Column(
-            children: [
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: _style(20, FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                subtitle,
-                textAlign: TextAlign.center,
-                style: _style(15, FontWeight.w500, _mutedColor),
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     ),
   );
 }
@@ -327,7 +319,7 @@ class _HeaderCard extends StatelessWidget {
 class _GridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    const step = 24.0;
+    const step = 28.0;
     final paint = Paint()
       ..color = _gridLine
       ..strokeWidth = 1;
@@ -343,34 +335,7 @@ class _GridPainter extends CustomPainter {
   bool shouldRepaint(_GridPainter oldDelegate) => false;
 }
 
-class _DetailsCard extends StatelessWidget {
-  const _DetailsCard({required this.rows});
-
-  final List<(String, String)> rows;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: colorWhite,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final (index, (label, value)) in rows.indexed) ...[
-          if (index > 0) const SizedBox(height: 14),
-          Text(label, style: _style(13, FontWeight.w700)),
-          const SizedBox(height: 4),
-          Text(value, style: _style(13, FontWeight.w400, _mutedColor)),
-        ],
-      ],
-    ),
-  );
-}
-
-const _dimensionColor = Color(0xFF1F1F1F);
+const _dimensionColor = Color(0xFF1F2A44);
 
 TextStyle get _dimensionStyle => _style(17, FontWeight.w700);
 
@@ -457,150 +422,4 @@ class _BracketPainter extends CustomPainter {
   @override
   bool shouldRepaint(_BracketPainter oldDelegate) =>
       oldDelegate.horizontal != horizontal;
-}
-
-/// Pickup above drop, joined by a dashed line, as in the trip sheet.
-class _RouteCard extends StatelessWidget {
-  const _RouteCard({required this.pickup, required this.drop});
-
-  final String pickup;
-  final String drop;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    key: const ValueKey('vehicle-info-route'),
-    width: double.infinity,
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: colorWhite,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Column(
-      children: [
-        if (pickup.isNotEmpty)
-          _RouteRow(
-            marker: const _ArrowBadge(up: true),
-            label: 'recent_pickup'.tr(),
-            address: pickup,
-          ),
-        if (pickup.isNotEmpty && drop.isNotEmpty)
-          const Padding(
-            padding: EdgeInsets.only(left: 13),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: SizedBox(
-                height: 18,
-                width: 2,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(color: Color(0xFFD1D5DB)),
-                ),
-              ),
-            ),
-          ),
-        if (drop.isNotEmpty)
-          _RouteRow(
-            marker: const _ArrowBadge(up: false),
-            label: 'recent_drop'.tr(),
-            address: drop,
-          ),
-      ],
-    ),
-  );
-}
-
-class _RouteRow extends StatelessWidget {
-  const _RouteRow({
-    required this.marker,
-    required this.label,
-    required this.address,
-  });
-
-  final Widget marker;
-  final String label;
-  final String address;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      marker,
-      const SizedBox(width: 10),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: _style(13, FontWeight.w700, _mutedColor)),
-            const SizedBox(height: 2),
-            Text(address, style: _style(13, FontWeight.w400, _mutedColor)),
-          ],
-        ),
-      ),
-    ],
-  );
-}
-
-/// The fare notes, one bullet each (the same copy as the booking summary).
-class _NotesCard extends StatelessWidget {
-  const _NotesCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final notes = 'booking_payment_notes'
-        .tr()
-        .split('\n')
-        .map((line) => line.replaceFirst(RegExp(r'^\s*•\s*'), '').trim())
-        .where((line) => line.isNotEmpty);
-    return Container(
-      key: const ValueKey('vehicle-info-notes'),
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colorWhite,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final note in notes)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('•  ', style: _style(13, FontWeight.w400, _mutedColor)),
-                  Expanded(
-                    child: Text(
-                      note,
-                      style: _style(13, FontWeight.w400, _mutedColor),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Green up-arrow (pickup) / red down-arrow (drop) in a round badge.
-class _ArrowBadge extends StatelessWidget {
-  const _ArrowBadge({required this.up});
-
-  final bool up;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 28,
-    height: 28,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: up ? const Color(0xFF22C55E) : const Color(0xFFEF4444),
-    ),
-    child: Icon(
-      up ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-      size: 18,
-      color: Colors.white,
-    ),
-  );
 }

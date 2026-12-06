@@ -60,6 +60,12 @@ class _FindingDriverScreenState extends State<FindingDriverScreen> {
 
   bool _toldCancelled = false;
 
+  /// True from tapping Search again until the new search is placed, so the
+  /// countdown card (and a fresh 3-minute timer) show at once instead of the
+  /// card vanishing while the old load is cancelled and a new one booked.
+  bool _searchingAgain = false;
+  DateTime? _searchAgainStartedAt;
+
   void _handleSocketState() {
     final socket = _socketProvider;
     final stage = socket?.bookingStage;
@@ -156,9 +162,6 @@ class _FindingDriverScreenState extends State<FindingDriverScreen> {
                   ),
                 ),
               ),
-              actionWidget: _ShareButton(
-                onTap: () => shareTrackingFromMenu(context),
-              ),
             ),
             body: Column(
               children: [
@@ -199,18 +202,21 @@ class _FindingDriverScreenState extends State<FindingDriverScreen> {
                         const _PartnerCancelledNotice(),
                         const SizedBox(height: 16),
                       ],
-                      if (provider.isSearching)
+                      if (provider.isSearching || _searchingAgain)
                         SearchingDriverCard(
-                          searchingKey: provider.isSearchingForAnotherDriver
+                          searchingKey:
+                              provider.isSearchingForAnotherDriver ||
+                                  _searchingAgain
                               ? 'searching_another_driver'
                               : 'searching_drivers_nearby',
-                          startedAt: provider.searchStartedAt,
+                          startedAt: _searchingAgain
+                              ? _searchAgainStartedAt
+                              : provider.searchStartedAt,
                           window: FindingDriverProvider.driverAcceptWindow,
-                          onSearchAgain: provider.canGetAnotherDriver
+                          onSearchAgain:
+                              provider.canSearchAgain && !_searchingAgain
                               ? () => _searchAgain(provider)
                               : null,
-                          onCancel: () =>
-                              cancelBookingFromMenu(context, searching: true),
                         ),
                       if (route?.scheduledAt case final slot?
                           when DeliverySlots.isSlotStart(slot)) ...[
@@ -251,8 +257,13 @@ class _FindingDriverScreenState extends State<FindingDriverScreen> {
                       const SizedBox(height: 16),
                       _SupportCard(
                         onContactSupport: () => showShipmentHelpSheet(context),
-                        onCancel: () =>
-                            cancelBookingFromMenu(context, searching: true),
+                        // Not offered once the customer used Search again.
+                        onCancel: provider.searchedAgain
+                            ? null
+                            : () => cancelBookingFromMenu(
+                                context,
+                                searching: true,
+                              ),
                       ),
                     ],
                   ),
@@ -265,19 +276,37 @@ class _FindingDriverScreenState extends State<FindingDriverScreen> {
     );
   }
 
-  /// Cancels the unanswered search and starts a new one for the same
-  /// estimate and vehicle.
+  /// Search again: calls the Finding Driver API once more (no cancel, no
+  /// other backend call) and restarts the 3-minute countdown.
   Future<void> _searchAgain(FindingDriverProvider provider) async {
-    final ok = await provider.requestAnotherDriver(
-      reason: 'driver_not_allocated',
-    );
-    if (ok || !mounted) return;
+    if (_searchingAgain) return;
+    setState(() {
+      _searchingAgain = true;
+      _searchAgainStartedAt = DateTime.now();
+    });
+    // Only the Finding Driver API is called again: nothing is cancelled.
+    final ok = await provider.searchAgain();
+    if (!mounted) return;
+    setState(() => _searchingAgain = false);
+    if (ok) return;
     final error = provider.bookingActionError;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(error ?? 'booking_action_failed'.tr()),
+          content: Text(
+            error == null
+                ? 'booking_action_failed'.tr()
+                : const {
+                    'booking_not_ready',
+                    'search_again_closed',
+                    'cancel_not_allowed_after_arrival',
+                    'cancel_not_allowed_after_search_again',
+                    FindingDriverProvider.locationLockedErrorKey,
+                  }.contains(error)
+                ? error.tr()
+                : error,
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -295,7 +324,11 @@ class _FindingDriverScreenState extends State<FindingDriverScreen> {
 
   /// App-bar back: the cancel popup while searching, else a normal pop.
   void _handleBack() {
-    if (context.read<FindingDriverProvider>().isSearching) {
+    final provider = context.read<FindingDriverProvider>();
+    if (provider.isSearching && provider.searchedAgain) {
+      // Searched again: the trip can no longer be cancelled from here.
+      _sayStillSearching();
+    } else if (provider.isSearching) {
       _confirmLeave();
     } else {
       Navigator.of(context).maybePop();
@@ -526,33 +559,6 @@ class _MapViewWidgetState extends State<MapViewWidget> {
             },
     );
   }
-}
-
-/// Outlined blue "Share" pill used in the Finding Driver app bar.
-class _ShareButton extends StatelessWidget {
-  const _ShareButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-    key: const ValueKey('finding-driver-share'),
-    onPressed: onTap,
-    icon: Icon(Icons.share_rounded, size: 18, color: colorsecondary),
-    label: Text('share_label'.tr()),
-    style: OutlinedButton.styleFrom(
-      foregroundColor: colorsecondary,
-      side: BorderSide(color: colorsecondary, width: 1.4),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      minimumSize: const Size(0, 38),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      textStyle: const TextStyle(
-        fontFamily: Fonts.fontFamily,
-        fontSize: 15,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  );
 }
 
 /// White, 20 px-radius section card used on Finding Driver.
@@ -1089,14 +1095,14 @@ class _PaymentCard extends StatelessWidget {
 
 /// "Facing issues? Contact Support" row, then Cancel Trip.
 class _SupportCard extends StatelessWidget {
-  const _SupportCard({required this.onContactSupport, required this.onCancel});
+  const _SupportCard({required this.onContactSupport, this.onCancel});
 
   final VoidCallback onContactSupport;
-  final VoidCallback onCancel;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) => _FindingCard(
-    padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+    padding: EdgeInsets.fromLTRB(14, 14, 14, onCancel == null ? 14 : 6),
     child: Column(
       children: [
         Container(
@@ -1146,20 +1152,21 @@ class _SupportCard extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 4),
-        TextButton(
-          key: const ValueKey('finding-driver-cancel'),
-          onPressed: onCancel,
-          style: TextButton.styleFrom(
-            foregroundColor: const Color(0xFFBE123C),
-            textStyle: const TextStyle(
-              fontFamily: Fonts.fontFamily,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
+        if (onCancel != null) const SizedBox(height: 4),
+        if (onCancel != null)
+          TextButton(
+            key: const ValueKey('finding-driver-cancel'),
+            onPressed: onCancel,
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFBE123C),
+              textStyle: const TextStyle(
+                fontFamily: Fonts.fontFamily,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
             ),
+            child: Text('cancel_trip'.tr()),
           ),
-          child: Text('cancel_trip'.tr()),
-        ),
       ],
     ),
   );

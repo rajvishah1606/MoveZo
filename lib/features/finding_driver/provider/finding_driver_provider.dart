@@ -118,6 +118,7 @@ class FindingDriverProvider extends ChangeNotifier {
   String? _deliveryOtp;
   String? _pickupOtp;
   int? _pickupOtpTripId;
+  DateTime? _pickupOtpAt;
   int? _deliveryOtpTripId;
   PricingEstimateResponse? _estimate;
   PricingRoute? _shiftingRoute;
@@ -188,6 +189,11 @@ class FindingDriverProvider extends ChangeNotifier {
   /// a `pickupOtp` carried by a status event / snapshot), else null.
   String? socketPickupOtpForTrip(int? tripId) =>
       tripId != null && tripId == _pickupOtpTripId ? _pickupOtp : null;
+
+  /// When the socket code for [tripId] last changed (to tell which of the
+  /// socket and REST codes is newer).
+  DateTime? socketPickupOtpAt(int? tripId) =>
+      tripId != null && tripId == _pickupOtpTripId ? _pickupOtpAt : null;
 
   /// The drop OTP for [tripId], or null when none is known for that trip.
   String? deliveryOtpForTrip(int? tripId) =>
@@ -263,7 +269,20 @@ class FindingDriverProvider extends ChangeNotifier {
   /// The customer can cancel until the driver reaches the pickup. From
   /// "arrived" onward (loading, in transit, drop, delivered) cancelling is
   /// not allowed; cancelled/idle trips have nothing to cancel either.
-  bool get canCancel {
+  bool get canCancel => !_searchedAgain && _statusAllowsCancel;
+
+  /// Set once the customer used Search again: that trip can no longer be
+  /// cancelled by the customer (it is re-booked once, then it stays booked).
+  bool _searchedAgain = false;
+  bool get searchedAgain => _searchedAgain;
+
+  bool get _statusAllowsCancel {
+    // Still searching and nobody has accepted: always cancellable, whatever
+    // status text the last event carried (a stale or unknown status used to
+    // block it with "driver has arrived").
+    if (_isSearching && _assignedDriver == null && _tripId == null) {
+      return true;
+    }
     const blocked = {
       'arrived',
       'at_pickup',
@@ -386,6 +405,7 @@ class FindingDriverProvider extends ChangeNotifier {
     _bookingStatus = 'searching_driver';
     _uiStatus = 'booked';
     _isSearching = true;
+    _searchedAgain = false;
     _searchStartedAt = DateTime.now();
     _socketError = null;
     notifyListeners();
@@ -526,6 +546,7 @@ class FindingDriverProvider extends ChangeNotifier {
     _bookingStatus = 'searching_driver';
     _uiStatus = 'booked';
     _isSearching = true;
+    _searchedAgain = false;
     _socketError = null;
     _searchStartedAt = DateTime.now();
     final distanceKm = estimate.route.estimatedDistanceKm;
@@ -555,6 +576,7 @@ class FindingDriverProvider extends ChangeNotifier {
   }
 
   Future<bool> connect() async {
+    _sessionReplaced = false;
     if (_socket?.connected == true && _isSocketConnected) return true;
     if (_isConnecting) {
       for (var attempt = 0; attempt < 50 && _isConnecting; attempt++) {
@@ -661,6 +683,8 @@ class FindingDriverProvider extends ChangeNotifier {
       socket.on(event, (payload) => handleChatEvent(event, payload));
     }
     socket.onAny(_notifyStatus);
+    // The account signed in on another device: this session is over.
+    socket.on('auth:session_replaced', (_) => _onSessionReplaced());
     socket.on('error', (payload) => _onSocketError(payload, authenticated));
     socket.onConnectError((payload) => _onSocketError(payload, authenticated));
     socket.onError((payload) => _onSocketError(payload, authenticated));
@@ -727,6 +751,7 @@ class FindingDriverProvider extends ChangeNotifier {
     ]) {
       realtime.on(event, (payload) => handleRealtimeEvent(event, payload));
     }
+    realtime.on('auth:session_replaced', (_) => _onSessionReplaced());
     realtime.onAny(_notifyStatus);
     realtime.connect();
   }
@@ -1467,6 +1492,26 @@ class FindingDriverProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _sessionReplaced = false;
+
+  /// `auth:session_replaced`: the customer signed in on another device, which
+  /// invalidated this session. Disconnects both sockets, clears the saved
+  /// tokens and returns to Login (no refresh is attempted).
+  void _onSessionReplaced() {
+    if (_sessionReplaced) return;
+    _sessionReplaced = true;
+    AppLogger.debug('Session replaced by a sign-in on another device');
+    _socket?.dispose();
+    _realtimeSocket?.dispose();
+    _socket = null;
+    _realtimeSocket = null;
+    _isSocketConnected = false;
+    _isRealtimeConnected = false;
+    _isConnecting = false;
+    notifyListeners();
+    unawaited(AuthSessionManager.handleSessionReplaced());
+  }
+
   void _onSocketError(dynamic payload, Completer<bool> authenticated) {
     final data = _data(payload);
     // Transport exceptions and raw payloads are for the log, not the screen.
@@ -1681,6 +1726,7 @@ class FindingDriverProvider extends ChangeNotifier {
     if (otp == _pickupOtp && tripId == _pickupOtpTripId) return false;
     _pickupOtp = otp;
     _pickupOtpTripId = tripId;
+    _pickupOtpAt = DateTime.now();
     return true;
   }
 
@@ -1881,9 +1927,18 @@ class FindingDriverProvider extends ChangeNotifier {
   /// Both endpoints accept only `reason`, and any other field gets the request
   /// refused, so the customer's optional comment [note] is sent inside it as
   /// `<reason>: <note>`.
-  Future<bool> cancelBooking({required String reason, String? note}) async {
+  Future<bool> cancelBooking({
+    required String reason,
+    String? note,
+    bool retrying = false,
+  }) async {
     if (_isCancelling) return false;
-    if (!canCancel) {
+    if (_searchedAgain && !retrying) {
+      _bookingActionError = 'cancel_not_allowed_after_search_again';
+      notifyListeners();
+      return false;
+    }
+    if (!(retrying ? _statusAllowsCancel : canCancel)) {
       _bookingActionError = 'cancel_not_allowed_after_arrival';
       notifyListeners();
       return false;
@@ -1932,6 +1987,54 @@ class FindingDriverProvider extends ChangeNotifier {
       _estimate!.estimateId.isNotEmpty &&
       (_bookingVehicleClass?.isNotEmpty ?? false);
 
+  /// **Search again** after the 3-minute accept window: only the Finding
+  /// Driver API (`POST /loads/choose-vehicle`, same estimate and vehicle) is
+  /// called again. Nothing is cancelled and no other backend call is made;
+  /// the new load ID it returns replaces the old one, the socket is kept
+  /// connected, and the 3-minute countdown restarts. Returns false (with
+  /// [bookingActionError]) when the request fails.
+  bool get canSearchAgain =>
+      _shiftingBookingId == null &&
+      _estimate != null &&
+      _estimate!.estimateId.isNotEmpty &&
+      (_bookingVehicleClass?.isNotEmpty ?? false);
+
+  Future<bool> searchAgain() async {
+    final estimate = _estimate;
+    final vehicleClass = _bookingVehicleClass;
+    if (_isCancelling || !canSearchAgain || estimate == null) {
+      _bookingActionError = 'booking_not_ready';
+      notifyListeners();
+      return false;
+    }
+    _bookingActionError = null;
+    _isCancelling = true; // blocks double taps while the request runs
+    notifyListeners();
+    try {
+      final response = await _apiService.post(ApiEndpoints.chooseLoadVehicle, {
+        'estimateId': estimate.estimateId,
+        'vehicleClass': vehicleClass,
+        'searchRadiusKm': 10,
+      }, requiresAuth: true);
+      setLoadId(_loadIdFrom(response));
+      _isSearching = true;
+      _searchingForAnother = false;
+      _searchStartedAt = DateTime.now();
+      _searchedAgain = true;
+      _socketError = null;
+      unawaited(connect());
+      return true;
+    } catch (error) {
+      _bookingActionError = error is ApiException
+          ? error.message
+          : userFacingError(error);
+      return false;
+    } finally {
+      _isCancelling = false;
+      notifyListeners();
+    }
+  }
+
   /// "Get Another Driver": cancels the current load with [reason], then
   /// starts a new search for the same estimate and vehicle via
   /// `POST /loads/choose-vehicle`. There is no reassign endpoint, so this is
@@ -1953,7 +2056,9 @@ class FindingDriverProvider extends ChangeNotifier {
     final receiverPhone = _bookingReceiverPhone;
     final senderName = _bookingSenderName;
     final senderPhone = _bookingSenderPhone;
-    if (!await cancelBooking(reason: reason, note: note)) return false;
+    if (!await cancelBooking(reason: reason, note: note, retrying: true)) {
+      return false;
+    }
     _isCancelling = true;
     notifyListeners();
     try {
@@ -1973,6 +2078,7 @@ class FindingDriverProvider extends ChangeNotifier {
         senderPhone: senderPhone,
       );
       setLoadId(_loadIdFrom(response));
+      _searchedAgain = true;
       return true;
     } catch (error) {
       _bookingActionError = error is ApiException

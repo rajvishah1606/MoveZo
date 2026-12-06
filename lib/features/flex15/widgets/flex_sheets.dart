@@ -96,14 +96,11 @@ class _FlexPoints extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
+                // Plain check mark: no circle behind it.
+                SizedBox(
                   width: 24,
                   height: 24,
-                  decoration: const BoxDecoration(
-                    color: flexPurpleSoft,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(Icons.check, size: 14, color: flexPurple),
+                  child: Icon(Icons.check, size: 20, color: flexPurple),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -414,23 +411,102 @@ Future<bool> showFlexConfirmSheet(
   BuildContext context, {
   required FlexEligibility eligibility,
   required double fareRupees,
+  String? paymentMethod,
 }) async =>
     await showMovezoModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      builder: (_) =>
-          _FlexConfirmSheet(eligibility: eligibility, fareRupees: fareRupees),
+      builder: (_) => _FlexConfirmSheet(
+        eligibility: eligibility,
+        fareRupees: fareRupees,
+        paymentMethod: paymentMethod,
+      ),
     ) ??
     false;
+
+/// Wallet or Razorpay for a Flex booking (`WALLET` / `RAZORPAY`); null when
+/// the sheet is dismissed. Flex is paid online, so there is no cash choice.
+Future<String?> showFlexPaymentSheet(BuildContext context) =>
+    showMovezoModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const _FlexPaymentSheet(),
+    );
+
+class _FlexPaymentSheet extends StatelessWidget {
+  const _FlexPaymentSheet();
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _Grabber(),
+          const SizedBox(height: 16),
+          Text('flex_pay_title'.tr(), style: _style(20, FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(
+            'flex_pay_subtitle'.tr(),
+            style: _style(13, FontWeight.w400, _mutedColor),
+          ),
+          const SizedBox(height: 16),
+          _PayOption(
+            key: const ValueKey('flex-pay-wallet'),
+            label: 'flex_pay_wallet'.tr(),
+            method: 'WALLET',
+          ),
+          const SizedBox(height: 10),
+          _PayOption(
+            key: const ValueKey('flex-pay-razorpay'),
+            label: 'flex_pay_razorpay'.tr(),
+            method: 'RAZORPAY',
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _PayOption extends StatelessWidget {
+  const _PayOption({required this.label, required this.method, super.key});
+
+  final String label;
+  final String method;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(12),
+    onTap: () => Navigator.pop(context, method),
+    child: Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        border: Border.all(color: const Color(0xFFE6E6EA)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: _style(15, FontWeight.w600))),
+          Icon(Icons.chevron_right_rounded, color: _mutedColor),
+        ],
+      ),
+    ),
+  );
+}
 
 class _FlexConfirmSheet extends StatelessWidget {
   const _FlexConfirmSheet({
     required this.eligibility,
     required this.fareRupees,
+    this.paymentMethod,
   });
 
   final FlexEligibility eligibility;
   final double fareRupees;
+  final String? paymentMethod;
 
   @override
   Widget build(BuildContext context) {
@@ -463,7 +539,13 @@ class _FlexConfirmSheet extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'flex_pay_direct'.tr(),
+              'flex_pay_direct'.tr(
+                args: [
+                  paymentMethod == 'WALLET'
+                      ? 'flex_pay_method_wallet'.tr()
+                      : 'flex_pay_method_razorpay'.tr(),
+                ],
+              ),
               style: _style(12, FontWeight.w500, _titleColor),
             ),
             const SizedBox(height: 6),

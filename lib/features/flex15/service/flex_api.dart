@@ -13,8 +13,8 @@ class FlexApi {
 
   final ApiService _api;
 
-  /// The Flex 15 terms document: shown to the customer and accepted by its
-  /// slug and published version.
+  /// Fallback slug of the Flex 15 terms; the accepted slug and version are
+  /// the ones `GET /flex/terms` returns.
   static const termsSlug = 'flex-15';
 
   /// Version of this app build, stored with the terms acceptance.
@@ -36,48 +36,71 @@ class FlexApi {
     return PricingEstimateResponse.fromApi(response);
   }
 
+  /// `GET /flex/eligibility`. [onlinePayment] is true only once the customer
+  /// has chosen online payment; otherwise the parameter is left out.
   Future<FlexEligibility> eligibility({
     required String estimateId,
     required String vehicleClass,
+    bool onlinePayment = false,
   }) async => FlexEligibility.fromApi(
     await _api.get(
       ApiEndpoints.flexEligibility(
         estimateId: estimateId,
         vehicleClass: vehicleClass,
+        onlinePayment: onlinePayment,
       ),
       requiresAuth: true,
     ),
   );
 
-  /// The published Flex 15 terms (text and version), or null while they
-  /// cannot be read.
-  Future<PublishedContent?> publishedTerms() async {
+  /// `GET /flex/terms`: the current terms, or null while they cannot be read
+  /// (or carry no slug / version to accept).
+  Future<FlexTerms?> terms() async {
     try {
-      final documents = await PublishedContentApi(apiService: _api).flexTerms();
-      return documents.firstOrNull;
+      final terms = FlexTerms.fromApi(
+        await _api.get(ApiEndpoints.flexTerms, requiresAuth: true),
+      );
+      return terms.slug.isEmpty || terms.version.isEmpty ? null : terms;
     } catch (_) {
       return null;
     }
   }
 
-  Future<void> acceptTerms(String version) =>
+  /// The current terms as shown text: from `GET /flex/terms`, or null while
+  /// they cannot be read.
+  Future<PublishedContent?> publishedTerms() async {
+    final terms = await this.terms();
+    if (terms == null) return null;
+    return PublishedContent(
+      id: null,
+      title: terms.title,
+      content: terms.content,
+      version: terms.version,
+    );
+  }
+
+  /// `POST /flex/terms/accept` with the `documentSlug` and `documentVersion`
+  /// that `GET /flex/terms` returned. Only after the customer agrees.
+  Future<void> acceptTerms(FlexTerms terms) =>
       _api.post(ApiEndpoints.flexTermsAccept, {
-        'documentSlug': termsSlug,
-        'documentVersion': version,
+        'documentSlug': terms.slug,
+        'documentVersion': terms.version,
         'appVersion': appVersion,
       }, requiresAuth: true);
 
-  /// `POST /loads/choose-vehicle`. The partner is paid directly (cash or
-  /// their UPI), so nothing is paid in the app.
+  /// `POST /loads/choose-vehicle` with the customer's online
+  /// [paymentMethod] (`WALLET` or `RAZORPAY`). `isFlex` comes from the
+  /// estimate, so it is not sent here.
   Future<FlexLoadSelection> chooseVehicle({
     required String estimateId,
     required String vehicleClass,
+    required String paymentMethod,
     double searchRadiusKm = 10,
   }) async => FlexLoadSelection.fromApi(
     await _api.post(ApiEndpoints.chooseLoadVehicle, {
       'estimateId': estimateId,
       'vehicleClass': vehicleClass,
-      'paymentMethod': 'CASH',
+      'paymentMethod': paymentMethod,
       'searchRadiusKm': searchRadiusKm,
     }, requiresAuth: true),
   );

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +8,8 @@ import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_app_bar.dart';
 import '../../../core/constants/common_font.dart';
 import '../../../core/constants/layout_constants.dart';
+import '../../../core/services/push/notification_tap_router.dart';
+import '../../../core/services/push/notification_target.dart';
 import '../../../core/services/push/status_notifier.dart';
 import '../model/app_notification.dart';
 import '../provider/notifications_provider.dart';
@@ -118,7 +122,14 @@ class _NotificationsViewState extends State<_NotificationsView> {
               const Divider(height: 1, thickness: 1, color: Color(0xFFF0F0F0)),
             NotificationTile(
               notification: items[i],
-              onTap: () => state.markRead(items[i]),
+              onTap: () {
+                state.markRead(items[i]);
+                // Opens what the notification is about (its trip, ticket...).
+                final target = NotificationTarget.fromData(items[i].data);
+                if (target.kind != NotificationKind.none) {
+                  unawaited(NotificationTapRouter.instance.open(target));
+                }
+              },
             ),
           ],
           if (state.isLoadingMore)
@@ -183,13 +194,13 @@ class _NotificationsViewState extends State<_NotificationsView> {
 
 /// All + one tab per [NotificationCategory]; the selected tab is the
 /// primary gradient pill with white text.
-class _FilterTabs extends StatelessWidget {
+class _FilterTabs extends StatefulWidget {
   const _FilterTabs({required this.selected, required this.onSelected});
 
   final NotificationCategory? selected;
   final ValueChanged<NotificationCategory?> onSelected;
 
-  static const _labels = {
+  static const labels = {
     null: 'notification_tab_all',
     NotificationCategory.shipment: 'notification_tab_shipment',
     NotificationCategory.wallet: 'notification_tab_wallet',
@@ -198,20 +209,56 @@ class _FilterTabs extends StatelessWidget {
   };
 
   @override
+  State<_FilterTabs> createState() => _FilterTabsState();
+}
+
+class _FilterTabsState extends State<_FilterTabs> {
+  final Map<NotificationCategory?, GlobalKey> _keys = {};
+
+  GlobalKey _keyFor(NotificationCategory? category) =>
+      _keys.putIfAbsent(category, GlobalKey.new);
+
+  @override
+  void didUpdateWidget(covariant _FilterTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected) _centre(widget.selected);
+  }
+
+  /// Glides the row so [category]'s tab ends up in the middle.
+  void _centre(NotificationCategory? category) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final tabContext = _keys[category]?.currentContext;
+      if (!mounted || tabContext == null) return;
+      Scrollable.ensureVisible(
+        tabContext,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOutCubic,
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(10, 14, 10, 6),
+      // 14 px, the same inset as the notification tiles below, so the first
+      // tab lines up with the tile icons. Bounces softly at both ends.
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
       child: Row(
         children: [
-          for (final entry in _labels.entries)
+          for (final entry in _FilterTabs.labels.entries)
             Padding(
-              padding: const EdgeInsets.only(right: 4),
+              key: _keyFor(entry.key),
+              padding: const EdgeInsets.only(right: 6),
               child: _Tab(
                 key: ValueKey('notification-tab-${entry.key?.name ?? 'all'}'),
                 label: entry.value.tr(),
-                selected: entry.key == selected,
-                onTap: () => onSelected(entry.key),
+                selected: entry.key == widget.selected,
+                onTap: () => widget.onSelected(entry.key),
               ),
             ),
         ],
@@ -241,13 +288,16 @@ class _Tab extends StatelessWidget {
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          alignment: Alignment.center,
           decoration: BoxDecoration(
             gradient: selected ? primaryGradient : null,
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
             label,
+            maxLines: 1,
+            textAlign: TextAlign.center,
             style: TextStyle(
               color: selected ? Colors.white : const Color(0xFF1F1F1F),
               fontSize: Fonts.sizeRegular,

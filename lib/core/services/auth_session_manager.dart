@@ -14,7 +14,18 @@ class AuthSessionManager {
 
   static bool _isHandlingUnauthorized = false;
 
-  static Future<void> handleUnauthorized() async {
+  /// The account signed in on another device (`auth:session_replaced`): the
+  /// same clean-up as an expired session, with its own message. No token
+  /// refresh is tried.
+  static Future<void> handleSessionReplaced() => handleUnauthorized(
+    titleKey: 'session_replaced_title',
+    messageKey: 'session_replaced_message',
+  );
+
+  static Future<void> handleUnauthorized({
+    String titleKey = 'session_expired_title',
+    String messageKey = 'please_login_again',
+  }) async {
     if (_isHandlingUnauthorized) return;
     _isHandlingUnauthorized = true;
     try {
@@ -28,8 +39,8 @@ class AuthSessionManager {
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
-          title: Text('session_expired_title'.tr()),
-          content: Text('please_login_again'.tr()),
+          title: Text(titleKey.tr()),
+          content: Text(messageKey.tr()),
           actions: [
             MovezoSheetPrimaryButton(
               key: const ValueKey('session-expired-ok'),

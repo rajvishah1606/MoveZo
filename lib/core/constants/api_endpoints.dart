@@ -36,14 +36,26 @@ class ApiEndpoints {
   static String load(String loadId) => '$baseUrl/loads/$loadId';
 
   // MoveZo Flex 15 (Wait & Save) customer APIs.
+  /// `onlinePayment=true` only once the customer has chosen online payment;
+  /// until then it is left out (never `false`: the backend reads that as a
+  /// refusal of online payment, not as "not chosen yet").
   static String flexEligibility({
     required String estimateId,
     required String vehicleClass,
+    bool onlinePayment = false,
   }) => Uri.parse('$baseUrl/flex/eligibility')
       .replace(
-        queryParameters: {'estimateId': estimateId, 'vehicle': vehicleClass},
+        queryParameters: {
+          'estimateId': estimateId,
+          'vehicle': vehicleClass,
+          if (onlinePayment) 'onlinePayment': 'true',
+        },
       )
       .toString();
+
+  /// `GET` the current Flex 15 terms (`documentSlug`, `documentVersion`,
+  /// text). The customer accepts exactly what this returns.
+  static const String flexTerms = '$baseUrl/flex/terms';
   static const String flexTermsAccept = '$baseUrl/flex/terms/accept';
 
   /// `GET` (public, no auth) — one published legal document, e.g. `flex-15`.

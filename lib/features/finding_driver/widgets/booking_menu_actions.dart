@@ -272,7 +272,8 @@ void _showError(BuildContext context, FindingDriverProvider socket) {
         ? 'booking_action_failed'.tr()
         : error == 'booking_not_ready' ||
               error == FindingDriverProvider.locationLockedErrorKey ||
-              error == 'cancel_not_allowed_after_arrival'
+              error == 'cancel_not_allowed_after_arrival' ||
+              error == 'cancel_not_allowed_after_search_again'
         ? error.tr()
         : error,
   );

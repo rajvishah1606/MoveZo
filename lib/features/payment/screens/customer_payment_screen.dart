@@ -1,13 +1,9 @@
 import 'package:movezo/core/constants/common_images.dart';
 import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:easy_localization/easy_localization.dart';
-import '../../../core/utlis/upper_case_formatter.dart';
 import '../../../core/constants/vehicle_policy.dart';
 import '../../../core/constants/common_font.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import '../../../core/utlis/input_validators.dart';
-import '../../profile/provider/profile_provider.dart';
 import '../../../core/widgets/legal_consent.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_upi_india/flutter_upi_india.dart';
@@ -17,7 +13,6 @@ import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_app_bar.dart';
 import '../../../core/constants/layout_constants.dart';
 import '../../../core/utils/image_url_resolver.dart';
-import '../../../core/widgets/movezo_text_field.dart';
 import '../../../routes/app_navigator.dart';
 import '../../fare estimation/model/pricing_estimate_response.dart';
 import '../../finding_driver/provider/finding_driver_provider.dart';
@@ -45,12 +40,6 @@ class CustomerPaymentScreen extends StatefulWidget {
 }
 
 class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
-  final TextEditingController _gstinController = TextEditingController();
-  bool _hasGstin = false;
-
-  /// The account's verified GSTIN, which then stays on and read-only.
-  String? _verifiedGstin;
-  String? _gstinError;
   bool _isLoadingUpiApps = false;
   bool _isCheckingEpod = false;
   bool _openedEpod = false;
@@ -63,39 +52,10 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
     // After the first frame: the payment may already have been collected.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _useVerifiedGstin();
       _socket = context.read<FindingDriverProvider>()
         ..addListener(_onPaymentCollected);
       _onPaymentCollected();
     });
-  }
-
-  void _useVerifiedGstin() {
-    final ProfileProvider profile;
-    try {
-      profile = context.read<ProfileProvider>();
-    } on ProviderNotFoundException {
-      return;
-    }
-    if (!profile.isGstinVerified) return;
-    setState(() {
-      _verifiedGstin = profile.gstin;
-      _hasGstin = true;
-      _gstinController.text = profile.gstin;
-    });
-  }
-
-  /// A ticked GST box needs a well-formed GSTIN before paying.
-  bool _checkGstin() {
-    final error = _hasGstin && _verifiedGstin == null
-        ? InputValidators.gstin(
-            _gstinController.text,
-            'v_gstin'.tr(),
-            optional: false,
-          )
-        : null;
-    setState(() => _gstinError = error);
-    return error == null;
   }
 
   /// `payment.collected` for this trip: close any payment sheet, say so and
@@ -489,51 +449,6 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
             total: total,
             money: _money,
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: _cardDecoration(),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Checkbox(
-                      value: _hasGstin,
-                      activeColor: colorsecondary,
-                      onChanged: _verifiedGstin != null
-                          ? null
-                          : (value) => setState(() {
-                              _hasGstin = value ?? false;
-                              _gstinError = null;
-                            }),
-                    ),
-                    Text('have_gst_number'.tr()),
-                  ],
-                ),
-                if (_hasGstin)
-                  MovezoTextField(
-                    controller: _gstinController,
-                    textCapitalization: TextCapitalization.characters,
-                    readOnly: _verifiedGstin != null,
-                    inputFormatters: [
-                      const UpperCaseTextFormatter(),
-                      LengthLimitingTextInputFormatter(15),
-                    ],
-                    onChanged: (_) {
-                      if (_gstinError != null) {
-                        setState(() => _gstinError = null);
-                      }
-                    },
-                    decoration: InputDecoration(
-                      hintText: 'enter_gstin'.tr(),
-                      errorText: _gstinError,
-                      filled: true,
-                      border: InputBorder.none,
-                    ),
-                  ),
-              ],
-            ),
-          ),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(16),
@@ -636,7 +551,6 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                   onPressed: _isLoadingUpiApps
                       ? null
                       : () {
-                          if (!_checkGstin()) return;
                           _showPaymentOptions(
                             socket: socket,
                             driverName: driverName,
@@ -680,7 +594,6 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
   @override
   void dispose() {
     _socket?.removeListener(_onPaymentCollected);
-    _gstinController.dispose();
     super.dispose();
   }
 }

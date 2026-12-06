@@ -62,6 +62,11 @@ class _SavedAddressListState extends State<SavedAddressList> {
     final profileReady = profile != null && profile.hasLoaded;
     if (provider == null) return const SizedBox.shrink();
     final addresses = provider.distinctAddresses;
+    // No saved addresses: hide the whole section (heading too) instead of
+    // saying there are none.
+    if (!provider.isLoading && addresses.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,11 +81,6 @@ class _SavedAddressListState extends State<SavedAddressList> {
         const SizedBox(height: 10),
         if (provider.isLoading && addresses.isEmpty)
           const Center(child: CircularProgressIndicator(strokeWidth: 2))
-        else if (addresses.isEmpty)
-          Text(
-            'no_saved_addresses'.tr(),
-            style: const TextStyle(color: Color(0xFF626262)),
-          )
         else
           for (final address in addresses)
             _SavedAddressCard(

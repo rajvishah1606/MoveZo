@@ -11,7 +11,12 @@ class PricingEstimateResponse {
     required this.options,
     required this.vehicles,
     this.validUntil,
+    this.promoCode = '',
   });
+
+  /// The promo code the backend applied to this estimate (`data.promoCode`),
+  /// empty when none.
+  final String promoCode;
 
   final String estimateId;
   final String type;
@@ -39,7 +44,16 @@ class PricingEstimateResponse {
           .where((vehicle) => vehicle.vehicleClass.isNotEmpty)
           .toList(growable: false),
       validUntil: DateTime.tryParse(_string(data['validUntil'])),
+      promoCode: _promoCodeOf(data['promoCode']),
     );
+  }
+
+  /// `data.promoCode` is an object (or a plain code): its `code`.
+  static String _promoCodeOf(Object? value) {
+    if (value is Map) {
+      return _string(value['code'] ?? value['promoCode'] ?? value['name']);
+    }
+    return _string(value);
   }
 
   PricingEstimateResponse copyWith({PricingRoute? route}) =>
@@ -53,6 +67,7 @@ class PricingEstimateResponse {
         options: options,
         vehicles: vehicles,
         validUntil: validUntil,
+        promoCode: promoCode,
       );
 }
 
@@ -179,7 +194,13 @@ class VehicleQuote {
     this.etaMinutes,
     this.availableDrivers,
     this.driverAvailable,
+    this.promoDiscount = 0,
   });
+
+  /// Rupees the backend took off [total] with the promo code (from the
+  /// vehicle's `promoCode` details; paise ÷ 100). [total] is already the
+  /// payable amount: this is only for showing the saving.
+  final double promoDiscount;
 
   final String estimateId;
   final String vehicleClass;
@@ -226,7 +247,28 @@ class VehicleQuote {
     driverAvailable: json['driverAvailable'] is bool
         ? json['driverAvailable'] as bool
         : null,
+    promoDiscount: _promoDiscountOf(json['promoCode'] ?? json['promo']),
   );
+
+  /// Reads a discount from the vehicle's promo details: a `*Paise` value
+  /// divided by 100, else a rupee `discount`/`discountAmount`.
+  static double _promoDiscountOf(Object? value) {
+    if (value is! Map) return 0;
+    for (final key in const [
+      'discountPaise',
+      'discountAmountPaise',
+      'discountAppliedPaise',
+      'amountPaise',
+    ]) {
+      final paise = _double(value[key]);
+      if (paise > 0) return paise / 100;
+    }
+    for (final key in const ['discountAmount', 'discount', 'amount']) {
+      final rupees = _double(value[key]);
+      if (rupees > 0) return rupees;
+    }
+    return 0;
+  }
 }
 
 class VehicleSavings {

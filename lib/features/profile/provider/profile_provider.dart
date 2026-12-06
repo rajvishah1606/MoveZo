@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/utlis/dob_format.dart';
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/services/push/push_registration_service.dart';
@@ -111,7 +112,7 @@ class ProfileProvider with ChangeNotifier {
     firstNameController.text = _firstName;
     lastNameController.text = _lastName;
     phoneController.text = _phone;
-    dobController.text = _dob;
+    dobController.text = DobFormat.display(_dob);
     emailController.text = _email;
     businessNameController.text = _businessName;
     gstinController.text = _gstin;

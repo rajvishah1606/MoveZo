@@ -29,6 +29,9 @@ import '../../order/rebook/booking_memory.dart';
 import '../../order/rebook/open_search_check.dart';
 import '../model/pickup_mode.dart';
 import '../widgets/pickup_mode_sheet.dart';
+import '../../dashboard/provider/dashboard_provider.dart';
+import '../widgets/coupon_row.dart';
+import '../widgets/scheduled_job_added_dialog.dart';
 import '../widgets/vehicle_info_sheet.dart';
 import '../../../core/widgets/route_point_marker.dart';
 import '../../../core/utlis/delivery_slot.dart';
@@ -147,6 +150,8 @@ class VehicleSelectionScreen extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (estimate != null && request != null)
+                      CouponRow(request: request!, files: requestFiles),
                     // Shifting bookings (no estimate) have their own terms.
                     if (estimate != null)
                       Padding(
@@ -220,7 +225,11 @@ class VehicleSelectionScreen extends StatelessWidget {
                                 }
                               }
                               if (!context.mounted) return;
-                              final flexRequest = request;
+                              // Wait & Save is quoted again, so it carries the
+                              // promo code the customer applied.
+                              final flexRequest = request?.withPromoCode(
+                                provider.promoCode ?? '',
+                              );
                               if (provider.pickupMode ==
                                       PickupMode.waitAndSave &&
                                   provider.flexAvailable &&
@@ -310,6 +319,17 @@ class VehicleSelectionScreen extends StatelessWidget {
                                   );
                                 return;
                               }
+                              // A scheduled job is not searched for now: say it
+                              // is added and show it under My Orders → Upcoming.
+                              if (provider.isScheduled &&
+                                  request?.scheduledAt != null) {
+                                customerSocket.cancelSearch();
+                                await _showScheduledJobAdded(
+                                  context,
+                                  request!.scheduledAt,
+                                );
+                                return;
+                              }
                               AppNavigator.pushRoute(
                                 context,
                                 MaterialPageRoute(
@@ -325,6 +345,18 @@ class VehicleSelectionScreen extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Shows the "scheduled job added" dialog, then returns to the dashboard on
+/// My Orders → Upcoming.
+Future<void> _showScheduledJobAdded(
+  BuildContext context,
+  DateTime scheduledAt,
+) async {
+  await showScheduledJobAddedDialog(context, scheduledAt);
+  if (!context.mounted) return;
+  context.read<DashboardProvider>().showUpcomingOrders();
+  AppNavigator.popToFirst(context);
 }
 
 /// Opens the P-02 Instant / Wait & Save sheet; false when dismissed.
@@ -919,24 +951,9 @@ class _VehicleCardState extends State<_VehicleCard> {
             curve: Curves.easeInOutCubic,
             padding: EdgeInsets.all(widget.selected ? 16 : 12),
             decoration: BoxDecoration(
-              color: widget.selected
-                  ? null
-                  : unavailable
-                  ? vehicleUnavailableCardColor
-                  : colorWhite,
-              gradient: widget.selected
-                  ? LinearGradient(
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                      colors: [
-                        Color.alphaBlend(
-                          vehicleSelectedGradientStartColor,
-                          colorWhite,
-                        ),
-                        Color.alphaBlend(colorWhite, colorWhite),
-                      ],
-                    )
-                  : null,
+              // The selected card is plain white: only its blue border marks
+              // it (no blue tint behind the vehicle).
+              color: unavailable ? vehicleUnavailableCardColor : colorWhite,
               border: Border.all(
                 color: widget.selected
                     ? colorsecondary
@@ -997,10 +1014,7 @@ class _CompactVehicleContent extends StatelessWidget {
                       style: officeText(12, FontWeight.w700, vehicleTitleColor),
                     ),
                   ),
-                  VehicleInfoButton(
-                    vehicleClass: vehicle.id,
-                    imageUrl: vehicle.imageUrl,
-                  ),
+                  // The (i) button is only on the selected vehicle.
                   // if (vehicle.quote.savings.youSave > 0) ...[
                   //   const SizedBox(width: 4),
                   //   const _SavingsBadge(),
@@ -1114,34 +1128,13 @@ class _SelectedVehicleContent extends StatelessWidget {
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Positioned(
-                      right: 0,
-                      top: 0,
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: colorsecondary,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(Icons.check, color: colorWhite, size: 18),
-                      ),
-                    ),
                     Align(
                       alignment: Alignment.centerRight,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          const SizedBox(height: 32),
-                          _FarePrice(
-                            text: _money(quote),
-                            style: officeText(
-                              15,
-                              FontWeight.w700,
-                              vehicleTitleColor,
-                            ),
-                          ),
+                          _SelectedFare(quote: quote),
                           _DriverAvailability(quote: quote),
                         ],
                       ),
@@ -1187,6 +1180,38 @@ class _SelectedVehicleContent extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Selected card's fare: with a coupon the discounted amount, the original
+/// struck through above it.
+class _SelectedFare extends StatelessWidget {
+  const _SelectedFare({required this.quote});
+
+  final VehicleQuote quote;
+
+  @override
+  Widget build(BuildContext context) {
+    // `quote.total` is what the backend says is payable (promo code already
+    // taken off); the saving, when it sends one, is only shown.
+    final discount = quote.promoDiscount;
+    final style = officeText(15, FontWeight.w700, vehicleTitleColor);
+    if (discount <= 0) return _FarePrice(text: _money(quote), style: style);
+    return Column(
+      key: const ValueKey('vehicle-discounted-fare'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _FarePrice(
+          text: _moneyValue(quote.total + discount, quote.currency),
+          style: officeText(
+            11,
+            FontWeight.w500,
+            vehicleBodyColor,
+          ).copyWith(decoration: TextDecoration.lineThrough),
+        ),
+        _FarePrice(text: _money(quote), style: style),
+      ],
     );
   }
 }

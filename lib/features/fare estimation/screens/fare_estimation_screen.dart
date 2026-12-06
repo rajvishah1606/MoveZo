@@ -70,6 +70,33 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
   /// entry path (To field, Add Stops, Home calendar) can switch it here.
   DateTime? _scheduledAt;
 
+  /// One key per Select Goods Type chip, so a tapped chip (for example
+  /// Construction Materials at the right edge) can be scrolled into view.
+  final Map<String, GlobalKey> _goodsChipKeys = {};
+
+  GlobalKey _goodsChipKey(String name) =>
+      _goodsChipKeys.putIfAbsent(name, GlobalKey.new);
+
+  /// Same for the Select Weight chips (keyed by option id).
+  final Map<String, GlobalKey> _weightChipKeys = {};
+
+  /// Smoothly scrolls the goods-type row so [name]'s chip is centred.
+  void _scrollGoodsChipIntoView(String name) =>
+      _scrollChipIntoView(_goodsChipKeys[name]);
+
+  void _scrollChipIntoView(GlobalKey? key) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final chipContext = key?.currentContext;
+      if (!mounted || chipContext == null) return;
+      Scrollable.ensureVisible(
+        chipContext,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOutCubic,
+      );
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -765,14 +792,24 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
                 SingleChildScrollView(
                   key: const ValueKey('fare-weight-chips'),
                   scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
                   child: Row(
                     children: [
                       for (final weight in provider.weightOptions)
-                        _buildSelectChip(
-                          key: ValueKey('fare-weight-${weight.id}'),
-                          label: weight.label.tr().localizeDigits(context),
-                          isSelected: provider.selectedWeightOption == weight,
-                          onTap: () => provider.setWeight(weight),
+                        KeyedSubtree(
+                          key: _weightChipKeys.putIfAbsent(
+                            weight.id,
+                            GlobalKey.new,
+                          ),
+                          child: _buildSelectChip(
+                            key: ValueKey('fare-weight-${weight.id}'),
+                            label: weight.label.tr().localizeDigits(context),
+                            isSelected: provider.selectedWeightOption == weight,
+                            onTap: () {
+                              provider.setWeight(weight);
+                              _scrollChipIntoView(_weightChipKeys[weight.id]);
+                            },
+                          ),
                         ),
                     ],
                   ),
@@ -839,14 +876,19 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
                 else
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
                     child: Row(
                       children: provider.goodsTypes.map((type) {
                         return _buildSelectChip(
+                          key: _goodsChipKey(type.name),
                           label: type.name.isNotEmpty
                               ? '${type.name[0].toUpperCase()}${type.name.substring(1).toLowerCase()}'
                               : '',
                           isSelected: provider.selectedGoodsType == type,
-                          onTap: () => provider.setGoodsType(type),
+                          onTap: () {
+                            provider.setGoodsType(type);
+                            _scrollGoodsChipIntoView(type.name);
+                          },
                         );
                       }).toList(),
                     ),

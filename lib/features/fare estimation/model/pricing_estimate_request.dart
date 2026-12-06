@@ -47,6 +47,8 @@ class PricingEstimateRequest {
     this.type = instantType,
     this.stops = const [],
     this.isFlex = false,
+    this.promoCode = '',
+    this.parcelSize = '',
   });
 
   /// `type` of a booking that is picked up right away.
@@ -82,12 +84,36 @@ class PricingEstimateRequest {
   final String receiverPhone;
   final String note;
 
+  /// Admin promo code typed by the customer. The backend validates it and
+  /// returns the discounted vehicle totals; the app never works out the
+  /// discount itself.
+  final String promoCode;
+
+  /// `small` or `medium`: the Flex 15 parcel size (empty for a normal order).
+  final String parcelSize;
+
   /// MoveZo Flex 15 (Wait & Save) quote. Sent with `wait15Minutes: false`:
   /// the legacy wait fare mode must not be combined with matched-order Flex.
   final bool isFlex;
 
+  /// The same request with [code] as its promo code (empty removes it).
+  PricingEstimateRequest withPromoCode(String code) => _copy(promoCode: code);
+
   /// The same request, quoted for Flex 15.
-  PricingEstimateRequest asFlex() => PricingEstimateRequest(
+  /// Flex needs a parcel size (`small` / `medium`); until the customer can
+  /// choose one it follows the weight: up to 5 kg is small, above is medium.
+  PricingEstimateRequest asFlex() => _copy(
+    isFlex: true,
+    parcelSize: parcelSize.isNotEmpty
+        ? parcelSize
+        : (weightKg <= 5 ? 'small' : 'medium'),
+  );
+
+  PricingEstimateRequest _copy({
+    bool? isFlex,
+    String? promoCode,
+    String? parcelSize,
+  }) => PricingEstimateRequest(
     vehicleClass: vehicleClass,
     distanceKm: distanceKm,
     pickup: pickup,
@@ -110,7 +136,9 @@ class PricingEstimateRequest {
     note: note,
     type: type,
     stops: stops,
-    isFlex: true,
+    isFlex: isFlex ?? this.isFlex,
+    promoCode: promoCode ?? this.promoCode,
+    parcelSize: parcelSize ?? this.parcelSize,
   );
 
   /// [time] in Indian Standard Time with its offset
@@ -151,6 +179,8 @@ class PricingEstimateRequest {
     'pickupPin': pickup.pin,
     'dropPin': drop.pin,
     if (isFlex) ...{'isFlex': true, 'wait15Minutes': false},
+    if (promoCode.trim().isNotEmpty) 'promoCode': promoCode.trim(),
+    if (parcelSize.isNotEmpty) 'parcelSize': parcelSize,
   };
 
   Map<String, String> toMultipartFields() => toJson().map(

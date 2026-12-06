@@ -375,7 +375,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                     children: [
                       Flexible(
                         child: Text(
-                          "${state.firstName} ${state.lastName}",
+                          "${state.firstName} ${state.lastName}".trim(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -389,15 +389,19 @@ class _ProfileScreenState extends State<ProfileScreen>
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    state.email,
-                    style: TextStyle(
-                      color: colorLightBlack,
-                      fontWeight: FontWeight.w400,
-                      fontFamily: Fonts.helveticaRegular,
-                      fontSize: Fonts.sizeRegular,
+                  // No email on the account: no empty line (and gap) here.
+                  if (state.email.trim().isNotEmpty)
+                    Text(
+                      state.email.trim(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colorLightBlack,
+                        fontWeight: FontWeight.w400,
+                        fontFamily: Fonts.helveticaRegular,
+                        fontSize: Fonts.sizeRegular,
+                      ),
                     ),
-                  ),
                   Text(
                     state.phone.localizeDigits(context),
                     style: TextStyle(

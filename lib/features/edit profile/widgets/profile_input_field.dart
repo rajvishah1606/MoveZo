@@ -25,7 +25,10 @@ class ProfileInputField extends StatelessWidget {
     this.textCapitalization = TextCapitalization.none,
     this.validator,
     this.inputFormatters,
+    this.hintText,
   });
+
+  final String? hintText;
 
   final FormFieldValidator<String>? validator;
   final List<TextInputFormatter>? inputFormatters;
@@ -58,6 +61,7 @@ class ProfileInputField extends StatelessWidget {
               ),
               decoration: InputDecoration(
                 labelText: label,
+                hintText: hintText,
                 labelStyle: TextStyle(
                   fontSize: Fonts.sizeRegular,
                   color: Color(0xFF4F4F53),

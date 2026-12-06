@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_app_bar.dart';
 import '../../../core/constants/layout_constants.dart';
+import '../../../core/utlis/dob_format.dart';
 import '../../../core/utlis/input_validators.dart';
 import '../../../core/utlis/upper_case_formatter.dart';
 import '../widgets/editable_avatar.dart';
@@ -118,7 +119,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               controller: profileProvider.dobController,
                               validator: _dobError,
                               icon: Icons.calendar_month_outlined,
-                              readOnly: true,
+                              keyboardType: TextInputType.number,
+                              hintText: 'dd/mm/yyyy',
+                              // Typing adds the "/" by itself; the calendar
+                              // icon still opens the picker.
+                              inputFormatters: const [DobInputFormatter()],
                               onIconTap: () => _pickDate(
                                 context,
                                 profileProvider.dobController,
@@ -216,21 +221,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     LengthLimitingTextInputFormatter(length),
   ];
 
-  /// Date of birth is optional; an entered one (`d-m-yyyy`) must be 18+.
+  /// Date of birth is optional; an entered one (`dd/mm/yyyy`) must be a
+  /// real date and make the customer 18+.
   static String? _dobError(String? value) {
-    final parts = (value ?? '').trim().replaceAll('/', '-').split('-');
-    if (parts.length != 3) return null;
-    // Either d-m-yyyy (the picker) or yyyy-mm-dd (the server).
-    final yearFirst = parts.first.length == 4;
-    final year = int.tryParse(yearFirst ? parts[0] : parts[2]);
-    final month = int.tryParse(parts[1]);
-    final day = int.tryParse(
-      (yearFirst ? parts[2] : parts[0]).split('T').first,
-    );
-    if (year == null || month == null || day == null) return null;
-    return InputValidators.isAdult(DateTime(year, month, day))
-        ? null
-        : 'v_dob'.tr();
+    final text = (value ?? '').trim();
+    if (text.isEmpty) return null;
+    final date = DobFormat.parse(text);
+    // Still being typed, or not a real date such as 31/02/1990.
+    if (date == null || text.length < 10) return 'v_dob_format'.tr();
+    return InputValidators.isAdult(date) ? null : 'v_dob'.tr();
   }
 
   Future<void> _pickDate(
@@ -238,14 +237,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     TextEditingController controller,
   ) async {
     final now = DateTime.now();
-    final parts = controller.text.trim().replaceAll('/', '-').split('-');
-    final parsed = parts.length == 3
-        ? DateTime.tryParse(
-            '${parts[2]}-${parts[1].padLeft(2, '0')}-${parts[0].padLeft(2, '0')}',
-          )
-        : null;
+    final parsed = DobFormat.parse(controller.text);
     final selected = await showDatePicker(
       context: context,
+      // Calendar only: the picker's own "Enter Date" box accepted any text
+      // (e.g. 1111111111111). Typing happens in the field, with its mask.
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
       initialDate: parsed != null && InputValidators.isAdult(parsed)
           ? parsed
           : DateTime(now.year - 18, now.month, now.day),
@@ -254,7 +251,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       lastDate: DateTime(now.year - 18, now.month, now.day),
     );
     if (selected != null) {
-      controller.text = '${selected.day}-${selected.month}-${selected.year}';
+      controller.text = DobFormat.format(selected);
     }
   }
 

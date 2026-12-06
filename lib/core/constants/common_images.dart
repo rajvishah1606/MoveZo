@@ -69,6 +69,7 @@ class CommonImages {
   static const editPen = "$assets/editPen.png";
   static const addImage = "$assets/Add.png";
   static const clear = "$assets/clear.png";
+  static const promoGift = "$assets/promo_gift.png";
   static const gstin = "$assets/gstin.png";
   static const termsCondition = "$assets/termsCondition.png";
   static const language = "$assets/language.png";

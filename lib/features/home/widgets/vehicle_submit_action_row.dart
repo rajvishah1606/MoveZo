@@ -74,6 +74,7 @@ class VehicleSubmitActionRow extends StatelessWidget {
             onPressed: () async {
               final DateTime? pickedDate = await showDatePicker(
                 context: context,
+                initialEntryMode: DatePickerEntryMode.calendarOnly,
                 initialDate: DateTime.now(),
                 firstDate: DateTime.now(),
                 lastDate: DateTime(2100),

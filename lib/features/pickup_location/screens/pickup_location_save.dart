@@ -140,8 +140,6 @@ import '../../../core/utlis/indian_mobile_formatter.dart';
 //
 //                       // Called when user stops moving the map
 //                       onCameraIdle: () async {
-//                         print(_selectedLatLng.latitude);
-//                         print(_selectedLatLng.longitude);
 //
 //                         // TODO:
 //                         // Call Reverse Geocoding API here and update pickupController.text

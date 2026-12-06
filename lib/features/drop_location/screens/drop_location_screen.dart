@@ -71,36 +71,38 @@ class DropLocationScreen extends StatelessWidget {
                           const MapPreviewWidget(),
                           const SizedBox(height: 20),
 
-                          // 3. Saved Address Title
-                          Text(
-                            "saved_address_heading".tr(),
-                            style: const TextStyle(
-                              fontSize: Fonts.sizeBold,
-                              color: Color(0xFF1F1F1F),
-                              fontWeight: FontWeight.w700,
-                              fontFamily: Fonts.helveticaBold,
+                          if (provider.savedAddresses.isNotEmpty) ...[
+                            // 3. Saved Address Title
+                            Text(
+                              "saved_address_heading".tr(),
+                              style: const TextStyle(
+                                fontSize: Fonts.sizeBold,
+                                color: Color(0xFF1F1F1F),
+                                fontWeight: FontWeight.w700,
+                                fontFamily: Fonts.helveticaBold,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 12),
+                            const SizedBox(height: 12),
 
-                          // 4. Saved Address List
-                          ListView.separated(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: provider.savedAddresses.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 12),
-                            itemBuilder: (context, index) {
-                              final address = provider.savedAddresses[index];
-                              final isSelected =
-                                  address.id == provider.selectedAddressId;
-                              return AddressCard(
-                                address: address,
-                                isSelected: isSelected,
-                                provider: provider,
-                              );
-                            },
-                          ),
+                            // 4. Saved Address List
+                            ListView.separated(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: provider.savedAddresses.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 12),
+                              itemBuilder: (context, index) {
+                                final address = provider.savedAddresses[index];
+                                final isSelected =
+                                    address.id == provider.selectedAddressId;
+                                return AddressCard(
+                                  address: address,
+                                  isSelected: isSelected,
+                                  provider: provider,
+                                );
+                              },
+                            ),
+                          ],
                           const SizedBox(height: 16),
                         ],
                       ),

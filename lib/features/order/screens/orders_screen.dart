@@ -8,6 +8,10 @@ import '../order_navigation.dart';
 import '../provider/orders_provider.dart';
 import '../widgets/active_tracking_card.dart';
 import '../widgets/completed_invoice_card.dart';
+import '../widgets/upcoming_order_card.dart';
+import '../../dashboard/provider/dashboard_provider.dart';
+import 'order_details_screen.dart';
+import '../../../routes/app_navigator.dart';
 import '../../profile/provider/profile_provider.dart';
 
 class OrdersScreen extends StatefulWidget {
@@ -21,11 +25,25 @@ class _OrdersScreenState extends State<OrdersScreen> {
   final ScrollController _scrollController = ScrollController();
   _OrdersTab _tab = _OrdersTab.shipments;
 
+  DashboardProvider? _dashboard;
+
+  /// A scheduled job was just booked: open on Upcoming.
+  void _openUpcomingIfRequested() {
+    final dashboard = _dashboard;
+    if (dashboard == null || !dashboard.upcomingRequested) return;
+    dashboard.takeUpcomingRequest();
+    if (mounted) setState(() => _tab = _OrdersTab.upcoming);
+    context.read<OrdersProvider>().loadOrders(refresh: true);
+  }
+
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_loadMoreIfNeeded);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _dashboard = context.read<DashboardProvider>()
+        ..addListener(_openUpcomingIfRequested);
+      _openUpcomingIfRequested();
       context.read<OrdersProvider>().loadOrders();
       // GST Invoice labels depend on the customer's verified GSTIN.
       ProfileProvider.ensureLoaded(context);
@@ -41,6 +59,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   @override
   void dispose() {
+    _dashboard?.removeListener(_openUpcomingIfRequested);
     _scrollController
       ..removeListener(_loadMoreIfNeeded)
       ..dispose();
@@ -71,14 +90,21 @@ class _OrdersScreenState extends State<OrdersScreen> {
   /// cancelled, Cancelled = cancelled trips.
   List<ShipmentOrder> _ordersFor(_OrdersTab tab, List<ShipmentOrder> all) =>
       switch (tab) {
+        // Scheduled jobs that have not started live under Upcoming.
         _OrdersTab.shipments =>
-          all.where((o) => o.status != OrderStatus.cancelled).toList(),
+          all
+              .where((o) => o.status != OrderStatus.cancelled && !o.isUpcoming)
+              .toList(),
+        _OrdersTab.upcoming =>
+          all.where((o) => o.isUpcoming).toList()
+            ..sort((a, b) => a.scheduledAt!.compareTo(b.scheduledAt!)),
         _OrdersTab.cancelled =>
           all.where((o) => o.status == OrderStatus.cancelled).toList(),
       };
 
   String _emptyKey(_OrdersTab tab) => switch (tab) {
     _OrdersTab.shipments => 'orders_empty',
+    _OrdersTab.upcoming => 'orders_upcoming_empty',
     _OrdersTab.cancelled => 'orders_cancelled_empty',
   };
 
@@ -166,7 +192,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
               children: [
                 if (orderIndex > 0)
                   const Divider(height: 1, thickness: 1, color: _dividerColor),
-                orderItem.status == OrderStatus.inTransit
+                _tab == _OrdersTab.upcoming
+                    ? UpcomingOrderCard(
+                        order: orderItem,
+                        onTap: () => _openUpcomingDetails(orderItem),
+                      )
+                    : orderItem.status == OrderStatus.inTransit
                     ? ActiveTrackingCard(
                         order: orderItem,
                         framed: false,
@@ -207,6 +238,20 @@ class _OrdersScreenState extends State<OrdersScreen> {
   Future<void> _openOrder(ShipmentOrder order) =>
       openShipmentOrder(context, order);
 
+  /// Trip details of a scheduled job (it has no live tracking yet).
+  Future<void> _openUpcomingDetails(ShipmentOrder order) =>
+      AppNavigator.pushRoute(
+        context,
+        MaterialPageRoute(
+          builder: (_) => OrderDetailsScreen(
+            orderLabel: order.id,
+            statusLabel: 'upcoming_status_scheduled'.tr(),
+            tripId: order.tripId,
+            order: order,
+          ),
+        ),
+      );
+
   Widget _buildStickyHeadlineSection() {
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -246,7 +291,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
 const Color _dividerColor = Color(0xFFEEEEEE);
 
-enum _OrdersTab { shipments, cancelled }
+enum _OrdersTab { shipments, upcoming, cancelled }
 
 /// One horizontal slice of the white My Orders panel; [top] / [bottom] round
 /// the matching corners.
@@ -284,6 +329,7 @@ class _OrdersTabs extends StatelessWidget {
 
   static const _labels = {
     _OrdersTab.shipments: 'orders_tab_shipments',
+    _OrdersTab.upcoming: 'orders_tab_upcoming',
     _OrdersTab.cancelled: 'orders_tab_cancelled',
   };
 

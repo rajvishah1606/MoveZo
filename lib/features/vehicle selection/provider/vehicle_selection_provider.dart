@@ -5,6 +5,9 @@ import '../../../core/utils/vehicle_category.dart';
 import '../../../core/constants/vehicle_policy.dart';
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/services/api_service.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../fare estimation/model/pricing_estimate_request.dart';
 import '../../fare estimation/model/pricing_estimate_response.dart';
 import '../../../core/services/api_error_message.dart';
 import '../../../core/services/shared_preferences.dart';
@@ -23,7 +26,7 @@ class VehicleModel {
   bool get recommended => quote.selected;
 
   /// Category, weight and load space from the Vehicle Specs tab; classes
-  /// without a row (cycle, truck_19ft) keep their previous card copy.
+  /// without a row (unknown classes) keep their previous card copy.
   VehicleSpec? get spec => VehicleSpec.forClass(id);
 
   String get name =>
@@ -122,8 +125,8 @@ class VehicleSelectionProvider extends ChangeNotifier {
   bool get hidesVehiclesForStops =>
       _vehicles.length < (_estimate?.vehicles.length ?? 0);
 
-  final PricingEstimateResponse? _estimate;
-  final List<VehicleModel> _vehicles;
+  PricingEstimateResponse? _estimate;
+  List<VehicleModel> _vehicles;
   final ApiService _apiService;
   String? _selectedVehicleId;
   bool _capacityShare = false;
@@ -245,6 +248,106 @@ class VehicleSelectionProvider extends ChangeNotifier {
     return null;
   }
 
+  // ---- Promo code ----------------------------------------------------------
+  //
+  // The backend owns promo codes: the code goes in the pricing-estimate
+  // request (`promoCode`), and the estimate that comes back carries the
+  // discounted vehicle totals. The app shows those totals as they are, never
+  // works out a discount itself, and does not send the code again when the
+  // vehicle is chosen (the saved estimate is revalidated by the backend).
+
+  bool _isApplyingPromo = false;
+  String? _promoError;
+
+  bool get isApplyingPromo => _isApplyingPromo;
+
+  /// The promo code the backend applied to the current estimate, or null.
+  String? get promoCode {
+    final code = _estimate?.promoCode ?? '';
+    return code.isEmpty ? null : code;
+  }
+
+  /// The server's message when the last code was refused, else null.
+  String? get promoError => _promoError;
+
+  /// What the customer typed ("#movezo20 " -> "MOVEZO20").
+  static String normalizePromo(String input) =>
+      input.replaceAll('#', '').trim().toUpperCase();
+
+  /// Rupees the backend took off [quote] (already inside its total).
+  double promoDiscountFor(VehicleQuote quote) => quote.promoDiscount;
+
+  /// Prices the trip again with [input] as the promo code: the same request
+  /// (and photos) as before, plus `promoCode`. True when the backend accepts
+  /// it; otherwise [promoError] holds its message and the estimate is kept.
+  Future<bool> applyPromoCode(
+    String input, {
+    required PricingEstimateRequest request,
+    List<XFile> files = const [],
+  }) {
+    final code = normalizePromo(input);
+    if (code.isEmpty) {
+      _promoError = 'promo_code_empty';
+      notifyListeners();
+      return Future.value(false);
+    }
+    return _requote(request.withPromoCode(code), files);
+  }
+
+  /// Prices the trip again without a promo code.
+  Future<bool> removePromoCode({
+    required PricingEstimateRequest request,
+    List<XFile> files = const [],
+  }) => _requote(request.withPromoCode(''), files);
+
+  Future<bool> _requote(
+    PricingEstimateRequest request,
+    List<XFile> files,
+  ) async {
+    if (_isApplyingPromo) return false;
+    _isApplyingPromo = true;
+    _promoError = null;
+    notifyListeners();
+    try {
+      final response = await _apiService.multipartPost(
+        ApiEndpoints.pricingEstimate,
+        fields: request.toMultipartFields(),
+        fileArrays: {
+          if (files.isNotEmpty)
+            'files': files.map((file) => file.path).toList(),
+        },
+        requiresAuth: true,
+      );
+      var next = PricingEstimateResponse.fromApi(response);
+      if (next.vehicles.isEmpty) {
+        throw const FormatException('No vehicle options returned');
+      }
+      // The estimate echoes the route; keep the stops already shown.
+      final current = _estimate;
+      if (current != null &&
+          next.route.stops.isEmpty &&
+          current.route.stops.isNotEmpty) {
+        next = next.copyWith(
+          route: next.route.copyWith(stops: current.route.stops),
+        );
+      }
+      _estimate = next;
+      _vehicles = next.vehicles
+          .where((quote) => _takesStops(quote, next))
+          .map(VehicleModel.new)
+          .toList();
+      return true;
+    } catch (error) {
+      _promoError = error is ApiException
+          ? error.message
+          : userFacingError(error);
+      return false;
+    } finally {
+      _isApplyingPromo = false;
+      notifyListeners();
+    }
+  }
+
   void selectVehicle(String id) {
     if (_selectedVehicleId == id) return;
     final vehicle = _vehicles.where((item) => item.id == id).firstOrNull;
@@ -260,7 +363,8 @@ class VehicleSelectionProvider extends ChangeNotifier {
 
   Future<bool> chooseVehicle({double searchRadiusKm = 10}) async {
     final vehicle = selectedVehicle;
-    if (vehicle == null || _estimate == null || _estimate.estimateId.isEmpty) {
+    final estimate = _estimate;
+    if (vehicle == null || estimate == null || estimate.estimateId.isEmpty) {
       _findDriverError = 'Estimate or selected vehicle is missing';
       notifyListeners();
       return false;
@@ -271,7 +375,8 @@ class VehicleSelectionProvider extends ChangeNotifier {
     notifyListeners();
     try {
       final response = await _apiService.post(ApiEndpoints.chooseLoadVehicle, {
-        'estimateId': _estimate.estimateId,
+        // The promo code is already in this estimate; it is not sent again.
+        'estimateId': estimate.estimateId,
         'vehicleClass': vehicle.id,
         'searchRadiusKm': searchRadiusKm,
       }, requiresAuth: true);

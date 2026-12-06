@@ -44,7 +44,7 @@ class LocalNotifications implements NotificationDisplay {
   final LiveActivity _liveActivity;
   final DeliveryProgressBanner _banner;
   final bool Function() _appIsOpen;
-  void Function()? _onTap;
+  void Function(String? payload)? _onTap;
   Future<void>? _started;
 
   static bool get _isIOS => defaultTargetPlatform == TargetPlatform.iOS;
@@ -59,7 +59,7 @@ class LocalNotifications implements NotificationDisplay {
   /// notifications is tapped, including a tap that launched the app (on iOS
   /// only the banner: Firebase owns the notification delegate, so tapping a
   /// notification just opens the app).
-  Future<void> start({void Function()? onTap}) {
+  Future<void> start({void Function(String? payload)? onTap}) {
     _onTap ??= onTap;
     return _started ??= _start(onTap).catchError((Object error) {
       _started = null;
@@ -67,7 +67,7 @@ class LocalNotifications implements NotificationDisplay {
     });
   }
 
-  Future<void> _start(void Function()? onTap) async {
+  Future<void> _start(void Function(String? payload)? onTap) async {
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings(_icon),
@@ -78,7 +78,9 @@ class LocalNotifications implements NotificationDisplay {
           requestSoundPermission: false,
         ),
       ),
-      onDidReceiveNotificationResponse: onTap == null ? null : (_) => onTap(),
+      onDidReceiveNotificationResponse: onTap == null
+          ? null
+          : (response) => onTap(response.payload),
     );
     await _plugin
         .resolvePlatformSpecificImplementation<
@@ -87,7 +89,9 @@ class LocalNotifications implements NotificationDisplay {
         ?.createNotificationChannel(channel);
     if (onTap == null) return;
     final launch = await _plugin.getNotificationAppLaunchDetails();
-    if (launch?.didNotificationLaunchApp ?? false) onTap();
+    if (launch?.didNotificationLaunchApp ?? false) {
+      onTap(launch?.notificationResponse?.payload);
+    }
   }
 
   @override
@@ -103,6 +107,8 @@ class LocalNotifications implements NotificationDisplay {
       id: notification.id,
       title: notification.title,
       body: notification.body,
+      // The subject (`trip-12`) says which screen a tap opens.
+      payload: notification.subject,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           channel.id,
@@ -142,7 +148,10 @@ class LocalNotifications implements NotificationDisplay {
     );
     if (!open) return live;
     if (notification.quiet) return true;
-    return _banner.show(notification, onTap: _onTap);
+    return _banner.show(
+      notification,
+      onTap: () => _onTap?.call(notification.subject),
+    );
   }
 
   @override

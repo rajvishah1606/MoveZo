@@ -29,6 +29,7 @@ class AppNotification {
     this.isRead = false,
     this.promoCode,
     this.steps = const [],
+    this.data = const {},
   });
 
   final String id;
@@ -44,6 +45,10 @@ class AppNotification {
   /// Progress steps shown under a shipment notification; empty hides the row.
   final List<NotificationStep> steps;
 
+  /// The server's `data` (plus its `type`), which says which screen a tap
+  /// opens: `tripId`, `ticketId`, `loadId`.
+  final Map<String, dynamic> data;
+
   AppNotification copyWith({bool? isRead}) => AppNotification(
     id: id,
     category: category,
@@ -53,6 +58,7 @@ class AppNotification {
     isRead: isRead ?? this.isRead,
     promoCode: promoCode,
     steps: steps,
+    data: data,
   );
 
   factory AppNotification.fromJson(Map<String, dynamic> json) {
@@ -91,6 +97,16 @@ class AppNotification {
           ? _codeIn(body)
           : null,
       steps: steps.isNotEmpty ? steps : _deliverySteps(json, data),
+      data: {
+        ...data,
+        'type': text([json['type'], data['type'], data['event']]),
+        if (data['tripId'] == null && json['tripId'] != null)
+          'tripId': json['tripId'],
+        if (data['ticketId'] == null && json['ticketId'] != null)
+          'ticketId': json['ticketId'],
+        if (data['loadId'] == null && json['loadId'] != null)
+          'loadId': json['loadId'],
+      },
     );
   }
 

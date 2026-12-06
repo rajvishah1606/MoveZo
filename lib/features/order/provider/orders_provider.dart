@@ -84,6 +84,28 @@ class ShipmentOrder {
   final double? dropLongitude;
   final Map<String, dynamic> raw;
 
+  /// Before the driver reaches the pickup: the statuses of a booking that
+  /// has not started yet.
+  static const _beforePickup = {
+    '',
+    'booked',
+    'scheduled',
+    'upcoming',
+    'queued',
+    'searching_driver',
+    'assigned',
+    'driver_assigned',
+  };
+
+  /// A scheduled job still ahead of its pickup slot (the slot is two hours
+  /// long): shown under My Orders → Upcoming with its date and time.
+  bool get isUpcoming {
+    final slot = scheduledAt;
+    if (slot == null || status != OrderStatus.inTransit) return false;
+    if (!_beforePickup.contains(rawStatus.toLowerCase())) return false;
+    return slot.add(const Duration(hours: 2)).isAfter(DateTime.now());
+  }
+
   factory ShipmentOrder.fromJson(
     Map<String, dynamic> json, {
     bool isActive = false,
@@ -523,17 +545,31 @@ class OrdersProvider extends ChangeNotifier {
   String? _pickupOtpError;
   Map<String, dynamic>? _selectedTripDetails;
   Map<String, dynamic>? _pickupOtp;
+  DateTime? _pickupOtpAt;
+
+  /// When the pickup OTP of [tripId] was last returned by the API.
+  DateTime? pickupOtpAt(int? tripId) =>
+      tripId != null && _int(_pickupOtp?['tripId']) == tripId
+      ? _pickupOtpAt
+      : null;
 
   /// The running trip: from the active-trip API, else the newest history
   /// entry that still has a driver on the way.
   ShipmentOrder? get activeOrder =>
-      _activeOrder ??
+      // A trip the API still returns as active but that has finished
+      // (delivered / cancelled) is not shown as running.
+      (_activeOrder?.status == OrderStatus.inTransit ? _activeOrder : null) ??
       _history
           .where(
             (order) => order.status == OrderStatus.inTransit && order.hasDriver,
           )
           .firstOrNull;
   List<ShipmentOrder> get history => List.unmodifiable(_history);
+
+  /// Scheduled jobs not started yet, soonest first.
+  List<ShipmentOrder> get upcomingOrders =>
+      ordersHistory.where((order) => order.isUpcoming).toList()
+        ..sort((a, b) => a.scheduledAt!.compareTo(b.scheduledAt!));
 
   /// The active trip first, then history, with each trip listed once. When
   /// history already shows the active trip as finished, that copy wins.
@@ -652,6 +688,7 @@ class OrdersProvider extends ChangeNotifier {
         requiresAuth: true,
       );
       _pickupOtp = _normalizePickupOtp(response, tripId);
+      _pickupOtpAt = DateTime.now();
       if (pickupOtpForTrip(tripId) == null &&
           !pickupOtpVerifiedForTrip(tripId)) {
         _pickupOtpError = 'Pickup OTP is missing from the API response.';

@@ -799,6 +799,7 @@ class HomeShiftingDateScreen extends StatelessWidget {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
       initialDate: now.add(const Duration(days: 1)),
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),

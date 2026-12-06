@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../utils/app_logger.dart';
 import 'local_notifications.dart';
+import 'notification_target.dart';
 import 'notification_tap_router.dart';
 import 'push_registration_service.dart';
 import 'status_notifier.dart';
@@ -112,12 +113,19 @@ Future<void> _handleMessages(
   FirebaseMessaging messaging,
   LocalNotifications notifications,
 ) async {
-  void openNotifications() => unawaited(NotificationTapRouter.instance.open());
+  void openTarget(NotificationTarget target) =>
+      unawaited(NotificationTapRouter.instance.open(target));
 
-  // Tapped while the app was in the background (on iOS, also while open).
-  FirebaseMessaging.onMessageOpenedApp.listen((_) => openNotifications());
+  // Tapped while the app was in the background (on iOS, also while open):
+  // goes to the screen the message is about (its trip, ticket, ...).
+  FirebaseMessaging.onMessageOpenedApp.listen(
+    (message) => openTarget(NotificationTarget.fromData(message.data)),
+  );
   try {
-    await notifications.start(onTap: openNotifications);
+    // A local notification or in-app banner carries its subject (`trip-12`).
+    await notifications.start(
+      onTap: (payload) => openTarget(NotificationTarget.fromSubject(payload)),
+    );
     // iOS shows a message with a `notification` block itself; Android shows
     // nothing while the app is open.
     FirebaseMessaging.onMessage.listen(
@@ -134,7 +142,10 @@ Future<void> _handleMessages(
       ),
     );
     // Tapped while the app was closed.
-    if (await messaging.getInitialMessage() != null) openNotifications();
+    final initial = await messaging.getInitialMessage();
+    if (initial != null) {
+      openTarget(NotificationTarget.fromData(initial.data));
+    }
   } catch (error) {
     AppLogger.pretty('Notification handling unavailable', '$error');
   }

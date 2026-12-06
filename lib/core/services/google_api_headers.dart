@@ -43,7 +43,6 @@ class GoogleApiHeaders {
           .catchError((Object error) {
             // Retry on the next request instead of caching the failure.
             _androidIdentity = null;
-            debugPrint('Google API Android identity unavailable: $error');
             return const <String, String>{};
           });
 }

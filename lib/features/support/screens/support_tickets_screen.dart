@@ -200,42 +200,72 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
 }
 
 /// All / Open / Under Review / In Progress / Resolved / Rejected / Closed.
-class _StatusFilter extends StatelessWidget {
+class _StatusFilter extends StatefulWidget {
   const _StatusFilter({required this.selected, required this.onChanged});
 
   final SupportTicketStatus? selected;
   final ValueChanged<SupportTicketStatus?> onChanged;
 
   @override
+  State<_StatusFilter> createState() => _StatusFilterState();
+}
+
+class _StatusFilterState extends State<_StatusFilter> {
+  final Map<String, GlobalKey> _tabKeys = {};
+
+  /// Smoothly scrolls the tapped tab to the centre of the row.
+  void _centre(String id) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final tabContext = _tabKeys[id]?.currentContext;
+      if (!mounted || tabContext == null) return;
+      Scrollable.ensureVisible(
+        tabContext,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOutCubic,
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final selected = widget.selected;
     final options = <SupportTicketStatus?>[null, ...SupportTicketStatus.values];
     return SizedBox(
       height: 44,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         itemCount: options.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final status = options[index];
           final isSelected = status == selected;
-          return GestureDetector(
-            key: ValueKey('support-filter-${status?.apiValue ?? 'all'}'),
-            onTap: () => onChanged(status),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                gradient: isSelected ? primaryGradient : null,
-                // Unselected tabs are plain text: no border or fill.
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                (status?.labelKey ?? 'support_tickets_all').tr(),
-                style: supportText(
-                  11,
-                  FontWeight.w600,
-                  isSelected ? Colors.white : supportTitle,
+          final id = status?.apiValue ?? 'all';
+          return KeyedSubtree(
+            key: _tabKeys.putIfAbsent(id, GlobalKey.new),
+            child: GestureDetector(
+              key: ValueKey('support-filter-$id'),
+              onTap: () {
+                widget.onChanged(status);
+                _centre(id);
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  gradient: isSelected ? primaryGradient : null,
+                  // Unselected tabs are plain text: no border or fill.
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  (status?.labelKey ?? 'support_tickets_all').tr(),
+                  style: supportText(
+                    11,
+                    FontWeight.w600,
+                    isSelected ? Colors.white : supportTitle,
+                  ),
                 ),
               ),
             ),

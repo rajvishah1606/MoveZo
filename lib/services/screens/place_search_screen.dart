@@ -59,6 +59,10 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
   Future<void> _loadRecent() async {
     _maybeProfile()?.fetchProfile();
     final provider = context.read<AddressProvider>();
+    // Recent addresses for this screen only: pickups on "From", drops on
+    // "To" (GET /users/me/recent-addresses?type=pickup|drop).
+    final recent = context.read<RecentAddressProvider>();
+    unawaited(recent.fetch(type: widget.purpose));
     final success = await provider.fetchAddresses();
     if (!success && mounted) _showError(provider.errorMessage);
   }
@@ -301,6 +305,19 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
     final savedAddresses = saved.distinctAddresses
         .map((address) => _fromSaved(address, profileReady ? profile : null))
         .toList();
+    final recentState = context.watch<RecentAddressProvider>();
+    // Not repeated from Saved Address (same place).
+    bool isSaved(RecentAddressModel r) => savedAddresses.any(
+      (a) =>
+          a.address.trim().toLowerCase() == r.address.trim().toLowerCase() ||
+          (a.latitude != null &&
+              a.latitude == r.latitude &&
+              a.longitude == r.longitude),
+    );
+    final recentAddresses = [
+      for (final r in recentState.addresses)
+        if (r.type == widget.purpose && !isSaved(r)) r,
+    ];
     final showRecent = _searchController.text.trim().isEmpty;
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8F9),
@@ -328,28 +345,13 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
       ),
       body: Column(
         children: [
-          if (_isSearching || saved.isLoading)
+          if (_isSearching || saved.isLoading || recentState.isLoading)
             const LinearProgressIndicator(minHeight: 2),
-          if (showRecent && savedAddresses.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                MovezoLayout.pageHorizontalPadding,
-                16,
-                MovezoLayout.pageHorizontalPadding,
-                4,
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'saved_address_heading'.tr(),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ),
           Expanded(
             child: showRecent
-                ? _RecentList(
-                    addresses: savedAddresses,
+                ? _AddressSections(
+                    saved: savedAddresses,
+                    recent: recentAddresses,
                     onSelect: _selectRecent,
                   )
                 : _suggestions.isEmpty &&
@@ -383,37 +385,54 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
   }
 }
 
-class _RecentList extends StatelessWidget {
-  const _RecentList({required this.addresses, required this.onSelect});
+/// Saved Address, then Recent Addresses; a section with nothing in it is
+/// hidden together with its heading.
+class _AddressSections extends StatelessWidget {
+  const _AddressSections({
+    required this.saved,
+    required this.recent,
+    required this.onSelect,
+  });
 
-  final List<RecentAddressModel> addresses;
+  final List<RecentAddressModel> saved;
+  final List<RecentAddressModel> recent;
   final ValueChanged<RecentAddressModel> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    if (addresses.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: MovezoLayout.pageHorizontalPadding,
-        ),
-        child: Center(child: Text('no_saved_addresses'.tr())),
-      );
-    }
-    return ListView.builder(
+    if (saved.isEmpty && recent.isEmpty) return const SizedBox.shrink();
+    Widget heading(String key) => Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 8),
+      child: Text(
+        key.tr(),
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+    );
+    return ListView(
       padding: const EdgeInsets.fromLTRB(
         MovezoLayout.pageHorizontalPadding,
-        8,
+        16,
         MovezoLayout.pageHorizontalPadding,
         24,
       ),
-      itemCount: addresses.length,
-      itemBuilder: (_, index) {
-        final address = addresses[index];
-        return _RecentAddressCard(
-          address: address,
-          onTap: () => onSelect(address),
-        );
-      },
+      children: [
+        if (saved.isNotEmpty) ...[
+          heading('saved_address_heading'),
+          for (final address in saved)
+            _RecentAddressCard(
+              address: address,
+              onTap: () => onSelect(address),
+            ),
+        ],
+        if (recent.isNotEmpty) ...[
+          heading('recent_addresses'),
+          for (final address in recent)
+            _RecentAddressCard(
+              address: address,
+              onTap: () => onSelect(address),
+            ),
+        ],
+      ],
     );
   }
 }

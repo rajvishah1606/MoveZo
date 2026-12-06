@@ -27,6 +27,13 @@ class VehicleSpec {
     widthCm: 40,
     heightCm: 40,
   );
+  static const cycle = VehicleSpec(
+    key: 'cycle',
+    maxWeightKg: 5,
+    lengthCm: 40,
+    widthCm: 30,
+    heightCm: 30,
+  );
   static const threeWheeler = VehicleSpec(
     key: 'three_wheeler',
     maxWeightKg: 500,
@@ -55,16 +62,52 @@ class VehicleSpec {
     widthCm: 180,
     heightCm: 180,
   );
+  static const truck19ft = VehicleSpec(
+    key: 'truck_19ft',
+    maxWeightKg: 15000,
+    lengthCm: 580,
+    widthCm: 210,
+    heightCm: 210,
+  );
 
   /// Spec for an API vehicle class, or null when the Vehicle Specs tab has
-  /// no row for it yet (cycle, truck_19ft).
-  static VehicleSpec? forClass(String vehicleClass) =>
-      switch (vehicleClass.trim().toLowerCase()) {
-        'bike' || 'scooter' || 'two_wheeler' => twoWheeler,
-        'three_wheeler' => threeWheeler,
-        'mini_truck' || 'tata_ace' => tataAce,
-        'pickup_8ft' || 'pickup' => pickup8ft,
-        'truck_14ft' => truck14ft,
-        _ => null,
-      };
+  /// no row for it.
+  static VehicleSpec? forClass(String vehicleClass) {
+    final value = vehicleClass.trim().toLowerCase();
+    if (value.isEmpty) return null;
+    bool has(List<String> words) => words.any(value.contains);
+    final tokens = value.split(RegExp(r'[^a-z0-9]+')).toSet();
+    // Keyword matching, so backend classes such as `two_wheeler_petrol` or
+    // `two_wheeler_ev` get the same sheet as `bike`. Order matters:
+    // `motorcycle` contains "cycle", `truck_19ft` contains "truck".
+    if (has(['19ft', '19_ft'])) return truck19ft;
+    if (has(['14ft', '14_ft'])) return truck14ft;
+    // Only the 8 ft pickup has a row: a 9 ft pickup (`pickup_9ft`) must not
+    // show 8 ft sizes, so it keeps the API's own name and no (i).
+    if (has(['pickup', 'pick_up'])) {
+      return RegExp(r'\d+\s*_?ft').hasMatch(value) && !has(['8ft', '8_ft'])
+          ? null
+          : pickup8ft;
+    }
+    if (has([
+          'two_wheeler',
+          'twowheeler',
+          'scooter',
+          'scooty',
+          'bike',
+          'motorcycle',
+        ]) ||
+        tokens.contains('2w')) {
+      return twoWheeler;
+    }
+    if (has(['bicycle', 'cycle'])) return cycle;
+    if (has(['three_wheeler', 'threewheeler', 'rickshaw']) ||
+        tokens.contains('3w')) {
+      return threeWheeler;
+    }
+    if (has(['mini_truck', 'tata_ace']) || tokens.contains('ace')) {
+      return tataAce;
+    }
+    return null;
+  }
 }

@@ -38,19 +38,27 @@ class FlexEligibility {
   final int windowMinutes;
   final String customerTermsVersion;
   static const termsRequiredReason = 'customer_flex_terms_required';
+  static const onlinePaymentReason = 'online_payment_required';
 
   bool get needsTerms => reasons.contains(termsRequiredReason);
 
-  /// The rules are asked for only when they are the one thing locking Flex;
-  /// agreeing cannot remove any other lock.
-  bool get onlyNeedsTerms =>
-      reasons.isNotEmpty && reasons.every((r) => r == termsRequiredReason);
+  /// Flex is paid online: the customer has to pick Wallet or Razorpay.
+  bool get needsOnlinePayment => reasons.contains(onlinePaymentReason);
 
-  /// The locks to tell the customer about: every one but the rules, which
-  /// have their own sheet.
+  /// The rules are asked for only when they are the one thing locking Flex;
+  /// agreeing cannot remove any other lock. (A missing online payment is
+  /// chosen first, so it does not count here.)
+  bool get onlyNeedsTerms {
+    final rest = reasons.where((r) => r != onlinePaymentReason);
+    return rest.isNotEmpty && rest.every((r) => r == termsRequiredReason);
+  }
+
+  /// The locks to tell the customer about: every one but the rules and the
+  /// payment choice, which have their own sheets.
   List<String> get lockReasons => [
     for (final reason in reasons.toSet())
-      if (reason != termsRequiredReason) reason,
+      if (reason != termsRequiredReason && reason != onlinePaymentReason)
+        reason,
   ];
 
   factory FlexEligibility.fromApi(dynamic response) {
@@ -66,6 +74,43 @@ class FlexEligibility {
           ? 15
           : _int(data['windowMinutes']),
       customerTermsVersion: _string(data['customerTermsVersion']),
+    );
+  }
+}
+
+/// `GET /flex/terms`: the current Flex 15 terms. The customer accepts exactly
+/// this slug and version.
+class FlexTerms {
+  const FlexTerms({
+    required this.slug,
+    required this.version,
+    required this.title,
+    required this.content,
+  });
+
+  final String slug;
+  final String version;
+  final String title;
+  final String content;
+
+  factory FlexTerms.fromApi(dynamic response) {
+    final data = _data(response);
+    final doc = _map(data['document']).isNotEmpty
+        ? _map(data['document'])
+        : data;
+    String pick(List<String> keys) {
+      for (final key in keys) {
+        final value = _string(doc[key]);
+        if (value.isNotEmpty) return value;
+      }
+      return '';
+    }
+
+    return FlexTerms(
+      slug: pick(['documentSlug', 'slug']),
+      version: pick(['documentVersion', 'version']),
+      title: pick(['title', 'name']),
+      content: pick(['content', 'text', 'body', 'html', 'markdown']),
     );
   }
 }

@@ -67,7 +67,6 @@ class LoginProvider extends ChangeNotifier {
       validationSubmitted = false;
       // } on ApiException catch (e) {
       //
-      //   debugPrint(e.message);
       //
       //   ScaffoldMessenger.of(context).showSnackBar(
       //     SnackBar(
@@ -82,7 +81,6 @@ class LoginProvider extends ChangeNotifier {
       // final response = await _apiService.post(endpointWithLang, body);
       //
       //
-      // // debugPrint('OTP request successful for phone: $body');
       //
       // if (!context.mounted) return;
       //

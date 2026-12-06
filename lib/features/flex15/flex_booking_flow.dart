@@ -43,6 +43,18 @@ Future<void> runFlexBooking(
       say(flex.error ?? 'flex_unavailable'.tr());
       return;
     }
+    // Flex is paid online: pick Wallet or Razorpay, then check again with
+    // onlinePayment=true.
+    if (eligibility.needsOnlinePayment) {
+      final method = await showFlexPaymentSheet(context);
+      if (method == null || !context.mounted) return;
+      eligibility = await flex.selectPaymentMethod(method);
+      if (!context.mounted) return;
+      if (eligibility == null) {
+        say(flex.error ?? 'flex_unavailable'.tr());
+        return;
+      }
+    }
     // The first-booking rules sheet already shows the amount on its "Agree &
     // book" button, so a customer who just agreed is not asked again.
     var agreedToRules = false;
@@ -79,6 +91,7 @@ Future<void> runFlexBooking(
         context,
         eligibility: eligibility,
         fareRupees: quote.total,
+        paymentMethod: flex.paymentMethod,
       );
       if (!accepted || !context.mounted) return;
     }

@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -335,10 +336,18 @@ class OrderStatusPill extends StatelessWidget {
   static const _green = (Color(0xFFDDF5E3), Color(0xFF1E9E3A));
   static const _blue = (Color(0xFFE6EBFF), vehicleChipTextColor);
   static const _red = (Color(0xFFFEE2E2), Color(0xFFDC2626));
+  static const _peach = (Color(0xFFFCE9D2), Color(0xFFC9731B));
 
   /// Translation key and (background, text) colours for [order].
   static (String, (Color, Color)) styleFor(ShipmentOrder order) =>
       switch (order.status) {
+        // A scheduled job still ahead of its pickup slot.
+        OrderStatus.inTransit when order.isUpcoming => (
+          order.hasDriver
+              ? 'order_status_accepted_scheduled'
+              : 'order_status_scheduled',
+          _peach,
+        ),
         OrderStatus.cancelled => ('cancelled', _red),
         OrderStatus.delivered => ('delivered', _blue),
         OrderStatus.inTransit when !order.hasDriver => (
@@ -770,7 +779,7 @@ class OrderEtaRow extends StatelessWidget {
             label: 'order_eta_short'.tr(),
             value: eta == null || eta.isEmpty
                 ? '--'
-                : EtaFormat.approxText(eta),
+                : EtaFormat.arrivalText(eta),
             caption: order.timeLeft,
             alignEnd: false,
           ),
@@ -886,9 +895,12 @@ class OrderProgressTrack extends StatelessWidget {
 
 /// Booked → Assigned → In Transit → Delivered.
 class OrderMilestones extends StatelessWidget {
-  const OrderMilestones({super.key, required this.step});
+  const OrderMilestones({super.key, required this.step, this.nodeSize = 18});
 
   final int step;
+
+  /// Diameter of each step's circle.
+  final double nodeSize;
 
   @override
   Widget build(BuildContext context) {
@@ -913,8 +925,8 @@ class OrderMilestones extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       Container(
-        width: 18,
-        height: 18,
+        width: nodeSize,
+        height: nodeSize,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: done ? colorsecondary : Colors.white,
@@ -924,7 +936,10 @@ class OrderMilestones extends StatelessWidget {
           ),
         ),
         child: done
-            ? const Icon(Icons.check, size: 12, color: Colors.white)
+            ? Padding(
+                padding: EdgeInsets.all(nodeSize * 0.22),
+                child: SvgPicture.asset('assets/images/milestone_check.svg'),
+              )
             : null,
       ),
       const SizedBox(width: 5),

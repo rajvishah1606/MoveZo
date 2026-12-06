@@ -1,3 +1,4 @@
+import '../../../core/utlis/dob_format.dart';
 import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:movezo/core/constants/common_images.dart';
 import 'package:movezo/routes/app_navigator.dart';
@@ -90,7 +91,9 @@ class MyProfileScreen extends StatelessWidget {
                     _buildStaticDataField(
                       context,
                       "dob".tr(),
-                      profileState.dob.localizeDigits(context),
+                      DobFormat.display(
+                        profileState.dob,
+                      ).localizeDigits(context),
                       icon: Icons.calendar_month_outlined,
                     ),
                     const SizedBox(height: 16),

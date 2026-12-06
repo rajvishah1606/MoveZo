@@ -49,4 +49,39 @@ class EtaFormat {
     if (value.isEmpty || value == '--' || value.startsWith('~')) return value;
     return '~$value';
   }
+
+  /// Arrival clock time as "02:15 PM" from a server value: an ISO date-time
+  /// (shown in the phone's local time), a 24-hour "14:15" / "14:15:00", or
+  /// text already in 12-hour form. Returns null when [value] is not a clock
+  /// time (for example "12 min"), so the caller can show it unchanged.
+  static String? clock(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty || text == '--') return null;
+    final hhmm = RegExp(
+      r'^(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp][Mm])?$',
+    ).firstMatch(text);
+    if (hhmm != null) {
+      var hour = int.parse(hhmm.group(1)!);
+      final minute = int.parse(hhmm.group(2)!);
+      final period = hhmm.group(3)?.toUpperCase();
+      if (minute > 59 || hour > 23 || (period != null && hour > 12)) {
+        return null;
+      }
+      if (period == 'PM' && hour < 12) hour += 12;
+      if (period == 'AM' && hour == 12) hour = 0;
+      return clockOf(DateTime(2000, 1, 1, hour, minute));
+    }
+    if (text.contains('T') || RegExp(r'^\d{4}-\d{2}-\d{2}').hasMatch(text)) {
+      final parsed = DateTime.tryParse(text);
+      if (parsed != null) return clockOf(parsed.toLocal());
+    }
+    return null;
+  }
+
+  /// "02:15 PM" for [time].
+  static String clockOf(DateTime time) => DateFormat('hh:mm a').format(time);
+
+  /// [value] as an arrival clock time when it is one, else as the server's
+  /// own text marked approximate (e.g. "~12 min").
+  static String arrivalText(String? value) => clock(value) ?? approxText(value);
 }

@@ -1033,6 +1033,7 @@ class OfficeDateChoicePanel extends StatelessWidget {
     final current = selected;
     final picked = await showDatePicker(
       context: context,
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
       initialDate:
           current != null && !current.isBefore(first) && !current.isAfter(last)
           ? current
