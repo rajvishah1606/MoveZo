@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../core/widgets/movezo_info_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -35,12 +37,19 @@ Future<void> cancelBookingFromMenu(
   required bool searching,
 }) async {
   final socket = context.read<FindingDriverProvider>();
+  // A trip opened from My Orders or a push (e.g. an assigned Scheduled
+  // booking) may not know its booking id yet: find it before asking.
+  await _ensureLoadId(context, socket);
+  if (!context.mounted) return;
   final picked = await showCancelReasonSheet(
     context,
     searching: searching,
     // An instant booking is free to cancel while it can still be cancelled
     // (until the partner arrives). Shifting moves have their own terms.
-    free: socket.shiftingBookingId == null && socket.canCancel,
+    free:
+        socket.shiftingBookingId == null &&
+        socket.canCancel &&
+        !socket.partnerAtPickup,
   );
   if (picked == null || !context.mounted) return;
   final canRebook = !searching && socket.canGetAnotherDriver;
@@ -53,15 +62,21 @@ Future<void> cancelBookingFromMenu(
           keepLabelKey: canRebook
               ? 'cancel_get_another_driver'
               : 'keep_booking',
+          free:
+              socket.shiftingBookingId == null &&
+              socket.canCancel &&
+              !socket.partnerAtPickup,
         );
   if (!context.mounted) return;
   if (choice == CancelRetainChoice.cancelAnyway) {
+    await _ensureLoadId(context, socket);
     final ok = await socket.cancelBooking(
       reason: picked.reason,
       note: picked.note,
     );
     if (!context.mounted) return;
     if (!ok) return _showError(context, socket);
+    unawaited(context.read<OrdersProvider>().loadOrders(refresh: true));
     await showCancelSuccessDialog(context);
     if (!context.mounted) return;
     DashboardNavigation.returnToHome(context);
@@ -81,9 +96,40 @@ Future<void> cancelBookingFromMenu(
   );
 }
 
+/// Makes sure [socket] knows the booking id Cancel needs. It is missing when
+/// the trip was opened from My Orders or a push instead of the booking flow:
+/// it is then read from the order's list data, else from the trip details.
+Future<void> _ensureLoadId(
+  BuildContext context,
+  FindingDriverProvider socket,
+) async {
+  if (socket.loadId != null || socket.shiftingBookingId != null) return;
+  final orders = context.read<OrdersProvider>();
+  final order = orders.activeOrder;
+  String? idIn(Map<String, dynamic> data) {
+    final load = data['load'];
+    final id = data['loadId'] ?? (load is Map ? load['id'] : null);
+    final text = id?.toString().trim() ?? '';
+    return text.isEmpty ? null : text;
+  }
+
+  // Only an order of the trip on screen: another active order is not it.
+  final sameTrip =
+      order != null && (socket.tripId == null || socket.tripId == order.tripId);
+  socket.setLoadId(sameTrip ? idIn(order.raw) : null);
+  if (socket.loadId != null) return;
+  final tripId = socket.tripId ?? order?.tripId;
+  if (tripId == null) return;
+  final trip = await orders.fetchTripDetails(tripId);
+  if (trip != null) socket.applyTripSnapshot({...trip, 'tripId': tripId});
+}
+
 /// Tells the customer their booking was cancelled by the driver or Movezo,
 /// then returns Home.
-Future<void> showBookingCancelledByOther(BuildContext context) async {
+Future<void> showBookingCancelledByOther(
+  BuildContext context, {
+  bool noDriver = false,
+}) async {
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
@@ -92,8 +138,14 @@ Future<void> showBookingCancelledByOther(BuildContext context) async {
       child: AlertDialog(
         key: const ValueKey('booking-cancelled-dialog'),
         backgroundColor: Colors.white,
-        title: Text('booking_cancelled_title'.tr()),
-        content: Text('booking_cancelled_body'.tr()),
+        title: Text(
+          (noDriver ? 'no_driver_accepted_title' : 'booking_cancelled_title')
+              .tr(),
+        ),
+        content: Text(
+          (noDriver ? 'no_driver_accepted_body' : 'booking_cancelled_body')
+              .tr(),
+        ),
         actions: [
           MovezoSheetPrimaryButton(
             key: const ValueKey('booking-cancelled-ok'),
@@ -229,6 +281,39 @@ Future<void> changeDropFromMenu(BuildContext context) async {
       )) {
     return _snack(context, 'v_drop_too_close'.tr());
   }
+  // A trip already under way changes through its own endpoint, which
+  // re-prices on the server and adds the change charge.
+  if (booking.canChangeDestination) {
+    final go = await _confirm(
+      context,
+      title: 'change_drop_title'.tr(),
+      body: 'change_destination_body'.tr(
+        namedArgs: {'address': picked.address},
+      ),
+      confirm: 'confirm_change'.tr(),
+    );
+    if (!go || !context.mounted) return;
+    final done = await booking.changeDestination(
+      address: picked.address,
+      latitude: picked.latitude,
+      longitude: picked.longitude,
+    );
+    if (!context.mounted) return;
+    if (!done) return _showError(context, booking);
+    final fare = (booking.lastDestinationChange?['fareAmount'] as num?);
+    return _snack(
+      context,
+      fare == null
+          ? 'drop_location_updated'.tr()
+          : 'destination_updated'.tr(
+              namedArgs: {
+                'fare': fare.toStringAsFixed(
+                  fare == fare.roundToDouble() ? 0 : 2,
+                ),
+              },
+            ),
+    );
+  }
   final confirmed = await _confirm(
     context,
     title: 'change_drop_title'.tr(),
@@ -271,8 +356,13 @@ void _showError(BuildContext context, FindingDriverProvider socket) {
     error == null
         ? 'booking_action_failed'.tr()
         : error == 'booking_not_ready' ||
+              error == 'reprice_failed' ||
+              error == 'cancel_unavailable_pickup_otp_verified' ||
+              error == 'cancel_unavailable_trip_in_progress' ||
+              error == 'destination_change_unavailable' ||
               error == FindingDriverProvider.locationLockedErrorKey ||
               error == 'cancel_not_allowed_after_arrival' ||
+              error == 'cancel_no_longer_possible' ||
               error == 'cancel_not_allowed_after_search_again'
         ? error.tr()
         : error,

@@ -82,6 +82,7 @@ Future<CancelRetainChoice?> showCancelRetainSheet(
   required String? customerName,
   required String bodyKey,
   required String keepLabelKey,
+  bool free = false,
 }) => showModalBottomSheet<CancelRetainChoice>(
   context: context,
   isScrollControlled: true,
@@ -91,6 +92,7 @@ Future<CancelRetainChoice?> showCancelRetainSheet(
     customerName: customerName,
     bodyKey: bodyKey,
     keepLabelKey: keepLabelKey,
+    free: free,
   ),
 );
 
@@ -357,12 +359,16 @@ class CancelRetainSheet extends StatelessWidget {
     required this.customerName,
     required this.bodyKey,
     required this.keepLabelKey,
+    this.free = false,
     super.key,
   });
 
   final String? customerName;
   final String bodyKey;
   final String keepLabelKey;
+
+  /// A free cancel must not warn that charges may apply.
+  final bool free;
 
   @override
   Widget build(BuildContext context) {
@@ -392,15 +398,17 @@ class CancelRetainSheet extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: _style(15, FontWeight.w400, _mutedColor),
                 ),
-                const SizedBox(height: 10),
-                // Read-only link (T&C touchpoint: when the user cancels).
-                LegalNotice(
-                  lead: 'legal_cancel_notice'.tr(),
-                  documents: const [LegalDocument.cancellation],
-                  tail: '.',
-                  fontSize: 12,
-                  textAlign: TextAlign.center,
-                ),
+                if (!free) ...[
+                  const SizedBox(height: 10),
+                  // Read-only link (T&C touchpoint: when the user cancels).
+                  LegalNotice(
+                    lead: 'legal_cancel_notice'.tr(),
+                    documents: const [LegalDocument.cancellation],
+                    tail: '.',
+                    fontSize: 12,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ],
             ),
           ),

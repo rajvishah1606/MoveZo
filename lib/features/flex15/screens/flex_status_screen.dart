@@ -154,7 +154,8 @@ class _FlexStatusViewState extends State<_FlexStatusView> {
       appBar: OfficeFlowAppBar(
         title: 'flex_track_title'.tr(),
         subtitle: [
-          'flex_booking_number'.tr(args: [provider.loadId]),
+          if (status?.orderReference case final reference?)
+            'finding_trip_title'.tr(args: [reference]),
           ?widget.vehicleName,
           'Flex 15',
         ].join(' · '),

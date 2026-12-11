@@ -13,7 +13,8 @@ import '../model/vehicle_spec.dart';
 const _sheetBackground = Color(0xFFFCFCFD);
 // The vehicle panel is white (no blue tint); the faint grey grid and border
 // keep it readable against the sheet.
-const _panelBlue = Color(0xFFFFFFFF);
+const _panelColor = Color(0xFFFFFFFF);
+const _boxColor = Color(0xFF3B82F6);
 const _gridLine = Color(0x14000000);
 const _titleColor = Color(0xFF1F2A44);
 const _mutedColor = Color(0xFF6B7280);
@@ -182,6 +183,7 @@ class _VehicleInfoSheet extends StatelessWidget {
                               title: spec.nameKey.tr(),
                               widthLabel: '$w $_unit'.localizeDigits(context),
                               heightLabel: '$h $_unit'.localizeDigits(context),
+                              boxRatio: spec.widthCm / spec.heightCm,
                             ),
                             const SizedBox(height: 22),
                             Text(
@@ -246,8 +248,9 @@ class _VehicleInfoSheet extends StatelessWidget {
   }
 }
 
-/// Light-blue measuring panel: our vehicle artwork with its width called out
-/// above and its height beside it.
+/// White measuring panel: the vehicle artwork on the left, and beside it the
+/// load box with its width above and its height at the side. The sizes belong
+/// to the box, so no measuring lines cross the vehicle.
 class _ArtworkPanel extends StatelessWidget {
   const _ArtworkPanel({
     required this.imageUrl,
@@ -255,6 +258,7 @@ class _ArtworkPanel extends StatelessWidget {
     required this.title,
     required this.widthLabel,
     required this.heightLabel,
+    required this.boxRatio,
   });
 
   final String imageUrl;
@@ -263,57 +267,115 @@ class _ArtworkPanel extends StatelessWidget {
   final String widthLabel;
   final String heightLabel;
 
+  /// Load box width ÷ height, so the drawn box keeps the real shape.
+  final double boxRatio;
+
   @override
   Widget build(BuildContext context) => Container(
-    height: 240,
+    height: 220,
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
-      color: _panelBlue,
+      color: _panelColor,
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: const Color(0xFFE5E7EB)),
     ),
     child: CustomPaint(
       painter: _GridPainter(),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
-        child: Column(
+        padding: const EdgeInsets.all(16),
+        child: Row(
           children: [
-            _WidthBracket(label: widthLabel),
-            const SizedBox(height: 8),
             Expanded(
-              child: Row(
-                children: [
-                  Expanded(
-                    // The API `imageUrl` (vehicle-types/<type>/primary/...)
-                    // is used for every vehicle; bundled artwork only when
-                    // the API sent none. Multiply drops the artwork's white
-                    // backdrop into the blue panel.
-                    child: asset != null
-                        ? Image.asset(
-                            asset!,
-                            fit: BoxFit.contain,
-                            filterQuality: FilterQuality.high,
-                            color: _panelBlue,
-                            colorBlendMode: BlendMode.multiply,
-                            semanticLabel: title,
-                          )
-                        : VehicleImage(
-                            imageUrl: imageUrl,
-                            semanticLabel: title,
-                            color: _panelBlue,
-                            colorBlendMode: BlendMode.multiply,
-                          ),
-                  ),
-                  const SizedBox(width: 10),
-                  _HeightBracket(label: heightLabel),
-                ],
-              ),
+              // The API `imageUrl` (vehicle-types/<type>/primary/...) is used
+              // for every vehicle; bundled artwork only when the API sent
+              // none. Multiply drops the artwork's white backdrop.
+              child: asset != null
+                  ? Image.asset(
+                      asset!,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                      color: _panelColor,
+                      colorBlendMode: BlendMode.multiply,
+                      semanticLabel: title,
+                    )
+                  : VehicleImage(
+                      imageUrl: imageUrl,
+                      semanticLabel: title,
+                      color: _panelColor,
+                      colorBlendMode: BlendMode.multiply,
+                    ),
+            ),
+            const SizedBox(width: 16),
+            _LoadBox(
+              widthLabel: widthLabel,
+              heightLabel: heightLabel,
+              ratio: boxRatio,
             ),
           ],
         ),
       ),
     ),
   );
+}
+
+/// The load box with its width called out above it and its height beside it.
+class _LoadBox extends StatelessWidget {
+  const _LoadBox({
+    required this.widthLabel,
+    required this.heightLabel,
+    required this.ratio,
+  });
+
+  final String widthLabel;
+  final String heightLabel;
+  final double ratio;
+
+  static const _height = 80.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = (_height * ratio).clamp(64.0, 104.0);
+    return Column(
+      key: const ValueKey('vehicle-info-load-box'),
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: width,
+          child: Column(
+            children: [
+              Text(widthLabel, style: _dimensionStyle),
+              const SizedBox(height: 4),
+              const SizedBox(
+                width: double.infinity,
+                height: 12,
+                child: CustomPaint(painter: _BracketPainter(horizontal: true)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: width,
+              height: _height,
+              decoration: BoxDecoration(
+                color: _boxColor,
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              height: _height,
+              child: _HeightBracket(label: heightLabel),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class _GridPainter extends CustomPainter {
@@ -338,32 +400,6 @@ class _GridPainter extends CustomPainter {
 const _dimensionColor = Color(0xFF1F2A44);
 
 TextStyle get _dimensionStyle => _style(17, FontWeight.w700);
-
-/// A measuring line across the top, with end ticks and the width in its
-/// middle.
-class _WidthBracket extends StatelessWidget {
-  const _WidthBracket({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 30,
-    child: Stack(
-      alignment: Alignment.center,
-      children: [
-        Positioned.fill(
-          child: CustomPaint(painter: _BracketPainter(horizontal: true)),
-        ),
-        Container(
-          color: _panelBlue,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Text(label, style: _dimensionStyle),
-        ),
-      ],
-    ),
-  );
-}
 
 /// A measuring line down the side, with end ticks and the height beside it.
 class _HeightBracket extends StatelessWidget {

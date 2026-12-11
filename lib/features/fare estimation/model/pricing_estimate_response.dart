@@ -311,6 +311,7 @@ class FareBreakdown {
     required this.loaderCharge,
     required this.loaderUnitRate,
     required this.protectionCharge,
+    this.extraStopCharge = 0,
     required this.returnCredit,
     required this.discounts,
   });
@@ -326,8 +327,24 @@ class FareBreakdown {
   final double loaderCharge;
   final double loaderUnitRate;
   final double protectionCharge;
+
+  /// Fee for the intermediate stops, when the quote itemises it.
+  final double extraStopCharge;
   final double returnCredit;
   final FareDiscounts discounts;
+
+  /// `extraStopCharge`, `extraStops.totalFee` or the `extraStopCharge` item.
+  static double _extraStopFee(Map<String, dynamic> json) {
+    final direct = _double(json['extraStopCharge']);
+    if (direct > 0) return direct;
+    final total = _double(_map(json['extraStops'])['totalFee']);
+    if (total > 0) return total;
+    for (final item in _list(json['items'])) {
+      final map = _map(item);
+      if ('${map['code']}' == 'extraStopCharge') return _double(map['amount']);
+    }
+    return 0;
+  }
 
   factory FareBreakdown.fromJson(Map<String, dynamic> json) => FareBreakdown(
     baseFare: _double(json['baseFare']),
@@ -341,6 +358,7 @@ class FareBreakdown {
     loaderCharge: _double(json['loaderCharge']),
     loaderUnitRate: _double(json['loaderUnitRate']),
     protectionCharge: _double(json['protectionCharge']),
+    extraStopCharge: _extraStopFee(json),
     returnCredit: _double(json['returnCredit']),
     discounts: FareDiscounts.fromJson(_map(json['discounts'])),
   );

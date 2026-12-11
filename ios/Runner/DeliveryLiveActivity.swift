@@ -41,14 +41,17 @@ private enum DeliveryLiveActivity {
       let step = arguments["step"] as? Int,
       let steps = arguments["steps"] as? Int
     else { return false }
-    let state = DeliveryActivityAttributes.ContentState(
+    var state = DeliveryActivityAttributes.ContentState(
       subject: subject,
       title: arguments["title"] as? String ?? "",
       body: arguments["body"] as? String ?? "",
       step: step,
       steps: steps,
       stepLabel: arguments["stepLabel"] as? String ?? "",
-      stageLabels: arguments["stageLabels"] as? [String] ?? [])
+      stageLabels: arguments["stageLabels"] as? [String] ?? [],
+      vehicle: arguments["vehicle"] as? String)
+    // An update that does not know the vehicle keeps the one already shown.
+    state.vehicle = state.vehicle ?? running(arguments).first?.content.state.vehicle
     let content = ActivityContent(state: state, staleDate: nil)
     let finished = step >= steps
 

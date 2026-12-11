@@ -167,7 +167,7 @@ class _RaiseQueryScreenState extends State<RaiseQueryScreen> {
         builder: (_) => RequestSubmittedScreen(
           ticket: ticket,
           issueTitle: widget.issue.titleKey.tr(),
-          orderLabel: _order?.id,
+          orderLabel: (_order?.id.isEmpty ?? true) ? null : _order!.id,
           firstResponseSlaHours: _provider.firstResponseSlaHours,
         ),
       ),
@@ -232,7 +232,13 @@ class _RaiseQueryScreenState extends State<RaiseQueryScreen> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Text(
-                      _order?.id ?? 'support_order_hint'.tr(),
+                      switch (_order) {
+                        null => 'support_order_hint'.tr(),
+                        // No Order ID from the server: name the route.
+                        final order when order.id.isEmpty =>
+                          '${order.pickupLocationKey} → ${order.dropoffLocationKey}',
+                        final order => order.id,
+                      },
                       style: _order == null
                           ? supportText(11, FontWeight.w400, supportMuted)
                           : supportText(11, FontWeight.w400),
@@ -688,10 +694,16 @@ class _OrderOption extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(order.id, style: supportText(12, FontWeight.w700)),
-                  const SizedBox(height: 2),
+                  if (order.id.isNotEmpty) ...[
+                    Text(order.id, style: supportText(12, FontWeight.w700)),
+                    const SizedBox(height: 2),
+                  ],
                   Text(
-                    '${order.pickupLocationKey} → ${order.dropoffLocationKey}',
+                    [
+                      order.pickupLocationKey,
+                      ...order.stopLocations,
+                      order.dropoffLocationKey,
+                    ].join(' → '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: supportText(10, FontWeight.w400, supportMuted),

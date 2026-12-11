@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 
+import '../../constants/common_images.dart';
 import '../../utils/app_logger.dart';
+import '../../utils/vehicle_asset.dart';
 import 'status_notifier.dart';
 
 /// The iOS delivery Live Activity: a progress bar on the Lock Screen, in
@@ -25,7 +27,19 @@ class LiveActivity {
         'stepLabel': notification.stepLabel,
         'stageLabels': notification.stageLabels,
         'alert': alert,
+        'vehicle': _vehicleImage(notification.vehicleClass),
       });
+
+  /// The picture's name in the widget extension's asset catalog.
+  static String? _vehicleImage(String? vehicleClass) =>
+      switch (vehicleAssetFor(vehicleClass)) {
+        CommonImages.vehicleBike => 'VehicleBike',
+        CommonImages.vehicleCycle => 'VehicleCycle',
+        CommonImages.vehiclePickupTruck => 'VehiclePickupTruck',
+        CommonImages.vehicleMiniTruck => 'VehicleMiniTruck',
+        CommonImages.vehicleThreeWheeler => 'VehicleThreeWheeler',
+        _ => null,
+      };
 
   /// Removes the activity of a delivery that stopped (cancelled, no driver).
   Future<void> end(PhoneNotification notification) => _invoke('end', {

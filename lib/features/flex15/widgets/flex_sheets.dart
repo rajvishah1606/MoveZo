@@ -50,7 +50,19 @@ String flexLockedMessage(FlexEligibility eligibility) {
     for (final reason in eligibility.lockReasons) flexReasonText(reason),
   };
   if (lines.isEmpty) return 'flex_unavailable'.tr();
-  return '${'flex_locked'.tr()}\n${lines.join('\n')}';
+  final done = eligibility.successfulReferrals;
+  final progress = eligibility.needsReferrals && done != null
+      ? [
+          'flex_referral_progress'.tr(
+            namedArgs: {
+              'done':
+                  '${done.clamp(0, eligibility.minimumSuccessfulReferrals)}',
+              'needed': '${eligibility.minimumSuccessfulReferrals}',
+            },
+          ),
+        ]
+      : const <String>[];
+  return '${'flex_locked'.tr()}\n${[...lines, ...progress].join('\n')}';
 }
 
 /// The matching window when the server has not said (spec: Flex 15, 28 Nov

@@ -1,3 +1,5 @@
+import 'trip_stop.dart';
+
 class EpodBundle {
   const EpodBundle({
     required this.mediaUrls,
@@ -323,9 +325,9 @@ List<String> _stopAddresses(dynamic value) => value is List
           ?_asString(
             stop is Map
                 ? _firstValue([
-                    _asMap(stop)['address'],
-                    _asMap(stop)['formattedAddress'],
-                    _asMap(stop)['name'],
+                    flatStop(stop)['address'],
+                    flatStop(stop)['formattedAddress'],
+                    flatStop(stop)['name'],
                   ])
                 : stop,
           ),

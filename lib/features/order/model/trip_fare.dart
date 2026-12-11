@@ -24,6 +24,14 @@ class TripFare {
     this.igst,
     this.total,
     this.status,
+    this.couponAmount,
+    this.couponCode,
+    this.couponLabel,
+    this.tripFareBeforePromo,
+    this.totalBeforePromo,
+    this.extraStopsCount,
+    this.extraStopsFee,
+    this.destinationChangeCharge,
   });
 
   final double? tripFare;
@@ -42,6 +50,37 @@ class TripFare {
   /// `estimated` until the backend finalises the fare.
   final String? status;
 
+  /// Coupon savings in rupees (`promoCode.discountAmount` /
+  /// `discountAmount`), null or 0 without a coupon. `total` and `tripFare`
+  /// are already after it: never subtract it from them again.
+  final double? couponAmount;
+  final String? couponCode;
+
+  /// `discounts[].label`, e.g. "Coupon SAVE19".
+  final String? couponLabel;
+  final double? tripFareBeforePromo;
+  final double? totalBeforePromo;
+
+  /// Extra-stop fee shown as its own row (`fareDetails.extraStops`, else the
+  /// `extraStopCharge` breakdown item). Display only: the API already
+  /// includes it in the fare, so it is never added to anything.
+  final int? extraStopsCount;
+  final double? extraStopsFee;
+
+  /// Total of the mid-trip destination change charges (rupees).
+  final double? destinationChangeCharge;
+
+  bool get hasDestinationChangeCharge => (destinationChangeCharge ?? 0) > 0;
+
+  bool get hasExtraStops => (extraStopsFee ?? 0) > 0;
+
+  bool get hasCoupon => (couponAmount ?? 0) > 0;
+
+  /// The trip fare to list above a coupon row, so the rows add up: the
+  /// before-coupon figure when there is a coupon, else [tripFare].
+  double? get tripFareForRows =>
+      hasCoupon ? (tripFareBeforePromo ?? tripFare) : tripFare;
+
   bool get isEstimated => status?.toLowerCase() == 'estimated';
 
   /// True when the trip payload carried any fare figure at all.
@@ -51,6 +90,10 @@ class TripFare {
       fareWithoutTax != null ||
       taxAmount != null ||
       total != null;
+
+  /// "Coupon SAVE19": the server's label, else built from the code.
+  String? couponRowLabel(String Function(String code) fallback) =>
+      couponLabel ?? (couponCode == null ? null : fallback(couponCode!));
 
   /// The fare object of a trip payload (`fareDetails` first).
   static Map<String, dynamic> pricingOf(Map<String, dynamic> trip) => _firstMap(
@@ -93,7 +136,60 @@ class TripFare {
         trip['amount'],
       ]),
       status: _text([pricing['status']]),
+      couponAmount: _number([
+        _map(pricing['promoCode'])['discountAmount'],
+        pricing['discountAmount'],
+        _firstDiscount(pricing)?['amount'],
+      ]),
+      couponCode: _text([_map(pricing['promoCode'])['code']]),
+      couponLabel: _text([_firstDiscount(pricing)?['label']]),
+      tripFareBeforePromo: _number([pricing['tripFareBeforePromo']]),
+      totalBeforePromo: _number([pricing['totalFareBeforePromo']]),
+      extraStopsCount: _number([_map(pricing['extraStops'])['count']])?.toInt(),
+      extraStopsFee: _number([
+        _map(pricing['extraStops'])['totalFee'],
+        _extraStopItem(pricing)?['amount'],
+      ]),
+      destinationChangeCharge: _number([
+        pricing['destinationChangeCharge'],
+        _map(pricing['destinationChange'])['totalCharge'],
+        _itemAmount(pricing, 'destinationChangeCharge'),
+      ]),
     );
+  }
+
+  /// The `extraStopCharge` line of `breakdown.items[]`.
+  static Map<String, dynamic>? _extraStopItem(Map<String, dynamic> pricing) =>
+      _item(pricing, 'extraStopCharge');
+
+  static dynamic _itemAmount(Map<String, dynamic> pricing, String code) =>
+      _item(pricing, code)?['amount'];
+
+  static Map<String, dynamic>? _item(
+    Map<String, dynamic> pricing,
+    String code,
+  ) {
+    final items = _map(pricing['breakdown'])['items'];
+    if (items is! List) return null;
+    for (final item in items) {
+      final map = _map(item);
+      if (map['code']?.toString() == code) return map;
+    }
+    return null;
+  }
+
+  /// The coupon line of `discounts[]` (`code: promo_code`), else the first.
+  static Map<String, dynamic>? _firstDiscount(Map<String, dynamic> pricing) {
+    final list = pricing['discounts'];
+    if (list is! List) return null;
+    final items = [
+      for (final item in list)
+        if (item is Map) _map(item),
+    ];
+    return items
+            .where((item) => item['code']?.toString() == 'promo_code')
+            .firstOrNull ??
+        items.firstOrNull;
   }
 
   static double? _number(List<dynamic> values) {

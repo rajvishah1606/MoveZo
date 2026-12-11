@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_font.dart';
+import '../../../core/constants/common_images.dart';
 import '../../../core/constants/layout_constants.dart';
 import '../../fare estimation/model/pricing_estimate_request.dart';
 import '../provider/vehicle_selection_provider.dart';
@@ -46,7 +47,7 @@ class CouponRow extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             : const Icon(Icons.chevron_right_rounded),
-        onTap: busy ? null : () => _openSheet(context),
+        onTap: busy ? null : () => _openPopup(context),
       );
     } else {
       body = _tile(
@@ -121,34 +122,29 @@ class CouponRow extends StatelessWidget {
     ),
   );
 
-  Future<void> _openSheet(BuildContext context) {
+  Future<void> _openPopup(BuildContext context) {
     final provider = context.read<VehicleSelectionProvider>();
-    return showModalBottomSheet<void>(
+    return showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: colorWhite,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (_) => ChangeNotifierProvider.value(
         value: provider,
-        child: _CouponSheet(request: request, files: files),
+        child: _CouponPopup(request: request, files: files),
       ),
     );
   }
 }
 
-class _CouponSheet extends StatefulWidget {
-  const _CouponSheet({required this.request, required this.files});
+class _CouponPopup extends StatefulWidget {
+  const _CouponPopup({required this.request, required this.files});
 
   final PricingEstimateRequest request;
   final List<XFile> files;
 
   @override
-  State<_CouponSheet> createState() => _CouponSheetState();
+  State<_CouponPopup> createState() => _CouponPopupState();
 }
 
-class _CouponSheetState extends State<_CouponSheet> {
+class _CouponPopupState extends State<_CouponPopup> {
   final _controller = TextEditingController();
 
   @override
@@ -167,77 +163,147 @@ class _CouponSheetState extends State<_CouponSheet> {
     if (ok && mounted) Navigator.pop(context);
   }
 
+  /// `coupon_bg.png`: its size, and where its close button is drawn.
+  static const _cardSize = Size(1122, 1402);
+  static const _closeCenter = Offset(1003, 127);
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<VehicleSelectionProvider>();
     final error = provider.promoError;
     final busy = provider.isApplyingPromo;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        20,
-        20,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'coupon_apply'.tr(),
-            style: TextStyle(
-              fontFamily: Fonts.fontFamily,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            key: const ValueKey('coupon-field'),
-            controller: _controller,
-            autofocus: true,
-            enabled: !busy,
-            textCapitalization: TextCapitalization.characters,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9# _-]')),
-              LengthLimitingTextInputFormatter(30),
-            ],
-            decoration: InputDecoration(
-              hintText: 'coupon_hint'.tr(),
-              // The backend's own message for a refused code; our key for an
-              // empty field.
-              errorText: error == 'promo_code_empty' ? error!.tr() : error,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            onSubmitted: (_) => _apply(),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton(
-              key: const ValueKey('coupon-apply-button'),
-              style: FilledButton.styleFrom(
-                backgroundColor: _blue,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: Color(0xFFBFD0F8)),
+    );
+    return Dialog(
+      key: const ValueKey('coupon-popup'),
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final scale = width / _cardSize.width;
+            // Scrolls when the keyboard leaves less room than the card needs.
+            return SingleChildScrollView(
+              child: SizedBox(
+                width: width,
+                height: _cardSize.height * scale,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Image.asset(
+                        CommonImages.couponBackground,
+                        fit: BoxFit.fill,
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(30, 28, 30, 36),
+                        child: Column(
+                          children: [
+                            // Takes the room the text and field leave.
+                            Expanded(
+                              child: Image.asset(
+                                CommonImages.applyCoupon,
+                                fit: BoxFit.contain,
+                                excludeFromSemantics: true,
+                              ),
+                            ),
+                            Text(
+                              'coupon_apply'.tr(),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontFamily: Fonts.fontFamily,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF14213D),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            TextField(
+                              key: const ValueKey('coupon-field'),
+                              controller: _controller,
+                              enabled: !busy,
+                              textAlign: TextAlign.center,
+                              textCapitalization: TextCapitalization.characters,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp(r'[A-Za-z0-9# _-]'),
+                                ),
+                                LengthLimitingTextInputFormatter(30),
+                              ],
+                              decoration: InputDecoration(
+                                hintText: 'coupon_hint'.tr(),
+                                filled: true,
+                                fillColor: colorWhite,
+                                isDense: true,
+                                // The backend's own message for a refused
+                                // code; our key for an empty field.
+                                errorText: error == 'promo_code_empty'
+                                    ? error!.tr()
+                                    : error,
+                                errorMaxLines: 2,
+                                border: border,
+                                enabledBorder: border,
+                              ),
+                              onSubmitted: (_) => _apply(),
+                            ),
+                            const SizedBox(height: 14),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 48,
+                              child: FilledButton(
+                                key: const ValueKey('coupon-apply-button'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: _blue,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed: busy ? null : _apply,
+                                child: busy
+                                    ? const SizedBox.square(
+                                        dimension: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : Text('coupon_apply_button'.tr()),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    // The close button is part of the artwork.
+                    Positioned(
+                      left: _closeCenter.dx * scale - 24,
+                      top: _closeCenter.dy * scale - 24,
+                      width: 48,
+                      height: 48,
+                      child: Semantics(
+                        button: true,
+                        label: MaterialLocalizations.of(
+                          context,
+                        ).closeButtonLabel,
+                        child: GestureDetector(
+                          key: const ValueKey('coupon-close'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => Navigator.pop(context),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              onPressed: busy ? null : _apply,
-              child: busy
-                  ? const SizedBox.square(
-                      dimension: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text('coupon_apply_button'.tr()),
-            ),
-          ),
-        ],
+            );
+          },
+        ),
       ),
     );
   }

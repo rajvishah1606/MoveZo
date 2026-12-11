@@ -379,7 +379,8 @@ class _InvoiceDocument extends StatelessWidget {
                     const SizedBox(height: 4),
                     if (invoice.invoiceNumber != null)
                       _meta('${'invoice_no'.tr()} ${invoice.invoiceNumber}'),
-                    _meta('${'invoice_order_id'.tr()}: ${invoice.orderId}'),
+                    if (invoice.orderId.isNotEmpty)
+                      _meta('${'invoice_order_id'.tr()}: ${invoice.orderId}'),
                     if (invoice.issuedAt != null)
                       _meta(_date(invoice.issuedAt!)),
                   ],

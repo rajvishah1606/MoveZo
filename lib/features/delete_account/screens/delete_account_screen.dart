@@ -122,15 +122,18 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
 
   Widget _blocked() {
     String label(DeletionBlocker blocker) =>
-        switch (blocker.type) {
-          DeletionBlockerType.trip => 'delete_account_blocker_trip',
-          DeletionBlockerType.driverSearch => 'delete_account_blocker_search',
-          DeletionBlockerType.shifting => 'delete_account_blocker_shifting',
-        }.tr(
-          args: blocker.type == DeletionBlockerType.driverSearch
-              ? null
-              : [blocker.reference],
-        );
+        (switch (blocker.type) {
+              DeletionBlockerType.trip => 'delete_account_blocker_trip',
+              DeletionBlockerType.driverSearch =>
+                'delete_account_blocker_search',
+              DeletionBlockerType.shifting => 'delete_account_blocker_shifting',
+            }.tr(
+              args: blocker.type == DeletionBlockerType.driverSearch
+                  ? null
+                  : [blocker.reference],
+            ))
+            // No Order ID: drop the dangling colon.
+            .replaceFirst(RegExp(r':\s*$'), '');
 
     return _page([
       DeleteAccountCard(

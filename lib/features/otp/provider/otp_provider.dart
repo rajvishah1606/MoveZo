@@ -10,6 +10,7 @@ import '../../../routes/app_navigator.dart';
 import '../../../routes/app_pages.dart';
 import '../../../core/services/shared_preferences.dart';
 import '../model/otp_session_model.dart';
+import '../../referral/services/referral_service.dart';
 import '../../dashboard/provider/dashboard_provider.dart';
 import '../../../core/services/api_error_message.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -267,6 +268,9 @@ class OtpProvider extends ChangeNotifier {
 
       // Register this phone for push; never blocks sign-in.
       unawaited(PushRegistrationService.instance.register());
+
+      // A referral code typed at signup is applied now the account is active.
+      unawaited(ReferralService().applyPendingSignupCode());
 
       if (!context.mounted) return;
 

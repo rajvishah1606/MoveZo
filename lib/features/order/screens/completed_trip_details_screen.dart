@@ -11,10 +11,13 @@ import '../../../core/widgets/vehicle_image.dart';
 import '../../../routes/app_navigator.dart';
 import '../../livetracking/screens/epod_invoice_screen.dart';
 import '../../livetracking/provider/epod_invoice_provider.dart';
+import '../../../core/widgets/movezo_dashed_line.dart';
+import '../../livetracking/model/trip_stop.dart';
 import '../model/trip_fare.dart';
 import '../model/trip_times.dart';
 import '../provider/orders_provider.dart';
 import '../rebook/book_again_button.dart';
+import '../rebook/booking_memory.dart';
 import '../services/invoice_download.dart';
 import '../../../core/widgets/route_point_marker.dart';
 import 'package:movezo/core/utils/vehicle_category.dart';
@@ -91,6 +94,50 @@ class _CompletedTripDetailsScreenState
     VehicleImageCache.ensureLoaded().then((_) {
       if (mounted) setState(() {});
     });
+    _loadBookedStops();
+  }
+
+  /// The stops as booked on this phone, for receivers the trip API omits.
+  List<dynamic> _bookedStops = const [];
+
+  Future<void> _loadBookedStops() async {
+    final load = _root['load'];
+    final loadId = _root['loadId'] ?? (load is Map ? load['id'] : null);
+    if (loadId == null) return;
+    final booking = await BookingMemory.byLoadId({'$loadId'});
+    final stops = booking?['stops'];
+    if (mounted && stops is List) setState(() => _bookedStops = stops);
+  }
+
+  /// [stop] with the booked receiver name / phone wherever the trip API sent
+  /// none.
+  Map<String, dynamic> _withBookedReceiver(
+    int index,
+    Map<String, dynamic> stop,
+  ) {
+    // Only when both list the same stops, so a receiver never moves stops.
+    if (_bookedStops.length != _stops.length) return stop;
+    final booked = _map(_bookedStops[index]);
+    final contact = _firstMap([stop['contact'], stop['receiver']]);
+    bool has(List<dynamic> values) => _text(values, fallback: '').isNotEmpty;
+    return {
+      ...stop,
+      if (!has([
+        stop['contactName'],
+        stop['receiverName'],
+        contact['fullName'],
+        contact['name'],
+      ]))
+        'receiverName': booked['contactName'] ?? booked['receiverName'],
+      if (!has([
+        stop['contactPhone'],
+        stop['contactNumber'],
+        stop['receiverPhone'],
+        contact['phone'],
+        contact['phoneNumber'],
+      ]))
+        'receiverPhone': booked['contactNumber'] ?? booked['receiverPhone'],
+    };
   }
 
   /// Trip API image when the backend sends one, else the artwork remembered
@@ -178,8 +225,9 @@ class _CompletedTripDetailsScreenState
     if (stops is! List) return const [];
     return [
       for (final stop in stops)
+        // The trip API nests the place under `location`.
         if (stop is Map)
-          _map(stop)
+          flatStop(stop)
         else if ((stop?.toString().trim() ?? '').isNotEmpty)
           {'address': stop.toString().trim()},
     ];
@@ -291,16 +339,18 @@ class _CompletedTripDetailsScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        widget.order.id,
-                        style: TextStyle(
-                          color: colorregulartext,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          fontFamily: Fonts.helveticaBold,
+                      if (widget.order.id.isNotEmpty) ...[
+                        Text(
+                          widget.order.id,
+                          style: TextStyle(
+                            color: colorregulartext,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            fontFamily: Fonts.helveticaBold,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
+                        const SizedBox(height: 4),
+                      ],
                       Text(
                         widget.order.timestamp,
                         style: const TextStyle(
@@ -453,6 +503,7 @@ class _CompletedTripDetailsScreenState
                       children: [
                         _locationRow(
                           pickup: true,
+                          connectBelow: true,
                           time: times.pickup,
                           timeLabelKey: times.pickupLabelKey,
                           contact: _contact(_pickup, side: 'pickup'),
@@ -462,18 +513,30 @@ class _CompletedTripDetailsScreenState
                           ),
                         ),
                         for (final (index, stop) in _stops.indexed) ...[
-                          const SizedBox(height: 14),
                           _locationRow(
                             pickup: false,
+                            connectBelow: true,
                             stopNumber: index + 1,
                             contact: _contact(
-                              stop,
-                              fallback: '${'stop'.tr()} ${index + 1}',
+                              _withBookedReceiver(index, stop),
+                              // "Stop 1 · Pickup" when the trip says what
+                              // happens there.
+                              fallback: [
+                                '${'stop'.tr()} ${index + 1}',
+                                if (const {
+                                  'pickup',
+                                  'drop',
+                                }.contains('${stop['action']}'))
+                                  'stop_action_${stop['action']}'.tr(),
+                              ].join(' · '),
                             ),
                             address: _address(stop, ''),
+                            time: DateTime.tryParse(
+                              '${stop['completedAt'] ?? ''}',
+                            )?.toLocal(),
+                            timeLabelKey: 'stop_completed_label',
                           ),
                         ],
-                        const SizedBox(height: 14),
                         _locationRow(
                           pickup: false,
                           time: times.drop,
@@ -513,8 +576,17 @@ class _CompletedTripDetailsScreenState
                   const SizedBox(height: 16),
                   _fareRow(
                     'order_details_trip_fare'.tr(),
-                    fare.tripFare ?? (fare.hasAny ? null : total),
+                    fare.tripFareForRows ?? (fare.hasAny ? null : total),
                   ),
+                  if (fare.hasCoupon)
+                    _fareRow(
+                      fare.couponRowLabel(
+                            (code) =>
+                                'coupon_row'.tr(namedArgs: {'code': code}),
+                          ) ??
+                          'coupon_row_plain'.tr(),
+                      -fare.couponAmount!,
+                    ),
                   if (fare.movezoFee != null)
                     _fareRow('order_details_movezo_fee'.tr(), fare.movezoFee),
                   _fareRow(
@@ -624,62 +696,89 @@ class _CompletedTripDetailsScreenState
     int? stopNumber,
     DateTime? time,
     String? timeLabelKey,
-  }) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      if (stopNumber != null)
-        RoutePointMarker.stop(stopNumber, size: 22)
-      else if (pickup)
-        const RoutePointMarker.pickup(size: 22)
-      else
-        const RoutePointMarker.drop(size: 22),
-      const SizedBox(width: 10),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              contact,
-              style: TextStyle(
-                color: colorregulartext,
-                fontWeight: FontWeight.w700,
-                fontSize: Fonts.sizeBold,
-                fontFamily: Fonts.helveticaBold,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              address,
-              style: const TextStyle(
-                color: _muted,
-                fontSize: Fonts.sizeRegular,
-                fontFamily: Fonts.helveticaRegular,
-                height: 1.3,
-              ),
-            ),
-            if (time != null) ...[
-              const SizedBox(height: 3),
-              Text(
-                [
-                  if (timeLabelKey != null) timeLabelKey.tr(),
-                  timeLabelKey == 'trip_time_scheduled'
-                      ? DeliverySlots.describe(time)
-                      : DateFormat('d MMM, h:mm a').format(time),
-                ].join(' · '),
-                key: ValueKey(
-                  'completed-trip-time-${pickup ? 'pickup' : 'drop'}',
+    bool connectBelow = false,
+  }) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Marker with the vertical line down to the next point.
+        SizedBox(
+          width: 22,
+          child: Column(
+            children: [
+              if (stopNumber != null)
+                RoutePointMarker.stop(stopNumber, size: 22)
+              else if (pickup)
+                const RoutePointMarker.pickup(size: 22)
+              else
+                const RoutePointMarker.drop(size: 22),
+              if (connectBelow)
+                Expanded(
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                    child: MovezoDashedLine(
+                      axis: Axis.vertical,
+                      color: Color(0xFFD1D5DB),
+                      thickness: 2,
+                      dashLength: 4,
+                      gapLength: 4,
+                    ),
+                  ),
                 ),
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: Fonts.sizeRegular,
-                  fontFamily: Fonts.helveticaRegular,
-                ),
-              ),
             ],
-          ],
+          ),
         ),
-      ),
-    ],
+        const SizedBox(width: 10),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(bottom: connectBelow ? 14 : 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  contact,
+                  style: TextStyle(
+                    color: colorregulartext,
+                    fontWeight: FontWeight.w700,
+                    fontSize: Fonts.sizeBold,
+                    fontFamily: Fonts.helveticaBold,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  address,
+                  style: const TextStyle(
+                    color: _muted,
+                    fontSize: Fonts.sizeRegular,
+                    fontFamily: Fonts.helveticaRegular,
+                    height: 1.3,
+                  ),
+                ),
+                if (time != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    [
+                      if (timeLabelKey != null) timeLabelKey.tr(),
+                      timeLabelKey == 'trip_time_scheduled'
+                          ? DeliverySlots.describe(time)
+                          : DateFormat('d MMM, h:mm a').format(time),
+                    ].join(' · '),
+                    key: ValueKey(
+                      'completed-trip-time-${pickup ? 'pickup' : 'drop'}',
+                    ),
+                    style: const TextStyle(
+                      color: _muted,
+                      fontSize: Fonts.sizeRegular,
+                      fontFamily: Fonts.helveticaRegular,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
   );
 
   /// One fare line: label on the left, amount right-aligned. Every line
@@ -738,6 +837,7 @@ class _CompletedTripDetailsScreenState
     final phone = _text([
       apiContact.phone,
       location['contactPhone'],
+      location['contactNumber'],
       location['receiverPhone'],
       contact['phone'],
       contact['phoneNumber'],

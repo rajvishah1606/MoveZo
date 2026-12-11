@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/common_font.dart';
+import '../../../core/utlis/delivery_slot.dart';
 import '../../dashboard/provider/dashboard_provider.dart';
 import '../../order/order_navigation.dart';
 import '../../order/provider/orders_provider.dart';
@@ -18,7 +19,8 @@ class HomeActiveOrderSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final order = context.watch<OrdersProvider>().activeOrder;
-    if (order == null) return const SizedBox.shrink();
+    // A scheduled job still ahead of its slot is shown as Upcoming instead.
+    if (order == null || order.isUpcoming) return const SizedBox.shrink();
 
     return Column(
       key: const ValueKey('home-active-orders'),
@@ -72,6 +74,42 @@ class HomeActiveOrderSection extends StatelessWidget {
           order: order,
           compact: true,
           footer: HomeTripOtpRow(order: order),
+          onTap: () => openShipmentOrder(context, order),
+        ),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+}
+
+/// Home "Upcoming: (slot)": the soonest scheduled booking that has not
+/// started, opening its booking details (Change slot / Cancel). Renders
+/// nothing without one.
+class HomeUpcomingOrderSection extends StatelessWidget {
+  const HomeUpcomingOrderSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final order = context.watch<OrdersProvider>().upcomingOrders.firstOrNull;
+    final slot = order?.scheduledAt;
+    if (order == null || slot == null) return const SizedBox.shrink();
+    return Column(
+      key: const ValueKey('home-upcoming-order'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'home_upcoming_label'.tr(args: [DeliverySlots.describe(slot)]),
+          style: const TextStyle(
+            fontSize: Fonts.sizeBold,
+            fontWeight: FontWeight.w700,
+            fontFamily: Fonts.helveticaBold,
+            color: Color(0xFF1F1F1F),
+          ),
+        ),
+        const SizedBox(height: 12),
+        ActiveTrackingCard(
+          order: order,
+          compact: true,
           onTap: () => openShipmentOrder(context, order),
         ),
         const SizedBox(height: 20),

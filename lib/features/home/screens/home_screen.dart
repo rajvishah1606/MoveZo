@@ -114,6 +114,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ServicesGridMatrix(),
               const SizedBox(height: 20),
               // Below Other Services; renders nothing without a running trip.
+              const HomeUpcomingOrderSection(),
               const HomeActiveOrderSection(),
               SecondaryPromoBannerBox(),
               const SizedBox(height: 20),

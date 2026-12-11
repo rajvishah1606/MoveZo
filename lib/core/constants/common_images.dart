@@ -17,6 +17,7 @@ class CommonImages {
   static const vehicleCycle = "$assets/vehicles/cycle.png";
   static const vehicleBike = "$assets/vehicles/bike.png";
   static const vehicleMiniTruck = "$assets/vehicles/mini_truck.png";
+  static const vehicleThreeWheeler = "$assets/three_wheeler.png";
   static const vehiclePickupTruck = "$assets/vehicles/pickup_truck.png";
   static const savingsTruck = "$assets/office_shifting/quote_instant.png";
   static const map_icon = "$assets/map_icon.png";
@@ -88,6 +89,8 @@ class CommonImages {
   // Help & Support
   static const helpSupportBanner = "assets/help_supportBanner.png";
   static const ticket = "$assets/Ticket.png";
+  static const referral = "$assets/Refral.png";
+  static const referEarn = "$assets/Reeral_earn.png";
   static const bookingsOrders = "$assets/Bookings_Orders.png";
   static const paymentWallet = "$assets/payment_wallet.png";
   static const vehicleDocuments = "$assets/Vehicle_Documents.png";
@@ -98,4 +101,7 @@ class CommonImages {
   static const raiseQueryBanner = "$assets/raise_query_banner.png";
   static const restrictedBanner = "$assets/restricted_banner.png";
   static const requestSubmittedBanner = "$assets/request_Submited_banner.png";
+
+  static const applyCoupon = 'assets/images/apply_coupon.png';
+  static const couponBackground = 'assets/images/coupon_bg.png';
 }

@@ -118,7 +118,13 @@ class _SchedulePickupScreenState extends State<SchedulePickupScreen> {
   @override
   Widget build(BuildContext context) {
     final now = widget.now();
-    final slots = DeliverySlots.openOn(_day, now: now);
+    // Every slot of the day; the ones starting within the lead time are
+    // greyed out ("Too soon") instead of vanishing.
+    final openSlots = DeliverySlots.openOn(_day, now: now);
+    final slots = [
+      for (final hour in DeliverySlots.startHours)
+        DateTime(_day.year, _day.month, _day.day, hour),
+    ];
     final slot = _slot;
     // "Area → Area": the first part of each address.
     final route = [widget.pickupAddress, widget.dropAddress]
@@ -186,13 +192,15 @@ class _SchedulePickupScreenState extends State<SchedulePickupScreen> {
             style: _style(13, FontWeight.w400, _mutedColor),
           ),
           const SizedBox(height: 10),
-          if (slots.isEmpty)
+          if (openSlots.isEmpty)
             Text(
               'schedule_slot_none'.tr(),
               key: const ValueKey('schedule-no-slots'),
               style: _style(14, FontWeight.w700),
             )
           else
+            const SizedBox.shrink(),
+          if (openSlots.isNotEmpty)
             LayoutBuilder(
               builder: (context, box) => Wrap(
                 spacing: 8,
@@ -205,11 +213,15 @@ class _SchedulePickupScreenState extends State<SchedulePickupScreen> {
                       width: (box.maxWidth - 16) / 3,
                       height: 44,
                       selected: start == slot,
+                      enabled: openSlots.contains(start),
                       onTap: () => setState(() {
                         _slot = start;
                         _error = null;
                       }),
                       label: DeliverySlots.range(start),
+                      hint: openSlots.contains(start)
+                          ? null
+                          : 'schedule_slot_too_soon'.tr(),
                     ),
                 ],
               ),
@@ -242,9 +254,16 @@ class _Choice extends StatelessWidget {
     required this.onTap,
     required this.width,
     required this.height,
+    this.enabled = true,
+    this.hint,
     super.key,
   });
 
+  /// False greys the box out and ignores taps.
+  final bool enabled;
+
+  /// Small line under the label ("Too soon").
+  final String? hint;
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -256,13 +275,17 @@ class _Choice extends StatelessWidget {
     button: true,
     selected: selected,
     child: Material(
-      color: selected ? colorsecondary : Colors.white,
+      color: selected
+          ? colorsecondary
+          : enabled
+          ? Colors.white
+          : const Color(0xFFF3F4F6),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(color: selected ? colorsecondary : _borderColor),
       ),
       child: InkWell(
-        onTap: onTap,
+        onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(10),
         child: SizedBox(
           width: width,
@@ -272,14 +295,32 @@ class _Choice extends StatelessWidget {
               fit: BoxFit.scaleDown,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  label.localizeDigits(context),
-                  textAlign: TextAlign.center,
-                  style: _style(
-                    13,
-                    FontWeight.w700,
-                    selected ? Colors.white : _titleColor,
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label.localizeDigits(context),
+                      textAlign: TextAlign.center,
+                      style: _style(
+                        13,
+                        FontWeight.w700,
+                        selected
+                            ? Colors.white
+                            : enabled
+                            ? _titleColor
+                            : const Color(0xFF9CA3AF),
+                      ),
+                    ),
+                    if (hint != null)
+                      Text(
+                        hint!,
+                        style: _style(
+                          10,
+                          FontWeight.w400,
+                          const Color(0xFF9CA3AF),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),

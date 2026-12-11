@@ -17,5 +17,7 @@ struct DeliveryActivityAttributes: ActivityAttributes {
     var stepLabel: String
     /// Short name of every stage, in order.
     var stageLabels: [String]
+    /// Asset name of the booked vehicle's picture; nil shows none.
+    var vehicle: String?
   }
 }

@@ -432,10 +432,6 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
                             // 4. Value Added Options Section
                             _buildValueAddedOptions(context, provider),
                             const SizedBox(height: 16),
-
-                            // 5. Savings Banner
-                            _buildSavingsBanner(context),
-                            const SizedBox(height: 16),
                           ],
                         ),
                       ),
@@ -692,6 +688,42 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
                         ),
                       ),
                     ),
+                    // Intermediate stops, in order, between pickup and drop.
+                    for (final stop in widget.stops) ...[
+                      Row(
+                        children: [
+                          const CircleAvatar(
+                            radius: 4,
+                            backgroundColor: Color(0xFFF59E0B),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              stop.address.localizeDigits(context),
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: Fonts.sizeBold,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(
+                        height: 22,
+                        width: 8,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 3),
+                          child: MovezoDashedLine(
+                            axis: Axis.vertical,
+                            color: Color(0xFFD1D5DB),
+                            thickness: 2,
+                            dashLength: 4,
+                            gapLength: 4,
+                          ),
+                        ),
+                      ),
+                    ],
                     Row(
                       children: [
                         const CircleAvatar(
@@ -1358,132 +1390,8 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
             onChanged: provider.toggleEcoDelivery,
           ),
         ),
-        // Smart Return Saver and Capacity Share are for loads above 100 kg.
+        // Capacity Share is for loads above 100 kg.
         if (provider.isShareableLoad) ...[
-          const SizedBox(height: 16),
-
-          // Smart Return Saver Option
-          Container(
-            width: MediaQuery.of(context).size.width,
-            padding: EdgeInsets.only(left: 16, right: 16, top: 15, bottom: 15),
-            decoration: BoxDecoration(
-              color: colorWhite,
-
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              children: [
-                _buildToggleOptionRow(
-                  icon: CommonImages.smart_return,
-                  // iconColor: Colors.indigo,
-                  title: "smart_return_saver".tr(),
-                  badgeText: "save_more".tr(),
-                  subtitle: "smart_return_sub".tr(),
-                  value: provider.isSmartReturnSaver,
-                  onChanged: provider.toggleSmartReturnSaver,
-                ),
-                if (provider.isSmartReturnSaver) ...[
-                  Container(
-                    width: MediaQuery.of(context).size.width,
-                    padding: EdgeInsets.only(
-                      left: 16,
-                      right: 16,
-                      top: 15,
-                      bottom: 15,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorbackground,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      children: [
-                        if (provider.isSmartReturnSaver) ...[
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    "pickup_flexibility".tr(),
-                                    style: TextStyle(
-                                      fontSize: Fonts.sizeBold,
-                                      color: colorLabel,
-                                      fontWeight: FontWeight.w600,
-                                      fontFamily: Fonts.satoshiRegular,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  const MovezoInfoButton(
-                                    info: MovezoInfo.pickupFlexibility,
-                                    size: 12,
-                                  ),
-                                ],
-                              ),
-                              Text(
-                                "save_up_10".tr(),
-                                style: TextStyle(
-                                  fontSize: Fonts.sizeBold,
-                                  color: colorLabel,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 15),
-                          Row(
-                            children: provider.flexibilityOptions.map((flex) {
-                              final isSelected =
-                                  provider.selectedFlexibility == flex;
-                              return Expanded(
-                                child: GestureDetector(
-                                  onTap: () => provider.setFlexibility(flex),
-                                  child: Container(
-                                    margin: const EdgeInsets.only(right: 10),
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 6,
-                                    ),
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? const Color(0xFFEFF1FD)
-                                          : colorWhite,
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(
-                                        color: isSelected
-                                            ? const Color(0xFF262AC1)
-                                            : Color(0xFFD8D8D8),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      flex.localizeDigits(context),
-                                      style: TextStyle(
-                                        fontSize: isSelected
-                                            ? Fonts.sizeBold
-                                            : Fonts.sizeRegular,
-                                        fontWeight: isSelected
-                                            ? FontWeight.bold
-                                            : FontWeight.w500,
-                                        color: isSelected
-                                            ? const Color(0xFF2563EB)
-                                            : Colors.black87,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-
-          // Sub-options for Smart Return Saver Flexibility
           const SizedBox(height: 16),
 
           // Capacity Share Option (Figma 2073:4137: padding 10, radius 10)
@@ -1685,77 +1593,6 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
         ),
         child: Icon(icon, size: 16, color: Colors.black),
       ),
-    );
-  }
-
-  // -----------------------------------------------------------------
-  Widget _buildSavingsBanner(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.percent, color: Color(0xFF2563EB), size: 24),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildSavingsCol(
-                  "original_earnings".tr(),
-                  "₹1,680".localizeDigits(context),
-                  isLineThrough: true,
-                ),
-                Container(height: 24, width: 1, color: Colors.grey.shade800),
-                _buildSavingsCol(
-                  "rate_smart_saver".tr(),
-                  "₹1,420".localizeDigits(context),
-                ),
-                Container(height: 24, width: 1, color: Colors.grey.shade800),
-                _buildSavingsCol(
-                  "you_save".tr(),
-                  "₹260".localizeDigits(context),
-                  isHighlight: true,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSavingsCol(
-    String label,
-    String value, {
-    bool isLineThrough = false,
-    bool isHighlight = false,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: Fonts.sizeRegular,
-            color: Colors.grey,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: Fonts.sizeBold,
-            fontWeight: FontWeight.bold,
-            color: isHighlight ? const Color(0xFF38BDF8) : Colors.white,
-            decoration: isLineThrough ? TextDecoration.lineThrough : null,
-            decorationColor: Colors.grey,
-          ),
-        ),
-      ],
     );
   }
 }

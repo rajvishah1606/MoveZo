@@ -1,6 +1,7 @@
 import 'package:geolocator/geolocator.dart';
 
 import '../../fare estimation/model/pricing_estimate_request.dart';
+import '../../livetracking/model/trip_stop.dart';
 import '../model/trip_fare.dart';
 
 /// What is known about a past booking, gathered from the trip, the load and
@@ -140,7 +141,7 @@ class RebookDetails {
       final raw = view.route['stops'] ?? view.root['stops'];
       if (raw is! List || raw.isEmpty) continue;
       listedStops = true;
-      final points = [for (final stop in raw) _point(stop)];
+      final points = [for (final stop in raw) _stopPoint(stop)];
       if (points.every((point) => point != null)) {
         stops = points.cast<PricingPoint>();
         break;
@@ -178,8 +179,43 @@ class RebookDetails {
     );
   }
 
-  static PricingPoint? _point(Object? value) {
-    if (value is! Map) return null;
+  /// An intermediate stop with its own action, contact and directions.
+  static PricingPoint? _stopPoint(Object? raw) {
+    final point = _point(raw);
+    if (point == null) return null;
+    final value = flatStop(raw);
+    final contact = value['contact'] is Map
+        ? value['contact'] as Map
+        : const {};
+    return PricingPoint(
+      address: point.address,
+      pin: point.pin,
+      lat: point.lat,
+      lng: point.lng,
+      action: _clean(value['action']),
+      receiverName:
+          _clean(value['receiverName']) ??
+          _clean(value['contactName']) ??
+          _clean(contact['name']) ??
+          '',
+      receiverPhone:
+          _clean(value['receiverPhone']) ??
+          _clean(value['contactPhone']) ??
+          _clean(value['contactNumber']) ??
+          _clean(contact['phone']) ??
+          '',
+      floor: _clean(value['floor']) ?? '',
+      instructions:
+          _clean(value['stopInstructions']) ??
+          _clean(value['instructions']) ??
+          '',
+    );
+  }
+
+  static PricingPoint? _point(Object? raw) {
+    if (raw is! Map) return null;
+    // A trip stop nests its place under `location`.
+    final value = flatStop(raw);
     double? number(List<String> keys) {
       for (final key in keys) {
         final parsed = double.tryParse('${value[key]}');

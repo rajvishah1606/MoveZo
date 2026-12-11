@@ -18,6 +18,7 @@ class AppPreferences {
   static const String pickupModeDefaultKey = "pickup_mode_default";
   static const String pushNotificationsKey = "push_notifications_enabled";
   static const String recentBookingsKey = "recent_bookings";
+  static const String pendingReferralKey = "pending_referral_code";
 
   // ---------------------------------------------------------------------------
   // Onboarding
@@ -125,6 +126,7 @@ class AppPreferences {
     await prefs.remove(pickupModeDefaultKey);
     await prefs.remove(pushNotificationsKey);
     await prefs.remove(recentBookingsKey);
+    await prefs.remove(pendingReferralKey);
   }
 
   /// Removes every value stored by the application.
@@ -174,6 +176,21 @@ class AppPreferences {
   static Future<void> setRecentBookings(String json) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(recentBookingsKey, json);
+  }
+
+  /// Referral code typed at signup, applied once the account is active.
+  static Future<String?> getPendingReferral() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(pendingReferralKey);
+  }
+
+  static Future<void> setPendingReferral(String? code) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (code == null || code.isEmpty) {
+      await prefs.remove(pendingReferralKey);
+    } else {
+      await prefs.setString(pendingReferralKey, code);
+    }
   }
 
   // ---------------------------------------------------------------------------

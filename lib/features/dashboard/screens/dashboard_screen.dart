@@ -16,6 +16,7 @@ import '../../support/screens/support_screen.dart';
 import '../../finding_driver/provider/finding_driver_provider.dart';
 import '../../order/provider/orders_provider.dart';
 import '../provider/dashboard_provider.dart';
+import '../widgets/open_search_reminder.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -88,60 +89,62 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     final dashboardWatcher = context.watch<DashboardProvider>();
 
-    return Scaffold(
-      body: IndexedStack(
-        index: dashboardWatcher.currentIndex,
-        children: [
-          const HomeScreen(),
-          const OrdersScreen(),
-          const SupportScreen(),
-          const ProfileScreen(),
-        ],
-      ),
-      bottomNavigationBar: Container(
-        padding: EdgeInsets.only(
-          left: MovezoLayout.pageHorizontalPadding,
-          right: MovezoLayout.pageHorizontalPadding,
-          top: 20,
-          bottom: MediaQuery.of(context).padding.bottom + 20,
-        ),
-        decoration: movezoBottomSurfaceDecoration,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
+    return OpenSearchReminder(
+      child: Scaffold(
+        body: IndexedStack(
+          index: dashboardWatcher.currentIndex,
           children: [
-            _buildNavItem(
-              context,
-              index: 0,
-              selectedIcon: CommonImages.homeselected,
-              unselectedIcon: CommonImages.home,
-              label: 'home'.tr(),
-              activeWatcher: dashboardWatcher,
-            ),
-            _buildNavItem(
-              context,
-              index: 1,
-              selectedIcon: CommonImages.orderselected,
-              unselectedIcon: CommonImages.order,
-              label: 'my_orders'.tr(),
-              activeWatcher: dashboardWatcher,
-            ),
-            _buildNavItem(
-              context,
-              index: 2,
-              selectedIcon: CommonImages.support,
-              unselectedIcon: CommonImages.support,
-              label: 'support'.tr(),
-              activeWatcher: dashboardWatcher,
-            ),
-            _buildNavItem(
-              context,
-              index: 3,
-              selectedIcon: CommonImages.profileselected,
-              unselectedIcon: CommonImages.profile,
-              label: 'profile'.tr(),
-              activeWatcher: dashboardWatcher,
-            ),
+            const HomeScreen(),
+            const OrdersScreen(),
+            const SupportScreen(),
+            const ProfileScreen(),
           ],
+        ),
+        bottomNavigationBar: Container(
+          padding: EdgeInsets.only(
+            left: MovezoLayout.pageHorizontalPadding,
+            right: MovezoLayout.pageHorizontalPadding,
+            top: 20,
+            bottom: MediaQuery.of(context).padding.bottom + 20,
+          ),
+          decoration: movezoBottomSurfaceDecoration,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildNavItem(
+                context,
+                index: 0,
+                selectedIcon: CommonImages.homeselected,
+                unselectedIcon: CommonImages.home,
+                label: 'home'.tr(),
+                activeWatcher: dashboardWatcher,
+              ),
+              _buildNavItem(
+                context,
+                index: 1,
+                selectedIcon: CommonImages.orderselected,
+                unselectedIcon: CommonImages.order,
+                label: 'my_orders'.tr(),
+                activeWatcher: dashboardWatcher,
+              ),
+              _buildNavItem(
+                context,
+                index: 2,
+                selectedIcon: CommonImages.support,
+                unselectedIcon: CommonImages.support,
+                label: 'support'.tr(),
+                activeWatcher: dashboardWatcher,
+              ),
+              _buildNavItem(
+                context,
+                index: 3,
+                selectedIcon: CommonImages.profileselected,
+                unselectedIcon: CommonImages.profile,
+                label: 'profile'.tr(),
+                activeWatcher: dashboardWatcher,
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -7,6 +7,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart' as intl;
 import 'package:provider/provider.dart';
+import '../../dashboard/navigation/dashboard_navigation.dart';
+import '../../order/provider/orders_provider.dart';
 import '../widgets/booking_menu_actions.dart';
 import '../widgets/fare_summary_sheet.dart';
 import '../widgets/shipment_help_sheet.dart';
@@ -66,9 +68,42 @@ class _FindingDriverScreenState extends State<FindingDriverScreen> {
   bool _searchingAgain = false;
   DateTime? _searchAgainStartedAt;
 
+  bool _toldExpired = false;
+
+  /// No driver accepted in time: the server's message, then Home with the
+  /// booking list refreshed.
+  Future<void> _showSearchExpired(String message) async {
+    if (!mounted) return;
+    unawaited(context.read<OrdersProvider>().loadOrders(refresh: true));
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('finding-driver-search-expired'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(MaterialLocalizations.of(dialogContext).okButtonLabel),
+          ),
+        ],
+      ),
+    );
+    if (mounted) DashboardNavigation.returnToHome(context);
+  }
+
   void _handleSocketState() {
     final socket = _socketProvider;
     final stage = socket?.bookingStage;
+    final expired = socket?.searchExpiredMessage;
+    if (expired != null) {
+      if (_toldExpired || _navigated) return;
+      _toldExpired = true;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_showSearchExpired(expired)),
+      );
+      return;
+    }
     // Cancelled by Movezo or a driver while searching.
     if (stage == CustomerBookingStage.cancelled &&
         !_toldCancelled &&
@@ -149,7 +184,9 @@ class _FindingDriverScreenState extends State<FindingDriverScreen> {
                   provider.isSearchingForAnotherDriver
                       ? 'finding_another_title'.tr()
                       : orderLabel.isEmpty
-                      ? 'finding_driver_title'.tr()
+                      ? (route?.scheduledAt != null
+                            ? 'order_status_scheduled'.tr()
+                            : 'finding_driver_title'.tr())
                       : 'finding_trip_title'.tr(args: [orderLabel]),
                   key: const ValueKey('finding-driver-title'),
                   maxLines: 1,
@@ -217,6 +254,10 @@ class _FindingDriverScreenState extends State<FindingDriverScreen> {
                               provider.canSearchAgain && !_searchingAgain
                               ? () => _searchAgain(provider)
                               : null,
+                          onExpired:
+                              provider.searchRoundsExhausted && !_searchingAgain
+                              ? () => _autoCancelNoDriver(provider)
+                              : null,
                         ),
                       if (route?.scheduledAt case final slot?
                           when DeliverySlots.isSlotStart(slot)) ...[
@@ -274,6 +315,26 @@ class _FindingDriverScreenState extends State<FindingDriverScreen> {
         );
       },
     );
+  }
+
+  bool _autoCancelling = false;
+
+  /// After the last allowed search window ends with no driver, cancels the
+  /// trip and tells the customer that no driver accepted.
+  Future<void> _autoCancelNoDriver(FindingDriverProvider provider) async {
+    if (_autoCancelling || _toldCancelled || _navigated) return;
+    _autoCancelling = true;
+    final ok = await provider.cancelBooking(
+      reason: 'Driver not accepting',
+      retrying: true,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      _autoCancelling = false;
+      return;
+    }
+    _toldCancelled = true;
+    unawaited(showBookingCancelledByOther(context, noDriver: true));
   }
 
   /// Search again: calls the Finding Driver API once more (no cancel, no
@@ -624,6 +685,7 @@ class SearchingDriverCard extends StatefulWidget {
     this.window = const Duration(minutes: 3),
     this.now = DateTime.now,
     this.onSearchAgain,
+    this.onExpired,
     this.onCancel,
     this.searchingKey = 'searching_drivers_nearby',
     super.key,
@@ -635,6 +697,9 @@ class SearchingDriverCard extends StatefulWidget {
   /// Offered once [window] has passed; null hides the choice.
   final VoidCallback? onSearchAgain;
   final VoidCallback? onCancel;
+
+  /// Called once when the [window] ends.
+  final VoidCallback? onExpired;
 
   /// Search start; counts from when the card first appears if null.
   final DateTime? startedAt;
@@ -672,7 +737,10 @@ class _SearchingDriverCardState extends State<SearchingDriverCard>
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {});
-      if (_remaining == Duration.zero) _ticker?.cancel();
+      if (_remaining == Duration.zero) {
+        _ticker?.cancel();
+        widget.onExpired?.call();
+      }
     });
   }
 
@@ -716,6 +784,8 @@ class _SearchingDriverCardState extends State<SearchingDriverCard>
   Widget build(BuildContext context) {
     final remaining = _remaining;
     final expired = remaining == Duration.zero;
+    final showTimeoutActions =
+        expired && (widget.onSearchAgain != null || widget.onCancel != null);
     final minutes = remaining.inMinutes;
     final seconds = (remaining.inSeconds % 60).toString().padLeft(2, '0');
     final segments = _segments;
@@ -784,42 +854,43 @@ class _SearchingDriverCardState extends State<SearchingDriverCard>
               ],
             ],
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  (expired
-                          ? 'waiting_driver_longer_hint'
-                          : 'waiting_driver_accept_hint')
-                      .tr(args: [widget.window.inMinutes.toString()])
-                      .localizeDigits(context),
-                  style: const TextStyle(
-                    fontFamily: Fonts.fontFamily,
-                    fontSize: 12,
-                    color: Color(0xFF6B7280),
+          if (!showTimeoutActions) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    (expired
+                            ? 'waiting_driver_longer_hint'
+                            : 'waiting_driver_accept_hint')
+                        .tr(args: [widget.window.inMinutes.toString()])
+                        .localizeDigits(context),
+                    style: const TextStyle(
+                      fontFamily: Fonts.fontFamily,
+                      fontSize: 12,
+                      color: Color(0xFF6B7280),
+                    ),
                   ),
                 ),
-              ),
-              if (!expired) ...[
-                const SizedBox(width: 8),
-                Text(
-                  '$minutes:$seconds'.localizeDigits(context),
-                  key: const ValueKey('finding-driver-accept-time'),
-                  style: const TextStyle(
-                    fontFamily: Fonts.fontFamily,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: _blue,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                if (!expired) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    '$minutes:$seconds'.localizeDigits(context),
+                    key: const ValueKey('finding-driver-accept-time'),
+                    style: const TextStyle(
+                      fontFamily: Fonts.fontFamily,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _blue,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
-          ),
+            ),
+          ],
           // Nobody accepted in time: say so and offer the ways forward.
-          if (expired &&
-              (widget.onSearchAgain != null || widget.onCancel != null)) ...[
+          if (showTimeoutActions) ...[
             const SizedBox(height: 14),
             Text(
               'search_no_driver_hint'.tr(),

@@ -1,4 +1,5 @@
 import '../../../core/constants/api_endpoints.dart';
+import '../../order/model/order_reference.dart';
 import '../../../core/services/api_service.dart';
 import '../../order/provider/orders_provider.dart';
 import '../../order/rebook/open_search_check.dart';
@@ -104,7 +105,7 @@ class AccountDeletionBlockers {
         ))
           DeletionBlocker(
             DeletionBlockerType.shifting,
-            '${booking['bookingReference'] ?? booking['bookingId'] ?? booking['id'] ?? ''}',
+            orderReferenceIn(booking) ?? '',
           ),
     ];
   }

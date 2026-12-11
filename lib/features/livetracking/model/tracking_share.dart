@@ -28,6 +28,9 @@ String? trackingLinkFrom(Map<String, dynamic>? trip) {
 /// Share text for CA-24 / P-11. Never includes addresses, phone numbers,
 /// fare or OTPs; without a link only the order reference is shared.
 String trackingShareText({required String orderLabel, String? link}) =>
-    link == null
-    ? 'share_tracking_text_no_link'.tr(args: [orderLabel])
-    : 'share_tracking_text'.tr(args: [orderLabel, link]);
+    (link == null
+            ? 'share_tracking_text_no_link'.tr(args: [orderLabel])
+            : 'share_tracking_text'.tr(args: [orderLabel, link]))
+        // No Order ID yet: leave no gap where it would go.
+        .replaceAll('  ', ' ')
+        .replaceAll(' :', ':');

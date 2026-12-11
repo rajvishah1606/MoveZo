@@ -185,6 +185,7 @@ Future<void> bookAgain(
     receiverPhone: details.receiverPhone,
     senderName: details.senderName,
     senderPhone: details.senderPhone,
+    request: request,
   );
   // Listen before booking, so no immediate status update is missed.
   if (!await tracking.connect()) {

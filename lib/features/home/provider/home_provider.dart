@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../core/constants/vehicle_policy.dart';
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/services/current_location_service.dart';
 import '../../../core/services/api_service.dart';
@@ -19,9 +18,20 @@ class VehicleItem {
   });
 }
 
+/// Position of an entry in the multi-stop journey:
+/// Pickup 1 (the main pickup) -> extra pickups -> stops -> final drop.
+enum RouteStopKind { pickup, stop, drop }
+
+/// What happens at an intermediate stop (no OTP either way). Stop 1 is always
+/// a pickup; only the second stop can be either.
+enum StopAction { pickup, drop }
+
 class RouteStop {
   const RouteStop({
     required this.id,
+    this.kind = RouteStopKind.stop,
+    this.floor = '',
+    this.instructions = '',
     this.address = '',
     this.latitude,
     this.longitude,
@@ -29,9 +39,17 @@ class RouteStop {
     this.name = '',
     this.phone = '',
     this.city = '',
+    this.action,
   });
 
   final int id;
+  final RouteStopKind kind;
+
+  /// Optional floor / building details.
+  final String floor;
+
+  /// Optional pickup or delivery instructions.
+  final String instructions;
   final String address;
   final double? latitude;
   final double? longitude;
@@ -39,6 +57,10 @@ class RouteStop {
   final String name;
   final String phone;
   final String city;
+
+  /// Chosen pickup / drop for the second stop (Stop 1 is always a pickup;
+  /// see [HomeProvider.stopActionOf]).
+  final StopAction? action;
 
   RouteStop copyWith({
     String? address,
@@ -48,9 +70,17 @@ class RouteStop {
     String? name,
     String? phone,
     String? city,
+    String? floor,
+    String? instructions,
+    StopAction? action,
+    RouteStopKind? kind,
   }) {
     return RouteStop(
       id: id,
+      kind: kind ?? this.kind,
+      action: action ?? this.action,
+      floor: floor ?? this.floor,
+      instructions: instructions ?? this.instructions,
       address: address ?? this.address,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
@@ -67,9 +97,15 @@ class HomeProvider extends ChangeNotifier {
     : _currentLocationService =
           currentLocationService ?? const CurrentLocationService();
 
-  /// Stop entries after pickup; the last one is the drop. 3 = pickup +
-  /// 2 intermediate stops + drop (4 points in total).
-  static const int maximumStops = VehiclePolicy.apiMaxExtraStops + 1;
+  /// Pickup 1 is the main pickup; up to 3 more pickups can follow it.
+  static const int maxExtraPickups = 3;
+
+  /// Intermediate stops between the pickups and the final drop.
+  static const int maxIntermediateStops = 2;
+
+  /// Entries after Pickup 1: extra pickups, stops and the final drop
+  /// (6 = 3 + 2 + 1). The last entry is always the drop.
+  static const int maximumStops = maxExtraPickups + maxIntermediateStops + 1;
   final CurrentLocationService _currentLocationService;
   final List<RouteStop> _routeStops = [];
   int _nextStopId = 1;
@@ -152,18 +188,81 @@ class HomeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void prepareStopEditor() {
-    var changed = false;
-    while (_routeStops.length < 2) {
-      _routeStops.add(RouteStop(id: _nextStopId++));
-      changed = true;
-    }
-    if (changed) notifyListeners();
+  int _countKind(RouteStopKind kind) =>
+      _routeStops.where((stop) => stop.kind == kind).length;
+
+  int get extraPickupCount => _countKind(RouteStopKind.pickup);
+  int get intermediateStopCount => _countKind(RouteStopKind.stop);
+  bool get canAddPickup => extraPickupCount < maxExtraPickups;
+  bool get canAddIntermediateStop =>
+      intermediateStopCount < maxIntermediateStops;
+
+  /// The action at [stop]: what the customer chose for an intermediate stop,
+  /// else a pickup for the first one and a drop for the next.
+  StopAction stopActionOf(RouteStop stop) {
+    if (stop.kind == RouteStopKind.pickup) return StopAction.pickup;
+    if (stop.kind != RouteStopKind.stop) return StopAction.drop;
+    final first = _routeStops.firstWhere(
+      (s) => s.kind == RouteStopKind.stop,
+      orElse: () => stop,
+    );
+    return stop.action ??
+        (first.id == stop.id ? StopAction.pickup : StopAction.drop);
   }
 
-  void addRouteStop() {
-    if (_routeStops.length >= maximumStops) return;
-    _routeStops.add(RouteStop(id: _nextStopId++));
+  void setStopAction(int id, StopAction action) {
+    final index = _routeStops.indexWhere((stop) => stop.id == id);
+    if (index == -1) return;
+    _routeStops[index] = _routeStops[index].copyWith(action: action);
+    notifyListeners();
+  }
+
+  /// Makes sure the final drop row exists.
+  void prepareStopEditor() {
+    if (_routeStops.any((stop) => stop.kind == RouteStopKind.drop)) return;
+    _routeStops.add(RouteStop(id: _nextStopId++, kind: RouteStopKind.drop));
+    notifyListeners();
+  }
+
+  /// Adds Pickup 2..4 after the existing pickups.
+  void addExtraPickup() {
+    if (!canAddPickup) return;
+    _routeStops.insert(
+      extraPickupCount,
+      RouteStop(id: _nextStopId++, kind: RouteStopKind.pickup),
+    );
+    notifyListeners();
+  }
+
+  /// Adds Stop 1..2 just before the final drop.
+  void addIntermediateStop() {
+    if (!canAddIntermediateStop) return;
+    final dropIndex = _routeStops.indexWhere(
+      (stop) => stop.kind == RouteStopKind.drop,
+    );
+    _routeStops.insert(
+      dropIndex == -1 ? _routeStops.length : dropIndex,
+      RouteStop(id: _nextStopId++, kind: RouteStopKind.stop),
+    );
+    notifyListeners();
+  }
+
+  /// Saves the optional details of an entry (contact, floor, instructions).
+  void updateRouteStopDetails(
+    int id, {
+    required String name,
+    required String phone,
+    required String floor,
+    required String instructions,
+  }) {
+    final index = _routeStops.indexWhere((stop) => stop.id == id);
+    if (index == -1) return;
+    _routeStops[index] = _routeStops[index].copyWith(
+      name: name.trim(),
+      phone: phone.trim(),
+      floor: floor.trim(),
+      instructions: instructions.trim(),
+    );
     notifyListeners();
   }
 
@@ -191,14 +290,24 @@ class HomeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Removes an extra pickup or stop. The final drop cannot be removed.
   void removeRouteStop(int id) {
-    _routeStops.removeWhere((stop) => stop.id == id);
+    _routeStops.removeWhere(
+      (stop) => stop.id == id && stop.kind != RouteStopKind.drop,
+    );
     notifyListeners();
   }
 
+  /// Moves an address to another position. What a position is (stop, final
+  /// drop) stays put, so whichever address ends up last is the final drop.
   void reorderRouteStops(int oldIndex, int newIndex) {
-    final stop = _routeStops.removeAt(oldIndex);
-    _routeStops.insert(newIndex, stop);
+    final target = newIndex.clamp(0, _routeStops.length - 1);
+    if (target == oldIndex) return;
+    final kinds = [for (final stop in _routeStops) stop.kind];
+    _routeStops.insert(target, _routeStops.removeAt(oldIndex));
+    for (var i = 0; i < _routeStops.length; i++) {
+      _routeStops[i] = _routeStops[i].copyWith(kind: kinds[i]);
+    }
     notifyListeners();
   }
 

@@ -84,6 +84,8 @@ class FareSummary {
         FareLine('fare_line_protection', breakdown.protectionCharge),
       ])
         if (line.amount > 0) line,
+      // Always listed, ₹0 when the stops are free.
+      FareLine('extra_stops_fee', breakdown.extraStopCharge),
     ];
     final itemised = charges.fold<double>(0, (sum, line) => sum + line.amount);
     final remainder = _paise(tripFare - itemised);

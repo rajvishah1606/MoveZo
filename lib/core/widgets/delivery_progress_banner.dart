@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../routes/app_navigator.dart';
 import '../constants/common_font.dart';
 import '../services/push/status_notifier.dart';
+import '../utils/vehicle_asset.dart';
 
 /// A delivery update shown at the top of the open app with its progress bar.
 /// iOS cannot draw a bar in its own notification banner, so this takes the
@@ -62,7 +63,9 @@ class DeliveryProgressBanner {
   }
 }
 
-/// Title, message, progress bar and "Step n of 5 · Stage".
+/// The MOVEZO logo, the message, the update as a headline, a progress bar
+/// headed by the MOVEZO mark, the step and the vehicle. Mirrors the iOS Live
+/// Activity (`ios/MovezoLiveActivity/`).
 class DeliveryProgressCard extends StatelessWidget {
   const DeliveryProgressCard({
     super.key,
@@ -74,84 +77,151 @@ class DeliveryProgressCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   static const _blue = Color(0xFF1648FF);
+  static const _navy = Color(0xFF050D2E);
   static const _muted = Color(0xFF6F6F6F);
+  static const _track = Color(0xFFE2E4EA);
+  static const _head = 20.0;
 
   @override
   Widget build(BuildContext context) {
     final step = notification.step ?? 0;
     final steps = notification.steps;
+    final fraction = steps == 0 ? 0.0 : (step / steps).clamp(0.0, 1.0);
+    final vehicle = vehicleAssetFor(notification.vehicleClass);
     return Material(
       key: const ValueKey('delivery-progress-banner'),
       color: Colors.white,
       elevation: 8,
       shadowColor: Colors.black26,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const CircleAvatar(
-                    radius: 18,
-                    backgroundColor: Color(0xFFEEF1FF),
-                    child: Icon(
-                      Icons.local_shipping_outlined,
-                      size: 20,
-                      color: _blue,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          notification.title,
-                          style: const TextStyle(
-                            color: Color(0xFF1F1F1F),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            fontFamily: Fonts.satoshiBold,
-                          ),
+                        Image.asset(
+                          'assets/images/movezo_mark.png',
+                          height: 20,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          notification.body,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: _muted, fontSize: 12),
+                        const SizedBox(width: 6),
+                        Image.asset(
+                          'assets/images/movezo_wordmark.png',
+                          height: 9,
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              // The step label says the same, so no "50" is read out.
-              ExcludeSemantics(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
-                  child: LinearProgressIndicator(
-                    value: steps == 0 ? 0 : step / steps,
-                    minHeight: 6,
-                    color: _blue,
-                    backgroundColor: const Color(0xFFE2E4EA),
-                  ),
+                    const SizedBox(height: 6),
+                    Text(
+                      notification.body,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: _muted, fontSize: 13),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      notification.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: _navy,
+                        fontSize: 20,
+                        height: 1.15,
+                        fontWeight: FontWeight.w800,
+                        fontFamily: Fonts.satoshiBold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    // The step label says the same, so no "50" is read out.
+                    ExcludeSemantics(
+                      child: LayoutBuilder(
+                        builder: (context, box) {
+                          final filled = (box.maxWidth * fraction).clamp(
+                            _head,
+                            box.maxWidth,
+                          );
+                          return SizedBox(
+                            height: _head,
+                            child: Stack(
+                              alignment: Alignment.centerLeft,
+                              children: [
+                                Container(
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: _track,
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                ),
+                                Container(
+                                  width: filled,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: _blue,
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                ),
+                                Positioned(
+                                  left: filled - _head,
+                                  child: Container(
+                                    width: _head,
+                                    height: _head,
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: _blue,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    child: Image.asset(
+                                      'assets/images/movezo_mark.png',
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    if (notification.stepLabel != null) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _blue.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          notification.stepLabel!,
+                          style: const TextStyle(
+                            color: _blue,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              if (notification.stepLabel != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  notification.stepLabel!,
-                  style: const TextStyle(color: _muted, fontSize: 11),
-                ),
+              // Unknown vehicle: no picture rather than a wrong one.
+              if (vehicle != null) ...[
+                const SizedBox(width: 8),
+                Image.asset(vehicle, width: 84),
               ],
             ],
           ),

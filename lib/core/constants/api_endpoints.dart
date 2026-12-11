@@ -8,6 +8,12 @@ class ApiEndpoints {
   // static const String baseUrlSocket = 'https://jailhouse-quickly-undecided.ngrok-free.dev';
   // static const String baseUrl = 'https://jailhouse-quickly-undecided.ngrok-free.dev/api/v2';
 
+  /// `GET` own referral code and totals; `POST {referralCode}` applies
+  /// another customer's code (authenticated, after signup).
+  static const String referralsMe = '$baseUrl/referrals/me';
+  static const String referralsApply = '$baseUrl/referrals/apply';
+  static const String referralsHistory = '$baseUrl/referrals/history';
+
   static const String requestOtp = '$baseUrl/auth/otp/request';
   static const String resendOtp = '$baseUrl/auth/otp/resend';
   static const String registerCustomer = '$baseUrl/auth/register';
@@ -34,6 +40,12 @@ class ApiEndpoints {
   static const String loadWeightOptions = '$baseUrl/load-weight-options';
   static const String chooseLoadVehicle = '$baseUrl/loads/choose-vehicle';
   static String load(String loadId) => '$baseUrl/loads/$loadId';
+
+  /// Mid-trip destination change (customer).
+  static String tripDestination(int tripId) =>
+      '$baseUrl/trips/$tripId/destination';
+  static String tripDestinationChanges(int tripId) =>
+      '$baseUrl/trips/$tripId/destination-changes';
 
   // MoveZo Flex 15 (Wait & Save) customer APIs.
   /// `onlinePayment=true` only once the customer has chosen online payment;

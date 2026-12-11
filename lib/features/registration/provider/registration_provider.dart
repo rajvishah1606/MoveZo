@@ -3,6 +3,7 @@ import 'package:movezo/routes/app_navigator.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/services/shared_preferences.dart';
 import '../../../core/utlis/input_validators.dart';
 import '../../../routes/app_pages.dart';
 import '../../../core/services/api_error_message.dart';
@@ -12,6 +13,10 @@ class RegistrationProvider extends ChangeNotifier {
   final lastName = TextEditingController();
   final phone = TextEditingController();
   final email = TextEditingController();
+
+  /// Optional referral code from a friend. Never sent with the register call
+  /// (the backend rejects unknown fields); it is applied after OTP verify.
+  final referralCode = TextEditingController();
 
   final ApiService _apiService = ApiService();
 
@@ -35,6 +40,12 @@ class RegistrationProvider extends ChangeNotifier {
         requiredMessage: 'v_mobile'.tr(),
         invalidMessage: 'v_mobile'.tr(),
       );
+    }
+    // Referral code is optional: blank is fine, otherwise 4-20 letters/digits.
+    if (controller == referralCode) {
+      return value.isEmpty || RegExp(r'^[A-Za-z0-9]{4,20}$').hasMatch(value)
+          ? null
+          : 'invalid_referral_code'.tr();
     }
     // Email is optional: blank is fine, anything entered must be valid.
     if (controller == email) {
@@ -62,6 +73,7 @@ class RegistrationProvider extends ChangeNotifier {
       lastName,
       phone,
       email,
+      referralCode,
     ].any((controller) => fieldError(controller) != null)) {
       return;
     }
@@ -84,6 +96,11 @@ class RegistrationProvider extends ChangeNotifier {
       // Calls POST /api/v2/auth/register
       await _apiService.post(ApiEndpoints.registerCustomer, body);
 
+      // Kept for after OTP verification (POST /referrals/apply).
+      await AppPreferences.setPendingReferral(
+        referralCode.text.trim().toUpperCase(),
+      );
+
       if (!context.mounted) return;
 
       AppNavigator.push(
@@ -95,6 +112,7 @@ class RegistrationProvider extends ChangeNotifier {
       lastName.clear();
       phone.clear();
       email.clear();
+      referralCode.clear();
       validationSubmitted = false;
       termsAccepted = false;
     } catch (e) {
@@ -119,6 +137,7 @@ class RegistrationProvider extends ChangeNotifier {
     lastName.clear();
     phone.clear();
     email.clear();
+    referralCode.clear();
     termsAccepted = false;
     notifyListeners();
   }
@@ -129,6 +148,7 @@ class RegistrationProvider extends ChangeNotifier {
     lastName.dispose();
     phone.dispose();
     email.dispose();
+    referralCode.dispose();
     super.dispose();
   }
 }

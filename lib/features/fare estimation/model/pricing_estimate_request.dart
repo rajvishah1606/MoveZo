@@ -6,6 +6,11 @@ class PricingPoint {
     required this.pin,
     required this.lat,
     required this.lng,
+    this.action,
+    this.receiverName = '',
+    this.receiverPhone = '',
+    this.floor = '',
+    this.instructions = '',
   });
 
   final String address;
@@ -13,12 +18,44 @@ class PricingPoint {
   final double lat;
   final double lng;
 
+  /// `pickup` or `drop` for an intermediate stop; null for
+  /// the trip's own pickup and drop.
+  final String? action;
+
+  /// An intermediate stop's own contact and directions.
+  final String receiverName;
+  final String receiverPhone;
+  final String floor;
+  final String instructions;
+
   Map<String, dynamic> toJson() => {
     'address': address,
     'pin': pin,
     'lat': lat,
     'lng': lng,
+    'action': ?action,
+    if (floor.isNotEmpty) 'floor': floor,
+    if (instructions.isNotEmpty) 'stopInstructions': instructions,
   };
+
+  /// As an entry of `stops`, where the server requires `contactName` and a
+  /// 10-digit `contactNumber`. Both are optional in the app, so a blank one
+  /// takes the trip receiver's.
+  Map<String, dynamic> toStopJson({
+    required String fallbackName,
+    required String fallbackPhone,
+  }) {
+    final phone = (receiverPhone.isEmpty ? fallbackPhone : receiverPhone)
+        .replaceAll(RegExp(r'\D'), '');
+    return {
+      ...toJson(),
+      'contactName': receiverName.isEmpty ? fallbackName : receiverName,
+      // Without the country code.
+      'contactNumber': phone.length > 10
+          ? phone.substring(phone.length - 10)
+          : phone,
+    };
+  }
 }
 
 class PricingEstimateRequest {
@@ -109,15 +146,26 @@ class PricingEstimateRequest {
         : (weightKg <= 5 ? 'small' : 'medium'),
   );
 
+  /// The same request with a new pickup and/or drop and the matching route
+  /// [distanceKm], for re-pricing an edited trip.
+  PricingEstimateRequest withRoute({
+    PricingPoint? pickup,
+    PricingPoint? drop,
+    required double distanceKm,
+  }) => _copy(pickup: pickup, drop: drop, distanceKm: distanceKm);
+
   PricingEstimateRequest _copy({
     bool? isFlex,
     String? promoCode,
     String? parcelSize,
+    PricingPoint? pickup,
+    PricingPoint? drop,
+    double? distanceKm,
   }) => PricingEstimateRequest(
     vehicleClass: vehicleClass,
-    distanceKm: distanceKm,
-    pickup: pickup,
-    drop: drop,
+    distanceKm: distanceKm ?? this.distanceKm,
+    pickup: pickup ?? this.pickup,
+    drop: drop ?? this.drop,
     scheduledAt: scheduledAt,
     weightKg: weightKg,
     goodsType: goodsType,
@@ -158,7 +206,14 @@ class PricingEstimateRequest {
     'distanceKm': distanceKm,
     'pickup': pickup.toJson(),
     'drop': drop.toJson(),
-    if (stops.isNotEmpty) 'stops': stops.map((stop) => stop.toJson()).toList(),
+    if (stops.isNotEmpty)
+      'stops': [
+        for (final stop in stops)
+          stop.toStopJson(
+            fallbackName: receiverName,
+            fallbackPhone: receiverPhone,
+          ),
+      ],
     'scheduledAt': localIso(scheduledAt),
     'weightKg': weightKg,
     'goodsType': goodsType,

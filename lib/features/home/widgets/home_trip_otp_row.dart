@@ -104,6 +104,11 @@ class _HomeTripOtpRowState extends State<HomeTripOtpRow> {
     // Pickup OTP until the pickup is done; the Drop OTP after it.
     final showPickup = !toDrop && widget.order.hasDriver;
     if (!showPickup && !toDrop) return const SizedBox.shrink();
+    // Intermediate stops have no OTP: after pickup, nothing is shown until
+    // they are all done.
+    if (toDrop && socket.tripId == tripId && socket.hasPendingStops) {
+      return const SizedBox.shrink();
+    }
     return Row(
       key: const ValueKey('home-trip-otps'),
       children: [

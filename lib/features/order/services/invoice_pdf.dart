@@ -115,7 +115,7 @@ Future<Uint8List> buildTripInvoicePdf(TripInvoice invoice) async {
   );
   final isTax = invoice.customerGstin != null;
   final doc = pw.Document(
-    title: 'Movezo Invoice ${invoice.invoiceNumber ?? invoice.orderId}',
+    title: 'Movezo Invoice ${invoice.invoiceNumber ?? invoice.orderId}'.trim(),
     author: 'Movezo',
     theme: pw.ThemeData.withFont(base: regular, bold: bold),
   );
@@ -312,7 +312,10 @@ Future<Uint8List> buildTripInvoicePdf(TripInvoice invoice) async {
                               'en_US',
                             ).format(invoice.issuedAt!),
                     ),
-                    field('Order ID', invoice.orderId),
+                    field(
+                      'Order ID',
+                      invoice.orderId.isEmpty ? null : invoice.orderId,
+                    ),
                   ],
                 ),
               ),
@@ -320,10 +323,6 @@ Future<Uint8List> buildTripInvoicePdf(TripInvoice invoice) async {
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
-                    field(
-                      'Trip ID',
-                      invoice.tripId == null ? null : '${invoice.tripId}',
-                    ),
                     field(
                       'Service Date',
                       (invoice.completedAt ?? invoice.startedAt) == null

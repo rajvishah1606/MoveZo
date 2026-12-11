@@ -8,6 +8,7 @@ import '../fare estimation/model/pricing_estimate_request.dart';
 import '../finding_driver/provider/finding_driver_provider.dart';
 import '../order/rebook/booking_memory.dart';
 import '../home/provider/home_provider.dart';
+import '../referral/screens/refer_earn_screen.dart';
 import 'provider/flex_booking_provider.dart';
 import 'screens/flex_status_screen.dart';
 import 'widgets/flex_sheets.dart';
@@ -27,10 +28,22 @@ Future<void> runFlexBooking(
 }) async {
   final flex = FlexBookingProvider();
   final messenger = ScaffoldMessenger.of(context);
-  void say(String text) => messenger
+  void say(String text, {bool referAction = false}) => messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
+      SnackBar(
+        content: Text(text),
+        behavior: SnackBarBehavior.floating,
+        action: referAction
+            ? SnackBarAction(
+                label: 'refer_earn_title'.tr(),
+                onPressed: () => AppNavigator.pushRoute(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ReferEarnScreen()),
+                ),
+              )
+            : null,
+      ),
     );
   try {
     var eligibility = await flex.prepare(
@@ -78,7 +91,10 @@ Future<void> runFlexBooking(
       agreedToRules = true;
     }
     if (!eligibility.eligible) {
-      say(flexLockedMessage(eligibility));
+      say(
+        flexLockedMessage(eligibility),
+        referAction: eligibility.needsReferrals,
+      );
       return;
     }
     final quote = flex.quote;

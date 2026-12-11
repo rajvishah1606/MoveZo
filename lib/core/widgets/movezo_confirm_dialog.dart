@@ -9,12 +9,13 @@ import '../constants/color_constant.dart';
 /// the left and a [colorsecondary] confirm on the right.
 ///
 /// Resolves to `true` only when the confirm action is tapped. The barrier is
-/// not dismissible, so the customer always makes an explicit choice.
+/// not dismissible, so the customer always makes an explicit choice. Without
+/// a [cancelLabel] it is a notice with the one action.
 Future<bool> showMovezoConfirmDialog(
   BuildContext context, {
   required String title,
   required String message,
-  required String cancelLabel,
+  String? cancelLabel,
   required String confirmLabel,
   Key cancelKey = const ValueKey('movezo-confirm-cancel'),
   Key confirmKey = const ValueKey('movezo-confirm-ok'),
@@ -39,13 +40,15 @@ Future<bool> showMovezoConfirmDialog(
           IntrinsicHeight(
             child: Row(
               children: [
-                _DialogAction(
-                  key: cancelKey,
-                  label: cancelLabel,
-                  color: Colors.grey,
-                  onTap: () => AppNavigator.pop(dialogContext, false),
-                ),
-                Container(width: 1, color: Colors.grey.shade300),
+                if (cancelLabel != null) ...[
+                  _DialogAction(
+                    key: cancelKey,
+                    label: cancelLabel,
+                    color: Colors.grey,
+                    onTap: () => AppNavigator.pop(dialogContext, false),
+                  ),
+                  Container(width: 1, color: Colors.grey.shade300),
+                ],
                 _DialogAction(
                   key: confirmKey,
                   label: confirmLabel,

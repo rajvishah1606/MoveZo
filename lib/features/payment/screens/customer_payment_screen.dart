@@ -46,6 +46,10 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
   bool _handledCollection = false;
   FindingDriverProvider? _socket;
 
+  String get _upiNote => widget.order.id.isEmpty
+      ? 'Movezo payment'
+      : 'Movezo ${widget.order.id} payment';
+
   @override
   void initState() {
     super.initState();
@@ -166,8 +170,25 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
   /// Pay via UPI is hidden for now (cash only); set true to bring it back.
   static const _upiPaymentEnabled = false;
 
-  /// Pay Now: the "shipment completed" sheet with Paid in Cash (and Pay via
-  /// UPI when [_upiPaymentEnabled]).
+  /// The Pay Now popup (Paid in Cash / Pay via UPI) is hidden for now; set
+  /// true to bring it back.
+  static const _paymentSheetEnabled = false;
+
+  /// Pay Now while the popup is hidden: only says what to pay the driver. The
+  /// ePOD opens once the driver records the payment ([_onPaymentCollected]).
+  void _showPayDriverMessage(double amount) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    if (amount <= 0) {
+      _showMessage('fare_details_unavailable'.tr(), error: true);
+      return;
+    }
+    _showMessage(
+      'pay_amount_to_driver'.tr(namedArgs: {'amount': _money(amount)}),
+    );
+  }
+
+  /// The "shipment completed" sheet with Paid in Cash (and Pay via UPI when
+  /// [_upiPaymentEnabled]).
   void _showPaymentOptions({
     required FindingDriverProvider socket,
     required String driverName,
@@ -210,7 +231,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                 address: upiAddress,
                 payeeName: driverName,
                 amount: amount,
-                note: 'Movezo trip ${widget.tripId} payment',
+                note: _upiNote,
               ),
             ),
       onChooseApp: (choice) => _openUpiApps(
@@ -373,7 +394,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
         transactionRef:
             'MOVEZO${widget.tripId}${DateTime.now().millisecondsSinceEpoch}',
         amount: amount.toStringAsFixed(2),
-        transactionNote: 'Movezo trip ${widget.tripId} payment',
+        transactionNote: _upiNote,
       );
       if (!mounted) return;
       switch (response.status) {
@@ -440,7 +461,6 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
             avatar: avatar,
             driverName: driverName,
             order: widget.order,
-            tripId: widget.tripId,
           ),
           const SizedBox(height: 18),
           _FareBreakdownCard(
@@ -550,13 +570,13 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                   key: const ValueKey('customer-payment-pay-now'),
                   onPressed: _isLoadingUpiApps
                       ? null
-                      : () {
-                          _showPaymentOptions(
-                            socket: socket,
-                            driverName: driverName,
-                            amount: total,
-                          );
-                        },
+                      : () => _paymentSheetEnabled
+                            ? _showPaymentOptions(
+                                socket: socket,
+                                driverName: driverName,
+                                amount: total,
+                              )
+                            : _showPayDriverMessage(total),
                   style: FilledButton.styleFrom(
                     backgroundColor: colorsecondary,
                     padding: const EdgeInsets.symmetric(
@@ -581,7 +601,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                   label: Text(
                     _isLoadingUpiApps
                         ? 'loading_payment_apps'.tr()
-                        : 'pay_partner'.tr(),
+                        : 'pay_now'.tr(),
                   ),
                 ),
             ],
@@ -603,13 +623,11 @@ class _TripSummaryCard extends StatelessWidget {
     required this.avatar,
     required this.driverName,
     required this.order,
-    required this.tripId,
   });
 
   final String avatar;
   final String driverName;
   final ShipmentOrder order;
-  final int tripId;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -642,10 +660,11 @@ class _TripSummaryCard extends StatelessWidget {
                 ],
               ),
             ),
-            Text(
-              order.id.isEmpty ? 'TRIP-$tripId' : order.id,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
+            if (order.id.isNotEmpty)
+              Text(
+                order.id,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
           ],
         ),
         const Divider(height: 24),
@@ -662,6 +681,18 @@ class _TripSummaryCard extends StatelessWidget {
             ),
           ],
         ),
+        for (final stop in order.stopLocations) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              const Icon(Icons.circle, color: Color(0xFFF59E0B), size: 9),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(stop, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 6),
         Row(
           children: [
@@ -704,15 +735,40 @@ class _FareBreakdownCard extends StatelessWidget {
     final rows =
         (apiFare.hasTripFareSummary
                 ? <(String, double)>[
-                    ('Trip Fare', apiFare.tripFare),
+                    // With a coupon the trip fare is listed before it, so
+                    // the rows add up to the (already discounted) total.
+                    (
+                      'Trip Fare',
+                      apiFare.couponDiscount > 0 &&
+                              apiFare.tripFareBeforePromo > 0
+                          ? apiFare.tripFareBeforePromo
+                          : apiFare.tripFare,
+                    ),
+                    (apiFare.couponLabel, -apiFare.couponDiscount),
                     ('Movezo Fee', apiFare.platformCharge),
-                    ('GST', apiFare.gst),
                     ('Toll Charge', apiFare.tollCharge),
                     ('Protection Charge', apiFare.protectionCharge),
+                    ...apiFare.extraCharges,
+                    if (!apiFare.extraCharges.any(
+                      _PaymentFareData._isStopCharge,
+                    ))
+                      (_PaymentFareData._stopLabel, 0),
                     ('Smart Return Saver', -apiFare.smartReturnDiscount),
                     ('Flex 15', -apiFare.waitAndSaveDiscount),
                     ('Capacity Share', -apiFare.capacityShareDiscount),
                     ('Eco Delivery', -apiFare.ecoDeliveryDiscount),
+                    // Before tax, then the tax with its split.
+                    if (apiFare.gst > 0)
+                      ('Fare without tax', apiFare.fareWithoutTax),
+                    (
+                      apiFare.taxRatePercent > 0
+                          ? 'GST (${apiFare.taxRatePercent.toStringAsFixed(apiFare.taxRatePercent.truncateToDouble() == apiFare.taxRatePercent ? 0 : 1)}%)'
+                          : 'GST',
+                      apiFare.gst,
+                    ),
+                    ('CGST', apiFare.cgst),
+                    ('SGST', apiFare.sgst),
+                    ('IGST', apiFare.igst),
                   ]
                 : <(String, double)>[
                     ('Base Fare', breakdown?.baseFare ?? apiFare.baseFare),
@@ -739,8 +795,17 @@ class _FareBreakdownCard extends StatelessWidget {
                     ('Flex 15', -apiFare.waitAndSaveDiscount),
                     ('Capacity Share', -apiFare.capacityShareDiscount),
                     ('Eco Delivery', -apiFare.ecoDeliveryDiscount),
+                    (apiFare.couponLabel, -apiFare.couponDiscount),
+                    (
+                      _PaymentFareData._stopLabel,
+                      _PaymentFareData._stopFee(apiFare),
+                    ),
                   ])
-            .where((row) => row.$2 != 0)
+            // Only charges the server sent: no Fuel / Toll / coupon line at
+            // 0, except the stop charge which is always listed.
+            .where(
+              (row) => row.$2 != 0 || row.$1 == _PaymentFareData._stopLabel,
+            )
             .toList();
     return Container(
       padding: const EdgeInsets.all(16),
@@ -810,6 +875,29 @@ class _FareBreakdownCard extends StatelessWidget {
               ),
             ],
           ),
+          // How it is paid, when the trip says.
+          for (final (label, value) in [
+            ('payment_method_label'.tr(), apiFare.paymentMethod),
+            ('payment_status_label'.tr(), apiFare.paymentStatus),
+          ])
+            if (value.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ),
+                    Text(
+                      value.replaceAll('_', ' ').toUpperCase(),
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
         ],
       ),
     );
@@ -830,6 +918,17 @@ class _PaymentFareData {
     required this.waitAndSaveDiscount,
     required this.capacityShareDiscount,
     required this.ecoDeliveryDiscount,
+    required this.couponDiscount,
+    required this.couponLabel,
+    required this.tripFareBeforePromo,
+    required this.fareWithoutTax,
+    required this.taxRatePercent,
+    required this.cgst,
+    required this.sgst,
+    required this.igst,
+    required this.extraCharges,
+    required this.paymentMethod,
+    required this.paymentStatus,
     required this.total,
   });
 
@@ -845,6 +944,23 @@ class _PaymentFareData {
   final double waitAndSaveDiscount;
   final double capacityShareDiscount;
   final double ecoDeliveryDiscount;
+
+  /// Coupon savings (`promoCode.discountAmount` / `discountAmount`). The
+  /// total is already after it.
+  final double couponDiscount;
+  final String couponLabel;
+  final double tripFareBeforePromo;
+  final double fareWithoutTax;
+  final double taxRatePercent;
+  final double cgst;
+  final double sgst;
+  final double igst;
+
+  /// Any other `…Charge` / `…Fee` amount the server sent (waiting, loader,
+  /// handling…), labelled from its key. Only non-zero ones are listed.
+  final List<(String, double)> extraCharges;
+  final String paymentMethod;
+  final String paymentStatus;
   final double total;
   bool get hasTripFareSummary => tripFare > 0 && total > 0;
 
@@ -934,6 +1050,36 @@ class _PaymentFareData {
         discounts['ecoDeliveryDiscount'],
         breakdown['ecoDeliveryDiscount'],
       ]),
+      couponDiscount: _positiveDiscount([
+        _map(pricing['promoCode'])['discountAmount'],
+        pricing['discountAmount'],
+        _couponLine(pricing)['amount'],
+      ]),
+      couponLabel:
+          _couponLine(pricing)['label']?.toString() ??
+          (_map(pricing['promoCode'])['code'] == null
+              ? 'coupon_row_plain'.tr()
+              : 'coupon_row'.tr(
+                  namedArgs: {'code': '${_map(pricing['promoCode'])['code']}'},
+                )),
+      tripFareBeforePromo: _number([pricing['tripFareBeforePromo']]),
+      fareWithoutTax: _number([
+        pricing['fareWithoutTax'],
+        breakdown['fareWithoutTax'],
+      ]),
+      taxRatePercent: _number([tax['ratePercent'], tax['rate']]),
+      cgst: _number([tax['cgst']]),
+      sgst: _number([tax['sgst']]),
+      igst: _number([tax['igst']]),
+      extraCharges: _extraCharges([pricing, breakdown]),
+      paymentMethod: _text([
+        _map(root['payment'])['method'],
+        root['paymentMethod'],
+      ]),
+      paymentStatus: _text([
+        _map(root['payment'])['status'],
+        root['paymentStatus'],
+      ]),
       total: _number([
         pricing['totalFare'],
         pricing['totalAmount'],
@@ -947,6 +1093,109 @@ class _PaymentFareData {
         root['amount'],
       ]),
     );
+  }
+
+  static const _handledKeys = {
+    'tripFare',
+    'tripFareBeforePromo',
+    'baseFare',
+    'distanceFare',
+    'distanceCharge',
+    'fuel',
+    'fuelCharge',
+    'toll',
+    'tollCharge',
+    'commission',
+    'platform',
+    'platformFee',
+    'platformCharge',
+    'movezoFee',
+    'convenienceFee',
+    'protectionCharge',
+    'insuranceCharge',
+    'gst',
+    'gstAmount',
+    'fareWithoutTax',
+    'totalFare',
+    'totalFareBeforePromo',
+    'totalAmount',
+    'discountAmount',
+  };
+
+  static const _stopLabel = 'Stop charges';
+
+  static bool _isStopCharge((String, double) row) =>
+      row.$1.toLowerCase().contains('stop');
+
+  static double _stopFee(_PaymentFareData fare) => fare.extraCharges
+      .where(_isStopCharge)
+      .fold<double>(0, (sum, row) => sum + row.$2);
+
+  /// "waitingCharge" → "Waiting Charge": other charge / fee amounts the
+  /// server sent that have no row of their own.
+  static List<(String, double)> _extraCharges(List<Map<String, dynamic>> maps) {
+    final found = <String, double>{};
+    for (final map in maps) {
+      for (final entry in map.entries) {
+        final key = entry.key;
+        final value = entry.value;
+        if (_handledKeys.contains(key) ||
+            value is! num ||
+            value == 0 ||
+            !RegExp(r'(Charge|Charges|Fee|Fees)$').hasMatch(key)) {
+          continue;
+        }
+        found.putIfAbsent(
+          key
+              .replaceAllMapped(
+                RegExp(r'([a-z])([A-Z])'),
+                (m) => '${m[1]} ${m[2]}',
+              )
+              .replaceFirstMapped(RegExp(r'^.'), (m) => m[0]!.toUpperCase()),
+          () => value.toDouble(),
+        );
+      }
+    }
+    // The extra-stop fee: `extraStops.totalFee`, else its `breakdown.items`
+    // line. Shown once.
+    if (!found.keys.any((key) => key.toLowerCase().contains('stop'))) {
+      for (final map in maps) {
+        final total = _number([_map(map['extraStops'])['totalFee']]);
+        final items = map['items'] ?? _map(map['breakdown'])['items'];
+        var fee = total;
+        if (fee <= 0 && items is List) {
+          for (final item in items) {
+            final line = _map(item);
+            if ('${line['code']}' == 'extraStopCharge') {
+              fee = _number([line['amount']]);
+            }
+          }
+        }
+        if (fee > 0) {
+          found[_stopLabel] = fee;
+          break;
+        }
+      }
+    }
+    return [for (final entry in found.entries) (entry.key, entry.value)];
+  }
+
+  static String _text(List<dynamic> values) {
+    for (final value in values) {
+      final text = value?.toString().trim() ?? '';
+      if (text.isNotEmpty && text != 'null') return text;
+    }
+    return '';
+  }
+
+  static Map<String, dynamic> _couponLine(Map<String, dynamic> pricing) {
+    final list = pricing['discounts'];
+    if (list is! List) return const {};
+    for (final item in list) {
+      final map = _map(item);
+      if (map['code']?.toString() == 'promo_code') return map;
+    }
+    return const {};
   }
 
   static Map<String, dynamic> _unwrap(Map<String, dynamic> value) {

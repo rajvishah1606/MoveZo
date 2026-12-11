@@ -17,6 +17,7 @@ import '../../../core/widgets/route_point_marker.dart';
 import '../../../routes/app_navigator.dart';
 import '../../chat/screens/customer_trip_chat_screen.dart';
 import '../../livetracking/model/driver_phone.dart';
+import '../../livetracking/model/trip_stop.dart';
 import '../../profile/provider/profile_provider.dart';
 import '../model/trip_fare.dart';
 import '../provider/orders_provider.dart';
@@ -166,17 +167,19 @@ class OrderCardHeader extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text(
-              order.id.localizeDigits(context),
-              key: const ValueKey('order-card-id'),
-              style: const TextStyle(
-                fontSize: Fonts.sizeBold,
-                color: _titleColor,
-                fontFamily: Fonts.helveticaBold,
-                fontWeight: FontWeight.w700,
+            if (order.id.isNotEmpty) ...[
+              Text(
+                order.id.localizeDigits(context),
+                key: const ValueKey('order-card-id'),
+                style: const TextStyle(
+                  fontSize: Fonts.sizeBold,
+                  color: _titleColor,
+                  fontFamily: Fonts.helveticaBold,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
+              const SizedBox(height: 6),
+            ],
             OrderStatusPill(order: order),
           ],
         ),
@@ -435,8 +438,8 @@ class OrderRouteBlock extends StatelessWidget {
             stop,
             connectAbove: true,
             connectBelow: true,
+            contact: showContacts ? _stopContact(index) : null,
           ),
-        const SizedBox(height: 10),
         _routeRow(
           context,
           const RoutePointMarker.drop(size: 16),
@@ -502,6 +505,42 @@ class OrderRouteBlock extends StatelessWidget {
     return _join(name, phone);
   }
 
+  /// The stop's contact ("Name · Mobile") when the trip lists one, else
+  /// "Stop 1 · Pickup" / "Stop 2 · Drop" from the stop's action.
+  String? _stopContact(int index) {
+    final raw = order.raw;
+    final route = raw['route'] is Map ? raw['route'] as Map : const {};
+    final list = route['stops'] ?? raw['stops'];
+    final stop = list is List && index < list.length
+        ? flatStop(list[index])
+        : const <String, dynamic>{};
+    String? text(List<dynamic> values) {
+      for (final v in values) {
+        final t = v?.toString().trim() ?? '';
+        if (t.isNotEmpty && t != 'null') return t;
+      }
+      return null;
+    }
+
+    final nested = stop['contact'] is Map ? stop['contact'] as Map : const {};
+    final contact = _join(
+      text([stop['contactName'], stop['receiverName'], nested['name']]),
+      text([
+        stop['contactPhone'],
+        stop['contactNumber'],
+        stop['receiverPhone'],
+        nested['phone'],
+      ]),
+    );
+    final action = '${stop['action']}';
+    return contact ??
+        [
+          '${'stop'.tr()} ${index + 1}',
+          if (action == 'pickup' || action == 'drop')
+            'stop_action_$action'.tr(),
+        ].join(' · ');
+  }
+
   static String? _join(String? name, String? phone) {
     if (name == null) return phone;
     return phone == null ? name : '$name · $phone';
@@ -541,12 +580,23 @@ class OrderRouteBlock extends StatelessWidget {
       children: [
         SizedBox(
           width: 16,
-          child: Column(
+          // The dashed line runs from the middle of this row to the middle of
+          // the next, behind the dot, so pickup, every stop and drop are
+          // joined by one unbroken vertical line.
+          child: Stack(
+            alignment: Alignment.center,
             children: [
-              // Equal Expanded halves keep the dot centred on the row.
-              Expanded(child: connectAbove ? _connector() : const SizedBox()),
+              Column(
+                children: [
+                  Expanded(
+                    child: connectAbove ? _connector() : const SizedBox(),
+                  ),
+                  Expanded(
+                    child: connectBelow ? _connector() : const SizedBox(),
+                  ),
+                ],
+              ),
               marker,
-              Expanded(child: connectBelow ? _connector() : const SizedBox()),
             ],
           ),
         ),

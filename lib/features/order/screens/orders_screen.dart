@@ -8,7 +8,6 @@ import '../order_navigation.dart';
 import '../provider/orders_provider.dart';
 import '../widgets/active_tracking_card.dart';
 import '../widgets/completed_invoice_card.dart';
-import '../widgets/upcoming_order_card.dart';
 import '../../dashboard/provider/dashboard_provider.dart';
 import 'order_details_screen.dart';
 import '../../../routes/app_navigator.dart';
@@ -23,7 +22,7 @@ class OrdersScreen extends StatefulWidget {
 
 class _OrdersScreenState extends State<OrdersScreen> {
   final ScrollController _scrollController = ScrollController();
-  _OrdersTab _tab = _OrdersTab.shipments;
+  _OrdersTab _tab = _OrdersTab.active;
 
   DashboardProvider? _dashboard;
 
@@ -86,15 +85,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
-  /// Orders shown under the selected tab: Shipments = everything that is not
-  /// cancelled, Cancelled = cancelled trips.
+  /// Orders shown under the selected tab: Upcoming = scheduled jobs not
+  /// started, Active = trips on the way, Finished = delivered, Cancelled.
   List<ShipmentOrder> _ordersFor(_OrdersTab tab, List<ShipmentOrder> all) =>
       switch (tab) {
         // Scheduled jobs that have not started live under Upcoming.
-        _OrdersTab.shipments =>
+        _OrdersTab.active =>
           all
-              .where((o) => o.status != OrderStatus.cancelled && !o.isUpcoming)
+              .where((o) => o.status == OrderStatus.inTransit && !o.isUpcoming)
               .toList(),
+        _OrdersTab.finished =>
+          all.where((o) => o.status == OrderStatus.delivered).toList(),
         _OrdersTab.upcoming =>
           all.where((o) => o.isUpcoming).toList()
             ..sort((a, b) => a.scheduledAt!.compareTo(b.scheduledAt!)),
@@ -103,7 +104,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
       };
 
   String _emptyKey(_OrdersTab tab) => switch (tab) {
-    _OrdersTab.shipments => 'orders_empty',
+    _OrdersTab.active => 'orders_empty',
+    _OrdersTab.finished => 'orders_finished_empty',
     _OrdersTab.upcoming => 'orders_upcoming_empty',
     _OrdersTab.cancelled => 'orders_cancelled_empty',
   };
@@ -171,7 +173,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      _tab == _OrdersTab.shipments
+                      _tab == _OrdersTab.active
                           ? state.errorMessage ?? _emptyKey(_tab).tr()
                           : _emptyKey(_tab).tr(),
                       textAlign: TextAlign.center,
@@ -193,15 +195,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 if (orderIndex > 0)
                   const Divider(height: 1, thickness: 1, color: _dividerColor),
                 _tab == _OrdersTab.upcoming
-                    ? UpcomingOrderCard(
-                        order: orderItem,
-                        onTap: () => _openUpcomingDetails(orderItem),
-                      )
-                    : orderItem.status == OrderStatus.inTransit
+                    // Same design as Shipments; opens the trip details.
                     ? ActiveTrackingCard(
                         order: orderItem,
                         framed: false,
-                        compact: true,
+                        onTap: () => _openUpcomingDetails(orderItem),
+                      )
+                    : orderItem.status == OrderStatus.inTransit
+                    // Supplied design (2026-12-07): driver / unassigned badge,
+                    // order ID + status, route with price, ETA, progress.
+                    ? ActiveTrackingCard(
+                        order: orderItem,
+                        framed: false,
                         onTap: () => _openOrder(orderItem),
                       )
                     : CompletedInvoiceCard(
@@ -291,7 +296,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
 const Color _dividerColor = Color(0xFFEEEEEE);
 
-enum _OrdersTab { shipments, upcoming, cancelled }
+enum _OrdersTab { upcoming, active, finished, cancelled }
 
 /// One horizontal slice of the white My Orders panel; [top] / [bottom] round
 /// the matching corners.
@@ -320,7 +325,7 @@ class _PanelSlice extends StatelessWidget {
   );
 }
 
-/// Shipments / Bidding / Cancelled; the selected tab is a blue gradient pill.
+/// Upcoming / Active / Finished / Cancelled; the selected tab is a blue gradient pill.
 class _OrdersTabs extends StatelessWidget {
   const _OrdersTabs({required this.selected, required this.onChanged});
 
@@ -328,8 +333,9 @@ class _OrdersTabs extends StatelessWidget {
   final ValueChanged<_OrdersTab> onChanged;
 
   static const _labels = {
-    _OrdersTab.shipments: 'orders_tab_shipments',
     _OrdersTab.upcoming: 'orders_tab_upcoming',
+    _OrdersTab.active: 'orders_tab_active',
+    _OrdersTab.finished: 'orders_tab_finished',
     _OrdersTab.cancelled: 'orders_tab_cancelled',
   };
 

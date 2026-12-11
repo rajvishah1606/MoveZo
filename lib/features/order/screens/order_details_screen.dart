@@ -16,6 +16,7 @@ import '../../finding_driver/widgets/shipment_help_sheet.dart';
 import '../model/order_details.dart';
 import '../model/trip_fare.dart';
 import '../provider/orders_provider.dart';
+import '../widgets/scheduled_booking_actions.dart';
 import '../../../core/widgets/route_point_marker.dart';
 import '../../../core/widgets/route_timeline.dart';
 import 'package:movezo/core/utils/vehicle_category.dart';
@@ -119,11 +120,14 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       bookingSenderPhone: sameBooking ? socket.bookingSenderPhone : null,
       bookingReceiverName: sameBooking ? socket.bookingReceiverName : null,
       bookingReceiverPhone: sameBooking ? socket.bookingReceiverPhone : null,
+      bookingStops: sameBooking ? socket.bookingStops : const [],
     );
     return Scaffold(
       backgroundColor: colorbackground,
       appBar: CommonAppBar(
-        title: 'order_details_title'.tr(args: [details.orderLabel]),
+        title: details.orderLabel.isEmpty
+            ? 'order_details_heading'.tr()
+            : 'order_details_title'.tr(args: [details.orderLabel]),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
@@ -163,6 +167,10 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                     _routePoint(
                       marker: RoutePointMarker.stop(index + 1),
                       label: '${'stop'.tr()} ${index + 1}',
+                      contact: [
+                        details.stopContacts.elementAtOrNull(index)?.name,
+                        details.stopContacts.elementAtOrNull(index)?.phone,
+                      ],
                       address: address,
                     ),
                   _routePoint(
@@ -226,6 +234,27 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
               ],
             ],
           ),
+          if (details.destinationChanges.isNotEmpty)
+            _Section(
+              title: 'destination_changes_title'.tr(),
+              children: [
+                for (final change in details.destinationChanges) ...[
+                  _Row(
+                    change.newAddress ?? '',
+                    change.charge == null ? null : '+${_money(change.charge)}',
+                  ),
+                  if (change.previousAddress != null)
+                    _SubRow(
+                      'destination_change_from'.tr(
+                        namedArgs: {'address': change.previousAddress!},
+                      ),
+                      change.fareAmount == null
+                          ? ''
+                          : _money(change.fareAmount)!,
+                    ),
+                ],
+              ],
+            ),
           _Section(
             title: 'order_details_vehicle_driver'.tr(),
             children: [
@@ -284,33 +313,45 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: Container(
-        decoration: movezoBottomSurfaceDecoration,
-        padding: const EdgeInsets.symmetric(
-          horizontal: MovezoLayout.pageHorizontalPadding,
-          vertical: 20,
-        ),
-        child: SafeArea(
-          top: false,
-          child: OutlinedButton.icon(
-            onPressed: () =>
-                showShipmentHelpSheet(context, tripId: widget.tripId),
-            icon: const AppImageIcon(
-              CommonImages.support_services,
-              tint: false,
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // A scheduled booking that has not started can change slot or
+          // cancel.
+          if (widget.order?.isUpcoming == true)
+            Container(
+              color: Colors.white,
+              child: ScheduledBookingActions(order: widget.order!, trip: _trip),
             ),
-            label: Text('order_details_help'.tr()),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(50),
-              foregroundColor: colorsecondary,
-              side: BorderSide(color: colorsecondary),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+          Container(
+            decoration: movezoBottomSurfaceDecoration,
+            padding: const EdgeInsets.symmetric(
+              horizontal: MovezoLayout.pageHorizontalPadding,
+              vertical: 20,
+            ),
+            child: SafeArea(
+              top: false,
+              child: OutlinedButton.icon(
+                onPressed: () =>
+                    showShipmentHelpSheet(context, tripId: widget.tripId),
+                icon: const AppImageIcon(
+                  CommonImages.support_services,
+                  tint: false,
+                ),
+                label: Text('order_details_help'.tr()),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  foregroundColor: colorsecondary,
+                  side: BorderSide(color: colorsecondary),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  textStyle: _style(16, FontWeight.w700),
+                ),
               ),
-              textStyle: _style(16, FontWeight.w700),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -339,8 +380,29 @@ class _ApiFareSection extends StatelessWidget {
     return _Section(
       title: 'fare_breakdown'.tr(),
       children: [
-        if (fare.tripFare != null)
-          _Row('order_details_trip_fare'.tr(), _money(fare.tripFare)),
+        if (fare.tripFareForRows != null)
+          _Row('order_details_trip_fare'.tr(), _money(fare.tripFareForRows)),
+        // Always listed, ₹0 when the stops are free.
+        _Row(
+          (fare.extraStopsCount ?? 0) > 0
+              ? '${'extra_stops_fee'.tr()} (${fare.extraStopsCount})'
+              : 'extra_stops_fee'.tr(),
+          _money(fare.extraStopsFee ?? 0),
+        ),
+        if (fare.hasDestinationChangeCharge)
+          _Row(
+            'destination_change_charge'.tr(),
+            _money(fare.destinationChangeCharge),
+          ),
+        // Savings are already inside the total; this row only explains it.
+        if (fare.hasCoupon)
+          _Row(
+            fare.couponRowLabel(
+                  (code) => 'coupon_row'.tr(namedArgs: {'code': code}),
+                ) ??
+                'coupon_row_plain'.tr(),
+            '− ${_money(fare.couponAmount)}',
+          ),
         if (fare.movezoFee != null)
           _Row('order_details_movezo_fee'.tr(), _money(fare.movezoFee)),
         if (fare.fareWithoutTax != null)

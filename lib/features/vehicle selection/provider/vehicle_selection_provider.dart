@@ -1,3 +1,4 @@
+import '../../order/model/order_reference.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -381,6 +382,11 @@ class VehicleSelectionProvider extends ChangeNotifier {
         'searchRadiusKm': searchRadiusKm,
       }, requiresAuth: true);
       _loadId = _readLoadId(response);
+      _orderReference = orderReferenceIn(
+        response is Map
+            ? (response['data'] is Map ? response['data'] : response)
+            : null,
+      );
       return true;
     } catch (error) {
       _findDriverError = error is ApiException
@@ -394,6 +400,10 @@ class VehicleSelectionProvider extends ChangeNotifier {
   }
 
   String? _loadId;
+
+  /// The server's order number from the last booking, when it sent one.
+  String? _orderReference;
+  String? get orderReference => _orderReference;
 
   /// Load created by the last successful [chooseVehicle], used to cancel the
   /// search before the socket reports it.

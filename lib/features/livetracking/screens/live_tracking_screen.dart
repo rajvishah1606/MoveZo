@@ -35,6 +35,7 @@ import '../../order/trip_otp.dart';
 import 'epod_invoice_screen.dart';
 import '../model/tracking_share.dart';
 import '../model/driver_phone.dart';
+import '../model/stop_progress.dart';
 import '../model/vehicle_number.dart';
 import '../utils/driver_motion.dart';
 import '../widgets/driver_arrival_banner.dart';
@@ -125,6 +126,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
   LatLng? _driverLastRaw;
   DateTime? _driverUpdatedAt;
   BitmapDescriptor? _bikeIcon;
+
+  /// Numbered stop pins by `number-state`, drawn once per combination.
+  final Map<String, BitmapDescriptor> _stopIcons = {};
+  final Set<String> _stopIconsRequested = {};
 
   /// When the driver arrived at the pickup (for the arrival banner).
   DateTime? _arrivedSeenAt;
@@ -463,10 +468,15 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
     final useLeg = _driverLegPoints.length > 1;
     final route = useLeg
         ? _driverLegPoints
-        : (toDrop ? _tripRoutePoints : const <LatLng>[]);
-    if (driver == null) return;
-    final left = DriverMotion.remaining(driver, route);
-    if (left == null) return;
+        : (toDrop && socket.activeStopIndex == null
+              ? _tripRoutePoints
+              : const <LatLng>[]);
+    final left = driver == null ? null : DriverMotion.remaining(driver, route);
+    if (driver == null || left == null) {
+      _remainingKey = null;
+      socket.releaseRoadMetrics();
+      return;
+    }
     // Updating the metrics notifies this listener again: only new input counts.
     final key =
         '$toDrop $useLeg ${_keyFor([driver])} ${identityHashCode(route)}';
@@ -474,12 +484,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
     _remainingKey = key;
     final duration = useLeg
         ? _driverLegDuration
-        : (toDrop ? _tripDuration : null);
-    socket.updateRouteMetrics(
-      distanceKm: socket.hasFreshServerDistance ? null : left.meters / 1000,
-      duration: socket.hasFreshServerEta || duration == null
-          ? null
-          : duration * left.fraction,
+        : (toDrop && socket.activeStopIndex == null ? _tripDuration : null);
+    socket.updateRoadMetrics(
+      distanceKm: left.meters / 1000,
+      duration: duration == null ? null : duration * left.fraction,
     );
   }
 
@@ -637,7 +645,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
         (orders.ordersHistory.isNotEmpty
             ? orders.ordersHistory.first
             : const ShipmentOrder(
-                id: 'Trip',
+                id: '',
                 driverName: 'Driver pending',
                 driverAvatar: '',
                 rating: 0,
@@ -745,9 +753,34 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
     final driver = _driverPosition(socket);
     final target = _routePhase(currentOrder, socket) == _RoutePhase.toPickup
         ? _routePickup(currentOrder, socket)
-        : _routeDrop(currentOrder, socket);
+        : _nextDestination(currentOrder, socket);
     if (driver == null || target == null) return null;
     return [driver, target];
+  }
+
+  /// After pickup: the active stop, then the drop once every stop is done.
+  LatLng? _nextDestination(
+    ShipmentOrder currentOrder,
+    FindingDriverProvider socket,
+  ) {
+    final index = socket.activeStopIndex;
+    if (index != null) {
+      final stop = socket.routeStops[index];
+      return LatLng(stop.lat, stop.lng);
+    }
+    return _routeDrop(currentOrder, socket);
+  }
+
+  /// Draws any stop pin not made yet (number × state) off the build path.
+  void _ensureStopIcons(FindingDriverProvider socket) {
+    for (var i = 0; i < socket.routeStops.length; i++) {
+      final state = socket.stopStateAt(i);
+      final key = '${i + 1}-${state.name}';
+      if (!_stopIconsRequested.add(key)) continue;
+      StopMarkerIcons.create(i + 1, state).then((icon) {
+        if (mounted && icon != null) setState(() => _stopIcons[key] = icon);
+      });
+    }
   }
 
   static String _keyFor(List<LatLng> points) => points
@@ -1068,8 +1101,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
               ),
               // A matched instant order can no longer be edited (the server
               // refuses); Home Shifting moves have their own endpoint.
-              if (customerSocket.canChangeDrop &&
-                  customerSocket.shiftingBookingId != null)
+              if ((customerSocket.canChangeDrop &&
+                      customerSocket.shiftingBookingId != null) ||
+                  customerSocket.canChangeDestination)
                 MovezoMenuItem(
                   icon: Icons.edit_location_alt_outlined,
                   label: 'menu_change_drop'.tr(),
@@ -1158,6 +1192,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
     // runs driver → pickup before pickup and driver → drop after it.
     final toDrop = _routePhase(order, customerSocket) == _RoutePhase.toDrop;
     _reloadRouteIfEndpointsChanged(order, customerSocket);
+    _ensureStopIcons(customerSocket);
     return ClipRRect(
       borderRadius: BorderRadius.circular(10),
       child: SizedBox(
@@ -1202,9 +1237,20 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
                         title: '${'stop'.tr()} ${index + 1}',
                         snippet: stop.address,
                       ),
-                      icon: BitmapDescriptor.defaultMarkerWithHue(
-                        BitmapDescriptor.hueOrange,
-                      ),
+                      zIndexInt:
+                          customerSocket.stopStateAt(index) == StopState.active
+                          ? 1
+                          : 0,
+                      icon:
+                          _stopIcons['${index + 1}-'
+                              '${customerSocket.stopStateAt(index).name}'] ??
+                          BitmapDescriptor.defaultMarkerWithHue(
+                            switch (customerSocket.stopStateAt(index)) {
+                              StopState.completed => BitmapDescriptor.hueGreen,
+                              StopState.active => BitmapDescriptor.hueAzure,
+                              StopState.upcoming => BitmapDescriptor.hueViolet,
+                            },
+                          ),
                     ),
                   if (livePosition != null)
                     Marker(
@@ -1379,6 +1425,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
     final atDrop = _routePhase(order, socket) == _RoutePhase.toDrop;
     final String value;
     final VoidCallback? onTap;
+    // Intermediate stops have no OTP: after pickup, nothing is shown until
+    // they are all done.
+    if (atDrop && socket.hasPendingStops) return const SizedBox.shrink();
     if (atDrop) {
       value = socket.deliveryOtpForTrip(tripId) ?? '-----';
       onTap = _pollTrip;
@@ -1721,6 +1770,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
               ),
             ),
           ),
+          _buildStopProgressPanel(order, customerSocket),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Divider(height: 1, color: Color(0xFFEDEDED)),
@@ -1747,8 +1797,14 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
                         in customerSocket.routeStops.indexed) ...[
                       _buildRouteConnector(),
                       _buildRouteNode(
-                        RoutePointMarker.stop(index + 1, size: 20),
+                        _StopBadge(
+                          number: index + 1,
+                          state: customerSocket.stopStateAt(index),
+                        ),
                         stop.address,
+                        dim:
+                            customerSocket.stopStateAt(index) ==
+                            StopState.upcoming,
                       ),
                     ],
                     _buildRouteConnector(),
@@ -1838,6 +1894,157 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
   }
 
   /// Dashed line centred under the 20 px route markers.
+  /// Multi-stop trips only: overall progress, the next stop with its distance
+  /// and ETA, and how many stops are done / left.
+  Widget _buildStopProgressPanel(
+    ShipmentOrder order,
+    FindingDriverProvider socket,
+  ) {
+    final stops = socket.routeStops;
+    if (stops.isEmpty ||
+        socket.bookingStage == CustomerBookingStage.cancelled ||
+        socket.bookingStage == CustomerBookingStage.delivered) {
+      return const SizedBox.shrink();
+    }
+    final done = socket.completedStopCount;
+    final activeIndex = socket.activeStopIndex;
+    final pickedUp = _routePhase(order, socket) == _RoutePhase.toDrop;
+    // Pickup, every stop and the drop count as milestones.
+    final milestones = stops.length + 2;
+    final progress = ((pickedUp ? 1 : 0) + (pickedUp ? done : 0)) / milestones;
+    final toPickup = !pickedUp;
+    final target = toPickup
+        ? (socket.pickupAddress ?? order.pickupLocationKey.tr())
+        : activeIndex != null
+        ? stops[activeIndex].address
+        : (socket.dropAddress ?? order.dropoffLocationKey.tr());
+    final title = toPickup
+        ? 'recent_pickup'.tr()
+        : activeIndex != null
+        ? '${'stop'.tr()} ${activeIndex + 1}'
+        : 'final_destination'.tr();
+    final driver = _driverPosition(socket);
+    final left = driver == null
+        ? null
+        : DriverMotion.remaining(driver, _driverLegPoints);
+    final distance = left == null
+        ? null
+        : left.meters >= 1000
+        ? '${(left.meters / 1000).toStringAsFixed(1)} km'
+        : '${left.meters.round()} m';
+    final eta = left == null || _driverLegDuration == null
+        ? null
+        : EtaFormat.approxMinutes(
+            (_driverLegDuration! * left.fraction).inMinutes,
+          );
+    final active = toPickup || activeIndex != null
+        ? StopColors.active
+        : const Color(0xFFEF4444);
+    return Container(
+      key: const ValueKey('live-tracking-stop-progress'),
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'trip_progress'.tr(),
+                  style: const TextStyle(
+                    fontSize: Fonts.sizeBold,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1E293B),
+                  ),
+                ),
+              ),
+              Text(
+                '${(progress * 100).round()}%',
+                key: const ValueKey('live-tracking-trip-progress-percent'),
+                style: TextStyle(
+                  fontSize: Fonts.sizeBold,
+                  fontWeight: FontWeight.w700,
+                  color: active,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: progress.clamp(0.0, 1.0),
+              minHeight: 6,
+              backgroundColor: const Color(0xFFE2E8F0),
+              valueColor: AlwaysStoppedAnimation(StopColors.completed),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '${'next_stop_label'.tr()}: $title',
+            style: TextStyle(
+              fontSize: Fonts.sizeRegular,
+              fontWeight: FontWeight.w700,
+              color: active,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            target,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: Fonts.sizeBold,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF1E293B),
+            ),
+          ),
+          if (distance != null || eta != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              [?distance, ?eta].join(' · '),
+              key: const ValueKey('live-tracking-next-stop-distance-eta'),
+              style: const TextStyle(
+                fontSize: Fonts.sizeRegular,
+                color: Color(0xFF64748B),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (var i = 0; i < stops.length; i++) ...[
+                _StopBadge(number: i + 1, state: socket.stopStateAt(i)),
+                const SizedBox(width: 6),
+              ],
+              const Spacer(),
+              Text(
+                'stops_done_remaining'.tr(
+                  namedArgs: {
+                    'done': '$done',
+                    'remaining': '${stops.length - done}',
+                  },
+                ),
+                key: const ValueKey('live-tracking-stops-summary'),
+                style: const TextStyle(
+                  fontSize: Fonts.sizeRegular,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildRouteConnector() => const SizedBox(
     height: 8,
     width: 20,
@@ -1855,7 +2062,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
 
   /// Pickup / stop / drop marker + address on up to two lines; the marker
   /// lines up with line one.
-  Widget _buildRouteNode(Widget leading, String name) {
+  Widget _buildRouteNode(Widget leading, String name, {bool dim = false}) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1865,10 +2072,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
           child: Text(
             name,
             key: const ValueKey('live-tracking-route-address'),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: Fonts.sizeBold,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF1E293B),
+              color: dim ? const Color(0xFF64748B) : const Color(0xFF1E293B),
               height: 1.35,
             ),
             maxLines: 2,
@@ -2053,29 +2260,22 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
     );
   }
 
-  /// Trip ID and customer-facing order reference for the order on screen.
+  /// Trip ID and customer-facing Order ID for the order on screen.
   ({int? tripId, String orderLabel, bool isSameTrip}) _orderIdentity(
     FindingDriverProvider customerSocket,
     ShipmentOrder order,
   ) {
     final tripId = customerSocket.tripId ?? order.tripId;
     final isSameTrip = tripId == null || order.tripId == tripId;
-    var orderLabel = isSameTrip && order.id.isNotEmpty && order.id != 'Trip'
-        ? order.id
-        : tripId == null
-        ? ''
-        : 'TRIP-$tripId';
+    var orderLabel = isSameTrip ? order.id : '';
     final details = _tripDetails;
-    // The trip's own booking reference wins over a bare trip number, then
-    // the live booking's, so one booking is never shown under two numbers.
-    if (orderLabel == 'TRIP-$tripId' &&
+    // The trip's own Order ID wins, then the live booking's.
+    if (orderLabel.isEmpty &&
         details != null &&
         details['id']?.toString() == '$tripId') {
       orderLabel = ShipmentOrder.fromJson(details).id;
     }
-    if (orderLabel == 'TRIP-$tripId' &&
-        customerSocket.tripId == tripId &&
-        customerSocket.orderLabel.isNotEmpty) {
+    if (orderLabel.isEmpty && customerSocket.tripId == tripId) {
       orderLabel = customerSocket.orderLabel;
     }
     return (tripId: tripId, orderLabel: orderLabel, isSameTrip: isSameTrip);
@@ -2178,6 +2378,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
     _paymentNavigationRetryTimer?.cancel();
     _customerSocket?.removeListener(_handleTripLifecycleChange);
     _customerSocket?.onRealtimeReconnected = null;
+    _customerSocket?.releaseRoadMetrics();
     _tripRouteRequestId++;
     _driverLegRequestId++;
     _driverMotion.dispose();
@@ -2260,4 +2461,35 @@ class _DriverLocationChipState extends State<_DriverLocationChip> {
       ),
     );
   }
+}
+
+/// Numbered dot for a stop: completed green with a tick, active blue,
+/// upcoming grey.
+class _StopBadge extends StatelessWidget {
+  const _StopBadge({required this.number, required this.state});
+
+  final int number;
+  final StopState state;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: ValueKey('stop-badge-$number-${state.name}'),
+    width: 20,
+    height: 20,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: StopColors.of(state),
+      shape: BoxShape.circle,
+    ),
+    child: state == StopState.completed
+        ? const Icon(Icons.check, size: 13, color: Colors.white)
+        : Text(
+            '$number',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+  );
 }

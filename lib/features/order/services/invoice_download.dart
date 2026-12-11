@@ -67,7 +67,7 @@ Future<void> downloadTripInvoice(
   final gstVerified = hasProfile && profile!.isGstinVerified;
   final invoice = TripInvoice.fromTrip(
     fetched ?? fallbackDetails ?? const {},
-    fallbackOrderId: order?.id ?? (tripId == null ? 'TRIP' : 'TRIP-$tripId'),
+    fallbackOrderId: order?.id ?? '',
     fallbackTripId: tripId,
     fallbackInvoiceNumber: bundle?.invoiceNumber ?? order?.invoiceNumber,
     fallbackPickup: order?.pickupLocationKey,

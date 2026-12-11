@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../utils/app_logger.dart';
 import '../shared_preferences.dart';
+import 'delivery_vehicle.dart';
 import 'push_texts.dart';
 import 'status_update.dart';
 
@@ -22,6 +23,8 @@ class PhoneNotification {
     this.subject,
     this.replaces,
     this.endsProgress = false,
+    this.ongoing = false,
+    this.vehicleClass,
   });
 
   final int id;
@@ -49,6 +52,13 @@ class PhoneNotification {
 
   /// The delivery stopped (cancelled, no driver), so its progress goes away.
   final bool endsProgress;
+
+  /// A silent status that stays up while something is still under way (the
+  /// search for a driver).
+  final bool ongoing;
+
+  /// Picks the vehicle picture on the delivery card; null shows none.
+  final String? vehicleClass;
 }
 
 /// Puts notifications on the phone.
@@ -59,6 +69,9 @@ abstract class NotificationDisplay {
   /// display that outlives notifications (the iOS Live Activity) up to date.
   Future<void> refresh(PhoneNotification notification);
   Future<void> cancel(int id);
+
+  /// Removes one delivery's progress display.
+  Future<void> endProgress(PhoneNotification notification);
 
   /// Removes every progress display, leaving notifications in place.
   Future<void> stopProgress();
@@ -96,6 +109,83 @@ class StatusNotifier {
     if (update != null) await _apply(update);
   });
 
+  /// The status shown while a driver is searched for, so it can be seen with
+  /// the app in the background or closed.
+  static final searchStatusId = idFor('driver-search');
+  static const _searchKey = 'driver_search_status_load';
+
+  Future<void> showSearch(String loadId) => _enqueue(() async {
+    if (!await _signedIn()) return;
+    if (!await AppPreferences.getPushNotificationsEnabled()) return;
+    final subject = 'load-$loadId';
+    await (await SharedPreferences.getInstance()).setString(_searchKey, loadId);
+    // Takes the place of the one-off "finding your driver" notification.
+    _latest[subject] = StatusUpdate(
+      subject: subject,
+      textKey: 'searching',
+      stage: DeliveryStage.booked,
+    );
+    await display?.cancel(idFor(subject));
+    final texts = await _texts();
+    const stage = DeliveryStage.booked;
+    final vehicleClass = await DeliveryVehicle.classFor([subject]);
+    await display?.show(
+      PhoneNotification(
+        id: searchStatusId,
+        subject: subject,
+        title: texts.text('push_still_searching_title'),
+        body: texts.text('push_still_searching_body'),
+        step: stage.step,
+        steps: DeliveryStage.values.length,
+        stepLabel: texts.text('push_step', [
+          '${stage.step}',
+          '${DeliveryStage.values.length}',
+          texts.text(stage.labelKey),
+        ]),
+        stageLabels: [
+          for (final s in DeliveryStage.values) texts.text(s.labelKey),
+        ],
+        quiet: true,
+        ongoing: true,
+        vehicleClass: vehicleClass,
+      ),
+    );
+  });
+
+  /// The search is over. With [assigned] the delivery's progress carries on.
+  Future<void> endSearch({bool assigned = false}) =>
+      _enqueue(() => _endSearch(assigned: assigned));
+
+  Future<void> _endSearch({required bool assigned}) async {
+    final preferences = await SharedPreferences.getInstance();
+    final loadId = preferences.getString(_searchKey);
+    if (loadId == null) return;
+    await preferences.remove(_searchKey);
+    await display?.cancel(searchStatusId);
+    if (assigned) return;
+    await display?.endProgress(
+      PhoneNotification(
+        id: searchStatusId,
+        subject: 'load-$loadId',
+        title: '',
+        body: '',
+      ),
+    );
+  }
+
+  /// Takes the search status down when [update] ends that search.
+  Future<void> endSearchFor(StatusUpdate update) =>
+      _enqueue(() => _endSearchFor(update));
+
+  Future<void> _endSearchFor(StatusUpdate update) async {
+    final preferences = await SharedPreferences.getInstance();
+    // The search may have been started by the app's other isolate.
+    await preferences.reload();
+    final loadId = preferences.getString(_searchKey);
+    if (loadId == null || !update.endsSearchFor(loadId)) return;
+    await _endSearch(assigned: update.stage != null);
+  }
+
   /// A push message. [shownBySystem] means the phone already shows it, so it
   /// is only noted; otherwise it is shown here.
   Future<void> pushMessage(
@@ -130,12 +220,16 @@ class StatusNotifier {
   /// Call on sign-out: removes the signed-out customer's notifications.
   Future<void> clear() => _enqueue(() async {
     _latest.clear();
+    await (await SharedPreferences.getInstance()).remove(_searchKey);
     await display?.cancelAll();
   });
 
   /// Call when notifications are switched off: removes progress displays that
   /// would otherwise stay at their last stage.
-  Future<void> stopProgress() => _enqueue(() async => display?.stopProgress());
+  Future<void> stopProgress() => _enqueue(() async {
+    await _endSearch(assigned: false);
+    await display?.stopProgress();
+  });
 
   /// The same number for the same subject everywhere, including the separate
   /// isolate that handles background messages (32-bit FNV-1a).
@@ -161,6 +255,7 @@ class StatusNotifier {
 
   Future<void> _apply(StatusUpdate update, {bool shownBySystem = false}) async {
     if (!await _signedIn()) return;
+    await _endSearchFor(update);
     final previous = _latest[update.subject];
 
     if (update.isEta) {
@@ -229,7 +324,14 @@ class StatusNotifier {
     if (minutes != null && stage != null && stage != DeliveryStage.delivered) {
       body = '$body ${texts.text('push_eta_suffix', ['$minutes'])}';
     }
+    final subjects = [update.subject, update.replaces];
+    await DeliveryVehicle.remember(update.vehicleClass, subjects);
+    final vehicleClass =
+        update.vehicleClass ?? await DeliveryVehicle.classFor(subjects);
+    // A load's vehicle carries over to the trip it becomes.
+    await DeliveryVehicle.remember(vehicleClass, [update.subject]);
     final notification = PhoneNotification(
+      vehicleClass: vehicleClass,
       id: idFor(update.subject),
       subject: update.subject,
       replaces: update.replaces,

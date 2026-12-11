@@ -1,6 +1,9 @@
 import '../../../core/utils/name_format.dart';
+import '../../fare estimation/model/pricing_estimate_request.dart';
 import '../../fare estimation/model/pricing_estimate_response.dart';
 import '../../finding_driver/widgets/fare_summary_sheet.dart';
+import '../../livetracking/model/trip_stop.dart';
+import 'destination_change.dart';
 import 'trip_fare.dart';
 import 'trip_times.dart';
 
@@ -15,6 +18,7 @@ class OrderDetails {
     this.pickupAddress,
     this.dropAddress,
     this.stopAddresses = const [],
+    this.stopContacts = const [],
     this.pickupTime,
     this.pickupTimeLabelKey,
     this.dropTime,
@@ -32,6 +36,7 @@ class OrderDetails {
     this.driverName,
     this.driverPhone,
     this.apiFare = const TripFare(),
+    this.destinationChanges = const [],
     this.estimateFare,
     this.baseFare,
     this.distanceFare,
@@ -50,6 +55,9 @@ class OrderDetails {
 
   /// Ordered intermediate stop addresses between pickup and the final drop.
   final List<String> stopAddresses;
+
+  /// Each stop's own receiver, in the order of [stopAddresses].
+  final List<({String? name, String? phone})> stopContacts;
   final DateTime? pickupTime;
 
   /// `trip_time_picked_up` / `trip_time_scheduled` (see [TripTimes]).
@@ -79,6 +87,9 @@ class OrderDetails {
   /// these rows instead of the estimate breakdown.
   final TripFare apiFare;
 
+  /// Mid-trip destination changes, oldest first.
+  final List<DestinationChange> destinationChanges;
+
   /// Itemised fare from the booking's pricing estimate (every charge, the
   /// savings and the net fare, always adding up). Used while the trip has no
   /// `fareDetails` yet, e.g. when searching for a driver.
@@ -106,6 +117,7 @@ class OrderDetails {
     String? bookingSenderPhone,
     String? bookingReceiverName,
     String? bookingReceiverPhone,
+    List<PricingPoint> bookingStops = const [],
   }) {
     final root = _root(trip ?? const {});
     final route = _firstMap([root['route'], root['routeDetails']]);
@@ -173,6 +185,9 @@ class OrderDetails {
     return OrderDetails(
       orderLabel: orderLabel,
       statusLabel: statusLabel,
+      destinationChanges: DestinationChange.listFrom(
+        root['destinationChanges'],
+      ),
       pickupAddress: _text([
         pickup['address'],
         pickup['formattedAddress'],
@@ -186,6 +201,10 @@ class OrderDetails {
       stopAddresses: _stopAddresses(
         route['stops'] ?? root['stops'],
         estimate?.route.stops,
+      ),
+      stopContacts: _stopContacts(
+        route['stops'] ?? root['stops'],
+        bookingStops,
       ),
       pickupTime: times.pickup ?? estimateSchedule,
       pickupTimeLabelKey:
@@ -296,8 +315,8 @@ class OrderDetails {
             for (final stop in tripStops)
               ?(stop is Map
                   ? _text([
-                      _map(stop)['address'],
-                      _map(stop)['formattedAddress'],
+                      flatStop(stop)['address'],
+                      flatStop(stop)['formattedAddress'],
                     ])
                   : _text([stop])),
           ]
@@ -306,6 +325,54 @@ class OrderDetails {
     return [
       for (final stop in estimateStops ?? const <PricingLocation>[])
         if (stop.address.trim().isNotEmpty) stop.address.trim(),
+    ];
+  }
+
+  /// The trip API's contact for each stop, else the one entered while
+  /// booking. Skips the same entries [_stopAddresses] skips, so both line up.
+  static List<({String? name, String? phone})> _stopContacts(
+    dynamic tripStops,
+    List<PricingPoint> bookingStops,
+  ) {
+    final listed = [
+      if (tripStops is List)
+        for (final stop in tripStops)
+          if (stop is Map
+              ? _text([
+                      flatStop(stop)['address'],
+                      flatStop(stop)['formattedAddress'],
+                    ]) !=
+                    null
+              : _text([stop]) != null)
+            flatStop(stop),
+    ];
+    final count = listed.isNotEmpty ? listed.length : bookingStops.length;
+    return [
+      for (var i = 0; i < count; i++)
+        () {
+          final stop = i < listed.length
+              ? listed[i]
+              : const <String, dynamic>{};
+          final contact = _firstMap([stop['contact'], stop['receiver']]);
+          final booked = i < bookingStops.length ? bookingStops[i] : null;
+          return (
+            name: _text([
+              stop['receiverName'],
+              stop['contactName'],
+              contact['fullName'],
+              contact['name'],
+              booked?.receiverName,
+            ]),
+            phone: _text([
+              stop['receiverPhone'],
+              stop['contactPhone'],
+              stop['contactNumber'],
+              contact['phone'],
+              contact['phoneNumber'],
+              booked?.receiverPhone,
+            ]),
+          );
+        }(),
     ];
   }
 

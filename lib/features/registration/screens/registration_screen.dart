@@ -108,6 +108,13 @@ class RegistrationScreen extends StatelessWidget {
                       keyboardType: TextInputType.emailAddress,
                     ),
                     const SizedBox(height: 16),
+                    _buildInputField(
+                      "referral_code_label",
+                      provider.referralCode,
+                      provider,
+                      capitalization: TextCapitalization.characters,
+                    ),
+                    const SizedBox(height: 16),
                     LegalConsentRow(
                       lead: 'legal_agree_signup'.tr(),
                       documents: const [
@@ -190,6 +197,7 @@ class RegistrationScreen extends StatelessWidget {
     TextEditingController controller,
     RegistrationProvider provider, {
     TextInputType keyboardType = TextInputType.text,
+    TextCapitalization capitalization = TextCapitalization.none,
   }) {
     return InlineFieldValidation(
       enabled: provider.validationSubmitted,
@@ -205,10 +213,13 @@ class RegistrationScreen extends StatelessWidget {
         child: MovezoTextField(
           controller: controller,
           keyboardType: keyboardType,
+          textCapitalization: capitalization,
           maxLength: keyboardType == TextInputType.phone
               ? 10
               : labelKey.contains('email')
               ? InputValidators.emailMaxLength
+              : labelKey.contains('referral')
+              ? 20
               : 30,
           inputFormatters: keyboardType == TextInputType.phone
               ? IndianMobileTextFormatter.field

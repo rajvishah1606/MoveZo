@@ -27,6 +27,7 @@ import '../../home/provider/home_provider.dart';
 import '../provider/vehicle_selection_provider.dart';
 import '../../order/rebook/booking_memory.dart';
 import '../../order/rebook/open_search_check.dart';
+import '../../referral/services/referral_service.dart';
 import '../model/pickup_mode.dart';
 import '../widgets/pickup_mode_sheet.dart';
 import '../../dashboard/provider/dashboard_provider.dart';
@@ -35,6 +36,7 @@ import '../widgets/scheduled_job_added_dialog.dart';
 import '../widgets/vehicle_info_sheet.dart';
 import '../../../core/widgets/route_point_marker.dart';
 import '../../../core/utlis/delivery_slot.dart';
+import '../../finding_driver/widgets/fare_summary_sheet.dart';
 
 class VehicleSelectionScreen extends StatelessWidget {
   const VehicleSelectionScreen({
@@ -172,10 +174,33 @@ class VehicleSelectionScreen extends StatelessWidget {
                               : null,
                         ),
                       ),
+                    if (provider.isScheduled && request?.scheduledAt != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          'scheduled_fare_fixed'.tr(),
+                          key: const ValueKey('vehicle-scheduled-fare-label'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF6B7280),
+                          ),
+                        ),
+                      ),
                     OfficePrimaryButton(
                       key: const ValueKey('vehicle-find-driver'),
                       label:
-                          provider.isFindingDriver || provider.isStartingBooking
+                          provider.isScheduled && request?.scheduledAt != null
+                          ? (provider.isFindingDriver ||
+                                    provider.isStartingBooking
+                                ? 'scheduled_booking'.tr()
+                                : 'scheduled_book_for'.tr(
+                                    args: [
+                                      DeliverySlots.range(request!.scheduledAt),
+                                    ],
+                                  ))
+                          : provider.isFindingDriver ||
+                                provider.isStartingBooking
                           ? 'Finding Driver...'
                           : 'Find Driver',
                       isLoading: provider.isStartingBooking,
@@ -261,6 +286,7 @@ class VehicleSelectionScreen extends StatelessWidget {
                                 senderPhone: context
                                     .read<HomeProvider>()
                                     .pickupContactPhone,
+                                request: request,
                               );
                               provider.setStartingBooking(true);
                               final socketReady = await customerSocket
@@ -324,9 +350,14 @@ class VehicleSelectionScreen extends StatelessWidget {
                               if (provider.isScheduled &&
                                   request?.scheduledAt != null) {
                                 customerSocket.cancelSearch();
+                                final quote = provider.selectedVehicle?.quote;
                                 await _showScheduledJobAdded(
                                   context,
                                   request!.scheduledAt,
+                                  fare: quote == null
+                                      ? null
+                                      : FareSummary.fromQuote(quote).payable,
+                                  orderReference: provider.orderReference,
                                 );
                                 return;
                               }
@@ -351,11 +382,23 @@ class VehicleSelectionScreen extends StatelessWidget {
 /// My Orders → Upcoming.
 Future<void> _showScheduledJobAdded(
   BuildContext context,
-  DateTime scheduledAt,
-) async {
-  await showScheduledJobAddedDialog(context, scheduledAt);
+  DateTime scheduledAt, {
+  double? fare,
+  String? orderReference,
+}) async {
+  final viewBookings = await showScheduledJobAddedDialog(
+    context,
+    scheduledAt,
+    fare: fare,
+    orderReference: orderReference,
+  );
   if (!context.mounted) return;
-  context.read<DashboardProvider>().showUpcomingOrders();
+  final dashboard = context.read<DashboardProvider>();
+  if (viewBookings) {
+    dashboard.showUpcomingOrders();
+  } else {
+    dashboard.updateIndex(0);
+  }
   AppNavigator.popToFirst(context);
 }
 
@@ -365,11 +408,26 @@ Future<bool> _choosePickupMode(
   VehicleSelectionProvider provider,
 ) async {
   final vehicle = provider.selectedVehicle;
+  // Flex 15 needs 3 successful referrals. The server still decides at
+  // booking; this only locks the card when the count is known and short.
+  FlexReferralLock? lock;
+  try {
+    final summary = await ReferralService().loadMine();
+    if (summary.successfulKnown && summary.successfulReferrals < 3) {
+      lock = (done: summary.successfulReferrals, needed: 3);
+    }
+  } catch (_) {
+    // Unknown: leave the card open and let the server decide.
+  }
+  if (!context.mounted) return false;
   final choice = await showPickupModeSheet(
     context,
     vehicleImageUrl: vehicle?.imageUrl ?? '',
-    initialMode: provider.pickupMode,
+    initialMode: lock != null && provider.pickupMode == PickupMode.waitAndSave
+        ? PickupMode.instant
+        : provider.pickupMode,
     initialMakeDefault: provider.defaultPickupMode != null,
+    referralLock: lock,
   );
   if (choice == null) return false;
   await provider.setPickupMode(choice.mode, makeDefault: choice.makeDefault);

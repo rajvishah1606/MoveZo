@@ -9,6 +9,7 @@ import '../../../core/widgets/movezo_text_field.dart';
 import '../../../routes/app_navigator.dart';
 import '../model/support_catalog.dart';
 import '../../../core/widgets/legal_consent.dart';
+import '../../referral/screens/refer_earn_screen.dart';
 import '../widgets/support_widgets.dart';
 import 'raise_query_screen.dart';
 import 'support_category_screen.dart';
@@ -185,6 +186,44 @@ class _SupportScreenState extends State<SupportScreen> {
             ),
             const SizedBox(height: 16),
             _MyTicketsTile(onTap: () => openSupportTickets(context)),
+            const SizedBox(height: 8),
+            SupportCard(
+              key: const ValueKey('support-refer-earn'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              onTap: () => AppNavigator.pushRoute(
+                context,
+                MaterialPageRoute(builder: (_) => const ReferEarnScreen()),
+              ),
+              child: Row(
+                children: [
+                  Image.asset(CommonImages.referral, width: 32, height: 32),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'refer_earn_title'.tr(),
+                          style: supportText(12, FontWeight.w600),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'refer_earn_support_subtitle'.tr(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: supportText(10, FontWeight.w400, supportMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: supportTitle,
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 20),
             // View-only legal links (T&C touchpoint: Help & Support footer).
             const LegalLinksFooter(),

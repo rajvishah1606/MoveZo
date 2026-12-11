@@ -366,7 +366,7 @@ class OfficeLiveTrackingScreen extends StatelessWidget {
       onBack: () => DashboardNavigation.returnToHome(context),
       order: ShipmentOrder(
         tripId: socket.tripId,
-        id: socket.tripId == null ? 'Trip' : 'TRIP-${socket.tripId}',
+        id: socket.orderLabel,
         driverName:
             driver?['fullName']?.toString() ??
             driver?['name']?.toString() ??
@@ -744,6 +744,8 @@ class _OfficeRateTripScreenState extends State<OfficeRateTripScreen> {
               Text(
                 rating.stars == 0
                     ? ''
+                    : rating.stars == 5
+                    ? 'rating_caption_excellent'.tr()
                     : rating.stars >= 4
                     ? 'rating_caption_good'.tr()
                     : 'rating_caption_thanks'.tr(),
@@ -1178,9 +1180,7 @@ class OfficeDriverRouteCard extends StatelessWidget {
     final socketStatus = customerSocket.shiftingBookingId == null
         ? status
         : customerSocket.statusLabel;
-    final tripLabel = customerSocket.tripId == null
-        ? null
-        : 'TRIP-${customerSocket.tripId}';
+    final orderLabel = customerSocket.orderLabel;
     Widget point(Color color, String text) => Row(
       children: [
         Container(
@@ -1255,8 +1255,8 @@ class OfficeDriverRouteCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  if (tripLabel != null) ...[
-                    Text(tripLabel, style: officeText(10, FontWeight.w700)),
+                  if (orderLabel.isNotEmpty) ...[
+                    Text(orderLabel, style: officeText(10, FontWeight.w700)),
                     const SizedBox(height: 4),
                   ],
                   _Badge(socketStatus, officeBlue),

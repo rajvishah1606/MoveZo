@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'package:movezo/features/order/model/order_reference.dart';
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/services/api_error_message.dart';
+import '../../livetracking/model/trip_stop.dart';
 import '../model/trip_fare.dart';
 import 'package:movezo/core/utils/name_format.dart';
 import 'package:movezo/core/utils/vehicle_category.dart';
@@ -206,7 +208,7 @@ class ShipmentOrder {
 
     return ShipmentOrder(
       tripId: tripId,
-      id: _displayId(data, tripId),
+      id: orderReferenceIn(data) ?? '',
       driverName: driverNameText.isEmpty
           ? 'Driver pending'
           : capitalizeName(driverNameText),
@@ -298,19 +300,6 @@ class ShipmentOrder {
       if (nested.isNotEmpty) return nested;
     }
     return json;
-  }
-
-  static String _displayId(Map<String, dynamic> data, int? tripId) {
-    final supplied = _text(
-      _first([
-        data['bookingReference'],
-        data['displayId'],
-        data['orderNumber'],
-        data['tripNumber'],
-      ]),
-    );
-    if (supplied.isNotEmpty) return supplied;
-    return tripId == null ? 'Trip' : 'TRIP-$tripId';
   }
 
   /// Backend statuses of a trip that is still running. Trip history
@@ -415,7 +404,7 @@ class ShipmentOrder {
 
   static String _locationText(dynamic value) {
     if (value is String) return value.trim();
-    final map = _map(value);
+    final map = flatStop(value).isNotEmpty ? flatStop(value) : _map(value);
     return _text(
       _first([
         map['address'],

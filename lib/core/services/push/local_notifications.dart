@@ -7,6 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../widgets/delivery_progress_banner.dart';
 import 'live_activity.dart';
+import 'notification_card_image.dart';
 import 'status_notifier.dart';
 
 /// Shows the app's own notifications: status updates with delivery progress,
@@ -97,12 +98,19 @@ class LocalNotifications implements NotificationDisplay {
   @override
   Future<void> show(PhoneNotification notification) async {
     final step = notification.step;
+    if (notification.ongoing) return _showOngoing(notification);
     if (_isIOS) {
       if (await _showProgress(notification)) return;
       // iOS would alert again for a refresh, so it keeps the earlier text.
       if (notification.quiet) return;
     }
     await start();
+    // iOS cannot start a Live Activity from the background, so a delivery
+    // update that arrives with the screen off carries the delivery card as a
+    // picture: the vehicle when collapsed, the whole card when expanded.
+    final card = _isIOS && step != null
+        ? await NotificationCardImage.render(notification)
+        : null;
     await _plugin.show(
       id: notification.id,
       title: notification.title,
@@ -126,6 +134,20 @@ class LocalNotifications implements NotificationDisplay {
           onlyAlertOnce: notification.quiet,
         ),
         iOS: DarwinNotificationDetails(
+          attachments: card == null
+              ? null
+              : [
+                  DarwinNotificationAttachment(
+                    card.path,
+                    thumbnailClippingRect:
+                        DarwinNotificationAttachmentThumbnailClippingRect(
+                          x: card.thumbnail.x,
+                          y: card.thumbnail.y,
+                          width: card.thumbnail.width,
+                          height: card.thumbnail.height,
+                        ),
+                  ),
+                ],
           subtitle: step == null
               ? null
               : '${progressDots(step, notification.steps)}  '
@@ -133,6 +155,52 @@ class LocalNotifications implements NotificationDisplay {
         ),
       ),
     );
+  }
+
+  /// How long Android keeps the search status if nothing ever ends it.
+  static const _searchStatusLimit = Duration(minutes: 15);
+
+  /// Android: a silent notification with a moving bar that stays in the shade.
+  /// iOS: the Live Activity, which can only be started while the app is open;
+  /// without one, a quiet ordinary notification once the app is left.
+  Future<void> _showOngoing(PhoneNotification notification) async {
+    if (_isIOS) {
+      if (await _liveActivity.show(notification, alert: false)) return;
+      if (_appIsOpen()) return;
+    }
+    await start();
+    await _plugin.show(
+      id: notification.id,
+      title: notification.title,
+      body: notification.body,
+      payload: notification.subject,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          channel.id,
+          channel.name,
+          channelDescription: channel.description,
+          icon: _icon,
+          color: const Color(0xFF272AB8),
+          styleInformation: BigTextStyleInformation(notification.body),
+          ongoing: true,
+          autoCancel: false,
+          silent: true,
+          onlyAlertOnce: true,
+          showProgress: true,
+          indeterminate: true,
+          timeoutAfter: _searchStatusLimit.inMilliseconds,
+        ),
+        iOS: const DarwinNotificationDetails(
+          presentSound: false,
+          interruptionLevel: InterruptionLevel.passive,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Future<void> endProgress(PhoneNotification notification) async {
+    if (_isIOS) await _liveActivity.end(notification);
   }
 
   /// Shows an iOS delivery update with its progress bar. False when an

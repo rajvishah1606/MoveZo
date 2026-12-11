@@ -2,6 +2,8 @@
 /// integer paise; use [paiseToRupees] to display them.
 library;
 
+import '../../order/model/order_reference.dart';
+
 double paiseToRupees(int paise) => paise / 100;
 
 Map<String, dynamic> _map(Object? value) =>
@@ -30,6 +32,8 @@ class FlexEligibility {
     required this.reasons,
     required this.windowMinutes,
     required this.customerTermsVersion,
+    this.successfulReferrals,
+    this.minimumSuccessfulReferrals = 3,
   });
 
   final bool eligible;
@@ -37,6 +41,15 @@ class FlexEligibility {
   final List<String> reasons;
   final int windowMinutes;
   final String customerTermsVersion;
+
+  /// Credited referrals and how many Flex 15 needs (`GET /flex/eligibility`).
+  final int? successfulReferrals;
+  final int minimumSuccessfulReferrals;
+  static const referralsRequiredReason = 'three_successful_referrals_required';
+
+  /// Flex 15 is locked because fewer than the required referrals are credited.
+  bool get needsReferrals => reasons.contains(referralsRequiredReason);
+
   static const termsRequiredReason = 'customer_flex_terms_required';
   static const onlinePaymentReason = 'online_payment_required';
 
@@ -74,6 +87,12 @@ class FlexEligibility {
           ? 15
           : _int(data['windowMinutes']),
       customerTermsVersion: _string(data['customerTermsVersion']),
+      successfulReferrals: data['successfulReferrals'] == null
+          ? null
+          : _int(data['successfulReferrals']),
+      minimumSuccessfulReferrals: _int(data['minimumSuccessfulReferrals']) == 0
+          ? 3
+          : _int(data['minimumSuccessfulReferrals']),
     );
   }
 }
@@ -194,6 +213,7 @@ enum FlexState {
 /// so the client never ends a window on its own timer.
 class FlexLoadStatus {
   const FlexLoadStatus({
+    this.orderReference,
     required this.rawState,
     required this.windowEndsAt,
     required this.payablePaise,
@@ -219,11 +239,15 @@ class FlexLoadStatus {
   /// Matching continues only while the server reports an open window.
   bool get isWindowOpen => state == FlexState.matching;
 
+  /// The server's Order ID, when it sends one.
+  final String? orderReference;
+
   factory FlexLoadStatus.fromApi(dynamic response) {
     final data = _data(response);
     final matchType = _string(data['matchType'] ?? data['flexMatchType']);
     final payable = _int(data['payablePaise']);
     return FlexLoadStatus(
+      orderReference: orderReferenceIn(data),
       rawState: _string(data['flexState'] ?? data['state']),
       windowEndsAt: DateTime.tryParse(
         _string(data['windowEndsAt'] ?? data['flexWindowEndsAt']),

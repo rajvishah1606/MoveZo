@@ -12,6 +12,7 @@ import 'notification_target.dart';
 import 'notification_tap_router.dart';
 import 'push_registration_service.dart';
 import 'status_notifier.dart';
+import 'status_update.dart';
 
 /// This phone's Firebase Cloud Messaging token.
 class FirebasePushTokenSource implements PushTokenSource {
@@ -57,7 +58,6 @@ class FirebasePushTokenSource implements PushTokenSource {
 @pragma('vm:entry-point')
 Future<void> handleBackgroundPush(RemoteMessage message) async {
   final shownBySystem = message.notification != null;
-  if (shownBySystem && defaultTargetPlatform != TargetPlatform.iOS) return;
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
   var notifier = StatusNotifier.instance;
@@ -65,6 +65,13 @@ Future<void> handleBackgroundPush(RemoteMessage message) async {
     notifier = StatusNotifier.instance = StatusNotifier(
       display: LocalNotifications(),
     );
+  }
+  if (shownBySystem && defaultTargetPlatform != TargetPlatform.iOS) {
+    // Android shows the message itself; only the search status is left to
+    // take down.
+    final update = StatusUpdate.fromPush(message.data);
+    if (update != null) await notifier.endSearchFor(update);
+    return;
   }
   await notifier.pushMessage(
     message.data,

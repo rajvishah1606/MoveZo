@@ -7,12 +7,12 @@ import '../../../core/utils/app_logger.dart';
 import '../../../core/widgets/movezo_confirm_dialog.dart';
 import 'booking_memory.dart';
 
-/// Whether one of the customer's latest bookings from this phone is still
-/// looking for a driver (`GET /loads/{id}`). A check that fails says no: it
-/// must never block a booking.
-Future<bool> hasOpenDriverSearch({ApiService? apiService}) async {
+/// The newest of the customer's latest bookings from this phone that is still
+/// looking for a driver (`GET /loads/{id}`), else null. A check that fails
+/// says none: it must never block a booking.
+Future<String?> openDriverSearchLoadId({ApiService? apiService}) async {
   final loadIds = await BookingMemory.latestLoadIds(3);
-  if (loadIds.isEmpty) return false;
+  if (loadIds.isEmpty) return null;
   final api = apiService ?? ApiService();
   final searching = await Future.wait(
     loadIds.map((loadId) async {
@@ -29,8 +29,12 @@ Future<bool> hasOpenDriverSearch({ApiService? apiService}) async {
       }
     }),
   );
-  return searching.contains(true);
+  final index = searching.indexOf(true);
+  return index < 0 ? null : loadIds[index];
 }
+
+Future<bool> hasOpenDriverSearch({ApiService? apiService}) async =>
+    await openDriverSearchLoadId(apiService: apiService) != null;
 
 /// Warns before a second booking while an earlier one is still searching.
 /// True to go on with the new booking.

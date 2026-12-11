@@ -38,6 +38,7 @@ class StatusUpdate {
     this.isEta = false,
     this.title,
     this.body,
+    this.vehicleClass,
   });
 
   /// What the update is about (`trip-12`, `payment-12`, `support-7`). A newer
@@ -66,6 +67,23 @@ class StatusUpdate {
   final String? title;
   final String? body;
 
+  /// Whether this update means the search for [loadId] is over.
+  bool endsSearchFor(String loadId) {
+    final load = 'load-$loadId';
+    final over =
+        (stage != null && stage != DeliveryStage.booked) ||
+        textKey == 'cancelled' ||
+        textKey == 'no_driver';
+    if (subject == load || replaces == load) return over;
+    // A push without the load id: only an acceptance is safe to act on.
+    return replaces == null &&
+        !subject.startsWith('load-') &&
+        (textKey == 'driver_assigned' || textKey == 'match_assigned');
+  }
+
+  /// The booked vehicle, when the message names it.
+  final String? vehicleClass;
+
   /// Two updates with the same signature say the same thing.
   String get signature => '$textKey|${status ?? ''}';
 
@@ -79,6 +97,7 @@ class StatusUpdate {
     isEta: isEta,
     title: title ?? this.title,
     body: body ?? this.body,
+    vehicleClass: vehicleClass,
   );
 
   /// Reads [event] (`trip:status`, `payment.collected`, …; `:`, `.`, `_` and
@@ -117,6 +136,11 @@ class StatusUpdate {
       etaMinutes: _int(data['etaMinutes']),
       title: _text(data['title']),
       body: _text(data['body']),
+      vehicleClass: _text(
+        _map(data['vehicle'])?['vehicleClass'] ??
+            _map(_map(data['trip'])?['vehicle'])?['vehicleClass'] ??
+            data['vehicleClass'],
+      ),
     );
 
     StatusUpdate? fromStatus() {

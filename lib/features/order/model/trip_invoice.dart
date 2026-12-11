@@ -1,4 +1,5 @@
 import '../../../core/utils/name_format.dart';
+import '../../livetracking/model/trip_stop.dart';
 import 'trip_fare.dart';
 import 'package:movezo/core/utils/vehicle_category.dart';
 
@@ -102,8 +103,11 @@ class TripInvoice {
   }
 
   /// File name without extension, e.g. `movezo_invoice_ORD-65`.
-  String get fileName =>
-      'movezo_invoice_${(invoiceNumber ?? orderId).replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}';
+  String get fileName => [
+    'movezo_invoice',
+    if ((invoiceNumber ?? orderId).isNotEmpty)
+      (invoiceNumber ?? orderId).replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_'),
+  ].join('_');
 
   factory TripInvoice.fromTrip(
     Map<String, dynamic> source, {
@@ -230,7 +234,10 @@ class TripInvoice {
         if (rawStops is List)
           for (final stop in rawStops)
             ?(stop is Map
-                ? _text([_map(stop)['address'], _map(stop)['formattedAddress']])
+                ? _text([
+                    flatStop(stop)['address'],
+                    flatStop(stop)['formattedAddress'],
+                  ])
                 : _text([stop])),
       ],
       startedAt: _date([trip['startedAt'], trip['pickedUpAt']]),
