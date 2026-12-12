@@ -1,201 +1,374 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/constants/color_constant.dart';
+import '../../../core/constants/api_endpoints.dart';
 import '../../../core/constants/common_font.dart';
 import '../../../core/utlis/delivery_slot.dart';
-import '../../order/widgets/upcoming_order_card.dart';
+import '../../../core/utlis/localization_extension.dart';
+import '../../../core/widgets/movezo_bottom_sheet.dart';
 
-const _blue = Color(0xFF2347E8);
-const _blueDark = Color(0xFF1B35B8);
+const _title = Color(0xFF1F1F1F);
+const _muted = Color(0xFF5D5D5D);
+const _blue = Color(0xFF1648FF);
 
-/// "Your scheduled job is added": the calendar picture, the pickup date and
-/// time, a short note and a View Upcoming button. Resolves when the button is
-/// tapped (the dialog cannot be dismissed any other way).
-///
-/// Shows the slot, the fixed [fare] and the [orderReference] when known.
-/// Returns true for "My bookings", false for "Home".
-Future<bool> showScheduledJobAddedDialog(
+/// What the customer chose on the Booking Scheduled sheet.
+enum ScheduledBookedAction { viewBooking, myBookings, close }
+
+/// Figma "Booking Scheduled!" sheet (Customer App › Booking Scheduled!,
+/// frame iPhone 17 - 160): green tick, the slot, the route with distance and
+/// pickup time, the estimated fare, the Free Cancellation Policy link, then
+/// View Booking / My Bookings.
+Future<ScheduledBookedAction> showScheduledJobAddedDialog(
   BuildContext context,
   DateTime scheduledAt, {
   double? fare,
   String? orderReference,
+  String? pickupAddress,
+  String? dropAddress,
+  double? distanceKm,
 }) async =>
-    await showDialog<bool>(
+    await showMovezoModalBottomSheet<ScheduledBookedAction>(
       context: context,
-      barrierDismissible: false,
-      barrierColor: Colors.black54,
-      builder: (dialog) => _ScheduledJobAdded(
+      isScrollControlled: true,
+      builder: (sheet) => _BookingScheduledSheet(
         scheduledAt: scheduledAt,
         fare: fare,
         orderReference: orderReference,
-        onViewUpcoming: () => Navigator.pop(dialog, true),
-        onHome: () => Navigator.pop(dialog, false),
+        pickupAddress: pickupAddress,
+        dropAddress: dropAddress,
+        distanceKm: distanceKm,
       ),
     ) ??
-    true;
+    ScheduledBookedAction.close;
 
-class _ScheduledJobAdded extends StatelessWidget {
-  const _ScheduledJobAdded({
+class _BookingScheduledSheet extends StatelessWidget {
+  const _BookingScheduledSheet({
     required this.scheduledAt,
-    required this.onViewUpcoming,
-    required this.onHome,
     this.fare,
     this.orderReference,
+    this.pickupAddress,
+    this.dropAddress,
+    this.distanceKm,
   });
 
   final DateTime scheduledAt;
-  final VoidCallback onViewUpcoming;
-  final VoidCallback onHome;
   final double? fare;
   final String? orderReference;
+  final String? pickupAddress;
+  final String? dropAddress;
+  final double? distanceKm;
+
+  TextStyle _style(double size, FontWeight weight, [Color color = _title]) =>
+      TextStyle(
+        fontFamily: Fonts.fontFamily,
+        fontSize: size,
+        fontWeight: weight,
+        color: color,
+        height: 1.25,
+      );
+
+  /// "Sun, 13 Dec • 11:00 AM – 1:00 PM" (or the clock time off-slot).
+  String get _slot {
+    final local = scheduledAt.toLocal();
+    final clock = DateFormat('h:mm a', 'en_US');
+    final time = DeliverySlots.isSlotStart(local)
+        ? '${clock.format(local)} – '
+              '${clock.format(local.add(DeliverySlots.length))}'
+        : clock.format(local);
+    return '${DateFormat('EEE, d MMM', 'en_US').format(local)} • $time';
+  }
+
+  /// "Today • 03:45 PM" / "13 Dec • 11:00 AM".
+  String get _pickupTime {
+    final local = scheduledAt.toLocal();
+    final now = DateTime.now();
+    final isToday =
+        local.year == now.year &&
+        local.month == now.month &&
+        local.day == now.day;
+    final day = isToday
+        ? 'today'.tr()
+        : DateFormat('d MMM', 'en_US').format(local);
+    return '$day • ${DateFormat('hh:mm a', 'en_US').format(local)}';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final when = UpcomingOrderCard.when(scheduledAt);
-    final slot = DeliverySlots.isSlotStart(scheduledAt)
-        ? '${DateFormat('EEE, d MMM').format(scheduledAt.toLocal())}  •  '
-              '${DeliverySlots.range(scheduledAt)}'
-        : when;
-    final fareText = fare == null
-        ? null
-        : 'scheduled_booked_fare'.tr(
-            args: [
-              fare!.toStringAsFixed(fare == fare!.roundToDouble() ? 0 : 2),
-            ],
-          );
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: Container(
-            key: const ValueKey('scheduled-job-added'),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [const Color(0xFFDCE5FF), colorWhite],
-                stops: const [0, 0.55],
+    final fareValue = fare;
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        key: const ValueKey('scheduled-job-added'),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: InkWell(
+                key: const ValueKey('scheduled-close'),
+                borderRadius: BorderRadius.circular(10),
+                onTap: () =>
+                    Navigator.pop(context, ScheduledBookedAction.close),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFEFEFEF)),
+                  ),
+                  child: const Icon(Icons.close, size: 20, color: _title),
+                ),
               ),
             ),
-            padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SvgPicture.asset(
-                  'assets/images/scheduled_job_added.svg',
-                  key: const ValueKey('scheduled-job-image'),
-                  height: 150,
+            const SizedBox(height: 12),
+            Container(
+              width: 80,
+              height: 80,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                color: Color(0xFFE3FBE1),
+                shape: BoxShape.circle,
+              ),
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: const BoxDecoration(
+                  color: Color(0xFF28B91E),
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  'scheduled_booked_title'.tr(),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontFamily: Fonts.fontFamily,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF1F1F1F),
-                    height: 1.25,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorWhite,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFD5DEFA)),
-                  ),
-                  child: Text(
-                    slot,
-                    key: const ValueKey('scheduled-job-when'),
-                    style: const TextStyle(
-                      fontFamily: Fonts.fontFamily,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: _blue,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (fareText != null || orderReference != null) ...[
-                  Text(
-                    [
-                      ?fareText,
-                      if (orderReference != null)
-                        'scheduled_booked_order'.tr(args: [orderReference!]),
-                    ].join('  •  '),
-                    key: const ValueKey('scheduled-job-fare'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontFamily: Fonts.fontFamily,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF1F1F1F),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                Text(
-                  'scheduled_job_added_body'.tr(args: [when]),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontFamily: Fonts.fontFamily,
-                    fontSize: 14,
-                    color: Color(0xFF6B7280),
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: Material(
-                    borderRadius: BorderRadius.circular(14),
-                    clipBehavior: Clip.antiAlias,
-                    child: Ink(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [_blue, _blueDark],
-                        ),
+                child: const Icon(Icons.check, color: Colors.white, size: 22),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'booking_scheduled_title'.tr(),
+              textAlign: TextAlign.center,
+              style: _style(20, FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              [
+                _slot,
+                if (orderReference != null)
+                  'scheduled_booked_order'.tr(args: [orderReference!]),
+              ].join('  •  ').localizeDigits(context),
+              key: const ValueKey('scheduled-job-when'),
+              textAlign: TextAlign.center,
+              style: _style(14, FontWeight.w400, const Color(0xFF75787E)),
+            ),
+            const SizedBox(height: 22),
+            if (pickupAddress != null || dropAddress != null) ...[
+              _routeCard(context),
+              const SizedBox(height: 12),
+            ],
+            Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFAFAFB),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: [
+                  if (fareValue != null)
+                    Container(
+                      key: const ValueKey('scheduled-job-fare'),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: InkWell(
-                        key: const ValueKey('scheduled-view-upcoming'),
-                        onTap: onViewUpcoming,
-                        child: Center(
-                          child: Text(
-                            'scheduled_my_bookings'.tr(),
-                            style: TextStyle(
-                              fontFamily: Fonts.fontFamily,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: colorWhite,
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.receipt_long,
+                            color: _blue,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'booking_estimated_fare'.tr(),
+                                  style: _style(17, FontWeight.w700),
+                                ),
+                                Text(
+                                  'booking_incl_gst'.tr(),
+                                  style: _style(
+                                    Fonts.sizeRegular,
+                                    FontWeight.w400,
+                                    _muted,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                '₹ ${NumberFormat.decimalPattern('en_IN').format(fareValue.round())}'
+                                    .localizeDigits(context),
+                                style: _style(20, FontWeight.w700),
+                              ),
+                              Text(
+                                'booking_incl_gst'.tr(),
+                                style: _style(
+                                  Fonts.sizeRegular,
+                                  FontWeight.w400,
+                                  _muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.info_outline, size: 16, color: _muted),
+                        const SizedBox(width: 6),
+                        Text.rich(
+                          TextSpan(
+                            style: _style(
+                              Fonts.sizeBold,
+                              FontWeight.w400,
+                              _muted,
+                            ),
+                            children: [
+                              TextSpan(text: 'booking_read_our'.tr()),
+                              TextSpan(
+                                text: 'booking_free_cancellation_policy'.tr(),
+                                style: const TextStyle(
+                                  fontStyle: FontStyle.italic,
+                                  decoration: TextDecoration.underline,
+                                ),
+                                recognizer: TapGestureRecognizer()
+                                  ..onTap = () => launchUrl(
+                                    Uri.parse(
+                                      ApiEndpoints.cancellationPolicyPage,
+                                    ),
+                                    mode: LaunchMode.externalApplication,
+                                  ),
+                              ),
+                            ],
+                          ),
+                          key: const ValueKey('scheduled-cancel-policy'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: const ValueKey('scheduled-view-booking'),
+                borderRadius: BorderRadius.circular(12),
+                onTap: () =>
+                    Navigator.pop(context, ScheduledBookedAction.viewBooking),
+                child: Ink(
+                  height: 52,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFF1648FF), Color(0xFF262AC1)],
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(
+                    child: Text(
+                      'booking_view_booking'.tr(),
+                      style: _style(17, FontWeight.w700, Colors.white),
                     ),
                   ),
                 ),
-                TextButton(
-                  key: const ValueKey('scheduled-go-home'),
-                  onPressed: onHome,
-                  child: Text('scheduled_go_home'.tr()),
-                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextButton(
+              key: const ValueKey('scheduled-view-upcoming'),
+              onPressed: () =>
+                  Navigator.pop(context, ScheduledBookedAction.myBookings),
+              child: Text(
+                'scheduled_my_bookings'.tr(),
+                style: _style(17, FontWeight.w500, _blue),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Pickup → drop with Estimated Distance and the pickup time.
+  Widget _routeCard(BuildContext context) {
+    Widget place(Color dot, String? text) => Row(
+      children: [
+        CircleAvatar(radius: 4, backgroundColor: dot),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            (text ?? '').split(',').first.localizeDigits(context),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _style(Fonts.sizeBold, FontWeight.w700),
+          ),
+        ),
+      ],
+    );
+    final km = distanceKm;
+    return Container(
+      key: const ValueKey('scheduled-route'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFAFAFB),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              children: [
+                place(const Color(0xFF1648FF), pickupAddress),
+                const SizedBox(height: 14),
+                place(Colors.red, dropAddress),
               ],
             ),
           ),
-        ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                'label_est_distance'.tr(),
+                style: _style(Fonts.sizeRegular, FontWeight.w400, _muted),
+              ),
+              if (km != null)
+                Text(
+                  '${km.toStringAsFixed(km >= 100 ? 0 : 1)} KM'.localizeDigits(
+                    context,
+                  ),
+                  style: _style(Fonts.sizeBold, FontWeight.w700),
+                ),
+              Text(
+                _pickupTime.localizeDigits(context),
+                style: _style(Fonts.sizeRegular, FontWeight.w400, _muted),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

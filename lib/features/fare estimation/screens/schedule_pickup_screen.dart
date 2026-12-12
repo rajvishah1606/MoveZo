@@ -1,74 +1,63 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/constants/color_constant.dart';
-import '../../../core/constants/common_app_bar.dart';
 import '../../../core/constants/common_font.dart';
-import '../../../core/constants/layout_constants.dart';
+import '../../../core/constants/common_images.dart';
 import '../../../core/utlis/delivery_slot.dart';
 import '../../../core/utlis/localization_extension.dart';
-import '../../../routes/app_navigator.dart';
-import '../../office_shifting/widgets/office_flow_widgets.dart';
+import '../../../core/widgets/movezo_bottom_sheet.dart';
+import '../../../core/widgets/movezo_info_button.dart';
 
-/// Opens Schedule pickup and returns the start of the chosen 2-hour slot, or
-/// null when the customer goes back.
+/// Opens the "Choose your service" sheet (Figma Customer App › Booking
+/// Scheduled!, frame iPhone 17 - 159) and returns the start of the chosen
+/// 2-hour slot, or null when the customer closes it.
+///
+/// [pickupAddress] and [dropAddress] are kept for the callers; the sheet does
+/// not show them.
 Future<DateTime?> pickDeliverySlot(
   BuildContext context, {
   DateTime? initial,
   String? pickupAddress,
   String? dropAddress,
-}) => AppNavigator.pushRoute<DateTime>(
-  context,
-  MaterialPageRoute(
-    builder: (_) => SchedulePickupScreen(
-      initial: initial,
-      pickupAddress: pickupAddress,
-      dropAddress: dropAddress,
-    ),
-  ),
+}) => showMovezoModalBottomSheet<DateTime>(
+  context: context,
+  isScrollControlled: true,
+  builder: (_) => SchedulePickupSheet(initial: initial),
 );
 
-const _titleColor = Color(0xFF1F1F1F);
-const _mutedColor = Color(0xFF75787E);
-const _borderColor = Color(0xFFE5E7EB);
+const _title = Color(0xFF1F1F1F);
+const _muted = Color(0xFF75787E);
+const _disabled = Color(0xFF9CA3AF);
 
-TextStyle _style(double size, FontWeight weight, [Color color = _titleColor]) =>
+TextStyle _style(double size, FontWeight weight, [Color color = _title]) =>
     TextStyle(
       fontFamily: Fonts.fontFamily,
       fontSize: size,
       fontWeight: weight,
       color: color,
-      height: 1.3,
+      height: 1.25,
     );
 
-/// Schedule pickup (spec Mock C-5): a day from today to a week ahead and a
-/// 2-hour slot. Slots starting within the next hour are not shown.
-class SchedulePickupScreen extends StatefulWidget {
-  const SchedulePickupScreen({
-    super.key,
-    this.initial,
-    this.pickupAddress,
-    this.dropAddress,
-    this.now = DateTime.now,
-  });
+/// Select Date (today to a week ahead) and Preferred Time Slot (2-hour
+/// slots; those starting within the next hour are greyed out), then Next.
+class SchedulePickupSheet extends StatefulWidget {
+  const SchedulePickupSheet({super.key, this.initial, this.now = DateTime.now});
 
   /// The slot already chosen for this booking.
   final DateTime? initial;
-  final String? pickupAddress;
-  final String? dropAddress;
 
   /// Clock, overridable in tests.
   final DateTime Function() now;
 
   @override
-  State<SchedulePickupScreen> createState() => _SchedulePickupScreenState();
+  State<SchedulePickupSheet> createState() => _SchedulePickupSheetState();
 }
 
-class _SchedulePickupScreenState extends State<SchedulePickupScreen> {
+class _SchedulePickupSheetState extends State<SchedulePickupSheet> {
   late DateTime _day;
   DateTime? _slot;
 
-  /// Said above the button when the chosen slot closed while on this screen.
+  /// Shown above Next when the chosen slot closed while the sheet was open.
   String? _error;
 
   @override
@@ -88,10 +77,57 @@ class _SchedulePickupScreenState extends State<SchedulePickupScreen> {
         ? DateUtils.dateOnly(initial)
         : days.firstWhere(
             (day) => DeliverySlots.openOn(day, now: now).isNotEmpty,
+            orElse: () => days.first,
           );
   }
 
-  void _confirm() {
+  String get _locale {
+    final language = Localizations.localeOf(context).languageCode;
+    return language == 'en' ? 'en_US' : language;
+  }
+
+  void _selectDay(DateTime day) => setState(() {
+    if (day != _day) _slot = null;
+    _day = day;
+    _error = null;
+  });
+
+  /// Calendar button: any day in the bookable range.
+  Future<void> _pickDate() async {
+    final days = DeliverySlots.days(now: widget.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _day,
+      firstDate: days.first,
+      lastDate: days.last,
+    );
+    if (picked != null && mounted) _selectDay(DateUtils.dateOnly(picked));
+  }
+
+  /// Clock button: picks the slot that contains the chosen time.
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_slot ?? DateTime(2000, 1, 1, 10)),
+    );
+    if (picked == null || !mounted) return;
+    final hours = DeliverySlots.startHours;
+    final start = hours.lastWhere(
+      (hour) => hour <= picked.hour,
+      orElse: () => hours.first,
+    );
+    final slot = DateTime(_day.year, _day.month, _day.day, start);
+    setState(() {
+      if (DeliverySlots.isOpen(slot, now: widget.now())) {
+        _slot = slot;
+        _error = null;
+      } else {
+        _error = 'v_schedule_lead'.tr();
+      }
+    });
+  }
+
+  void _next() {
     final slot = _slot;
     if (slot == null) return;
     if (!DeliverySlots.isOpen(slot, now: widget.now())) {
@@ -104,229 +140,336 @@ class _SchedulePickupScreenState extends State<SchedulePickupScreen> {
     Navigator.pop(context, slot);
   }
 
-  /// "Sat" in the app's language, whose date names load with its localizations
-  /// (`en_US` is built in).
-  String _weekday(DateTime day) {
-    final language = Localizations.localeOf(context).languageCode;
-    return DateFormat('E', language == 'en' ? 'en_US' : language).format(day);
-  }
+  static const _visibleDays = 5;
+  static const _visibleSlots = 4;
 
-  /// "Sat 29, 10 AM–12 PM".
-  String _confirmLabel(DateTime slot) =>
-      '${_weekday(slot)} ${slot.day}, ${DeliverySlots.range(slot)}';
+  /// "9:00 AM –\n11:00 AM" (two lines, as in Figma).
+  static String _slotLabel(DateTime start) {
+    final clock = DateFormat('h:mm a', 'en_US');
+    return '${clock.format(start)} –\n'
+        '${clock.format(start.add(DeliverySlots.length))}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final now = widget.now();
-    // Every slot of the day; the ones starting within the lead time are
-    // greyed out ("Too soon") instead of vanishing.
+    final days = DeliverySlots.days(now: now);
     final openSlots = DeliverySlots.openOn(_day, now: now);
-    final slots = [
+    final allSlots = [
       for (final hour in DeliverySlots.startHours)
         DateTime(_day.year, _day.month, _day.day, hour),
     ];
-    final slot = _slot;
-    // "Area → Area": the first part of each address.
-    final route = [widget.pickupAddress, widget.dropAddress]
-        .map((address) => address?.split(',').first.trim() ?? '')
-        .where((area) => area.isNotEmpty)
-        .join(' → ');
-    return Scaffold(
-      backgroundColor: colorbackground,
-      appBar: CommonAppBar(
-        titleWidget: Column(
+    // Figma fits five days and four slots beside the calendar / clock
+    // buttons; the rest are reached with those buttons. The chosen one is
+    // always in view, and slots start from the first that can be booked.
+    final dayIndex = days.indexOf(_day);
+    final dayStart = (dayIndex < _visibleDays ? 0 : dayIndex - _visibleDays + 1)
+        .clamp(0, days.length - _visibleDays);
+    final visibleDays = days.sublist(dayStart, dayStart + _visibleDays);
+    final slotIndex = _slot == null ? -1 : allSlots.indexOf(_slot!);
+    var slotStart = openSlots.isEmpty
+        ? allSlots.length - _visibleSlots
+        : allSlots.indexOf(openSlots.first);
+    if (slotIndex >= 0 && slotIndex < slotStart) slotStart = slotIndex;
+    if (slotIndex >= slotStart + _visibleSlots) {
+      slotStart = slotIndex - _visibleSlots + 1;
+    }
+    slotStart = slotStart.clamp(0, allSlots.length - _visibleSlots);
+    final slots = allSlots.sublist(slotStart, slotStart + _visibleSlots);
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        key: const ValueKey('schedule-sheet'),
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+        child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'schedule_slot_title'.tr(),
-              style: _style(17, FontWeight.w700),
-            ),
-            if (route.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  route,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: _style(12, FontWeight.w400, _mutedColor),
-                ),
-              ),
-          ],
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: MovezoLayout.pageHorizontalPadding,
-          vertical: 12,
-        ),
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+            Row(
               children: [
-                for (final (index, day) in DeliverySlots.days(
-                  now: now,
-                ).indexed) ...[
-                  if (index > 0) const SizedBox(width: 8),
-                  _Choice(
-                    key: ValueKey('schedule-day-$index'),
-                    width: 58,
-                    height: 56,
-                    selected: day == _day,
-                    onTap: () => setState(() {
-                      if (day != _day) _slot = null;
-                      _day = day;
-                      _error = null;
-                    }),
-                    label:
-                        '${index == 0 ? 'order_today'.tr() : _weekday(day)}'
-                        '\n${day.day}',
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'schedule_sheet_title'.tr(),
+                        style: _style(20, FontWeight.w700),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'schedule_sheet_subtitle'.tr(),
+                        style: _style(14, FontWeight.w400, _muted),
+                      ),
+                    ],
                   ),
-                ],
+                ),
+                InkWell(
+                  key: const ValueKey('schedule-close'),
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => Navigator.pop(context),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFEFEFEF)),
+                    ),
+                    child: const Icon(Icons.close, size: 20, color: _title),
+                  ),
+                ),
               ],
             ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'schedule_slot_caption'.tr(),
-            style: _style(13, FontWeight.w400, _mutedColor),
-          ),
-          const SizedBox(height: 10),
-          if (openSlots.isEmpty)
-            Text(
-              'schedule_slot_none'.tr(),
-              key: const ValueKey('schedule-no-slots'),
-              style: _style(14, FontWeight.w700),
-            )
-          else
-            const SizedBox.shrink(),
-          if (openSlots.isNotEmpty)
-            LayoutBuilder(
-              builder: (context, box) => Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final start in slots)
-                    _Choice(
-                      key: ValueKey('schedule-slot-${start.hour}'),
-                      // Three to a row.
-                      width: (box.maxWidth - 16) / 3,
-                      height: 44,
-                      selected: start == slot,
-                      enabled: openSlots.contains(start),
-                      onTap: () => setState(() {
-                        _slot = start;
-                        _error = null;
-                      }),
-                      label: DeliverySlots.range(start),
-                      hint: openSlots.contains(start)
-                          ? null
-                          : 'schedule_slot_too_soon'.tr(),
-                    ),
-                ],
+            const SizedBox(height: 24),
+            _Section(
+              title: 'schedule_select_date'.tr(),
+              info: MovezoInfo.scheduleDate,
+              buttonKey: const ValueKey('schedule-calendar'),
+              buttonIcon: CommonImages.calendar_icon,
+              onButton: _pickDate,
+              children: [
+                for (final day in visibleDays)
+                  _Chip(
+                    key: ValueKey('schedule-day-${days.indexOf(day)}'),
+                    selected: day == _day,
+                    onTap: () => _selectDay(day),
+                    title: day == days.first
+                        ? 'order_today'.tr()
+                        : DateFormat('E', _locale).format(day),
+                    subtitle: DateFormat('d MMM', _locale).format(day),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _Section(
+              title: 'schedule_preferred_slot'.tr(),
+              info: MovezoInfo.scheduleSlot,
+              buttonKey: const ValueKey('schedule-clock'),
+              buttonIcon: CommonImages.clock_Circle,
+              onButton: _pickTime,
+              children: [
+                for (final start in slots)
+                  _Chip(
+                    key: ValueKey('schedule-slot-${start.hour}'),
+                    selected: start == _slot,
+                    enabled: openSlots.contains(start),
+                    onTap: () => setState(() {
+                      _slot = start;
+                      _error = null;
+                    }),
+                    title: _slotLabel(start),
+                    subtitle: openSlots.contains(start)
+                        ? null
+                        : 'schedule_slot_too_soon'.tr(),
+                    bold: false,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Center(
+              child: Text(
+                'schedule_driver_assigned_note'.tr(),
+                textAlign: TextAlign.center,
+                style: _style(Fonts.sizeRegular, FontWeight.w400),
               ),
             ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: OfficePrimaryButton(
-          key: const ValueKey('schedule-confirm'),
-          label: slot == null
-              ? 'schedule_slot_pick'.tr()
-              : 'schedule_slot_confirm'.tr(
-                  args: [_confirmLabel(slot).localizeDigits(context)],
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                key: const ValueKey('schedule-error'),
+                style: _style(
+                  Fonts.sizeRegular,
+                  FontWeight.w500,
+                  Theme.of(context).colorScheme.error,
                 ),
-          enabled: slot != null,
-          errorMessage: _error,
-          onPressed: _confirm,
+              ),
+            ],
+            const SizedBox(height: 20),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: const ValueKey('schedule-confirm'),
+                borderRadius: BorderRadius.circular(12),
+                onTap: _slot == null ? null : _next,
+                child: Ink(
+                  height: 52,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: _slot == null
+                          ? const [Color(0xFFB8BCC8), Color(0xFFA3A7B5)]
+                          : const [Color(0xFF1648FF), Color(0xFF262AC1)],
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'schedule_next'.tr(),
+                        style: _style(17, FontWeight.w700, Colors.white),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(
+                        Icons.arrow_forward,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// A day or slot box; blue when chosen.
-class _Choice extends StatelessWidget {
-  const _Choice({
-    required this.label,
+/// Grey box: title with (i), a scrolling chip row and a dark square button.
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.title,
+    required this.info,
+    required this.buttonKey,
+    required this.buttonIcon,
+    required this.onButton,
+    required this.children,
+  });
+
+  final String title;
+  final MovezoInfo info;
+  final Key buttonKey;
+  final String buttonIcon;
+  final VoidCallback onButton;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFAFAFB),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(title, style: _style(Fonts.sizeBold, FontWeight.w700)),
+            const SizedBox(width: 4),
+            MovezoInfoButton(info: info, size: 14),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (final (index, child) in children.indexed) ...[
+              if (index > 0) const SizedBox(width: 6),
+              Expanded(child: child),
+            ],
+            const SizedBox(width: 8),
+            InkWell(
+              key: buttonKey,
+              onTap: onButton,
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                width: 52,
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _title,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Image.asset(
+                  buttonIcon,
+                  width: 24,
+                  height: 24,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// Day or slot box: white with a grey border, or light blue with a blue
+/// border when chosen; greyed out when [enabled] is false.
+class _Chip extends StatelessWidget {
+  const _Chip({
+    required this.title,
     required this.selected,
     required this.onTap,
-    required this.width,
-    required this.height,
+    this.subtitle,
     this.enabled = true,
-    this.hint,
+    this.bold = true,
     super.key,
   });
 
-  /// False greys the box out and ignores taps.
-  final bool enabled;
-
-  /// Small line under the label ("Too soon").
-  final String? hint;
-  final String label;
+  final String title;
+  final String? subtitle;
   final bool selected;
+  final bool enabled;
+  final bool bold;
   final VoidCallback onTap;
-  final double width;
-  final double height;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: selected,
-    child: Material(
-      color: selected
-          ? colorsecondary
-          : enabled
-          ? Colors.white
-          : const Color(0xFFF3F4F6),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: selected ? colorsecondary : _borderColor),
-      ),
+  Widget build(BuildContext context) {
+    final color = enabled ? _title : _disabled;
+    return Semantics(
+      button: true,
+      selected: selected,
       child: InkWell(
         onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(10),
-        child: SizedBox(
-          width: width,
-          height: height,
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      label.localizeDigits(context),
-                      textAlign: TextAlign.center,
-                      style: _style(
-                        13,
-                        FontWeight.w700,
-                        selected
-                            ? Colors.white
-                            : enabled
-                            ? _titleColor
-                            : const Color(0xFF9CA3AF),
-                      ),
-                    ),
-                    if (hint != null)
-                      Text(
-                        hint!,
-                        style: _style(
-                          10,
-                          FontWeight.w400,
-                          const Color(0xFF9CA3AF),
-                        ),
-                      ),
-                  ],
+        borderRadius: BorderRadius.circular(4),
+        child: Container(
+          height: 56,
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected
+                ? const Color(0xFFEFF1FD)
+                : enabled
+                ? const Color(0xFFFEFEFE)
+                : const Color(0xFFF3F4F6),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(
+              color: selected
+                  ? const Color(0xFF1648FF)
+                  : const Color(0xFFD7D7D7),
+            ),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title.localizeDigits(context),
+                  textAlign: TextAlign.center,
+                  style: _style(
+                    bold ? Fonts.sizeBold : 12,
+                    bold ? FontWeight.w700 : FontWeight.w500,
+                    color,
+                  ),
                 ),
-              ),
+                if (subtitle != null)
+                  Text(
+                    subtitle!.localizeDigits(context),
+                    style: _style(Fonts.sizeRegular, FontWeight.w400, color),
+                  ),
+              ],
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

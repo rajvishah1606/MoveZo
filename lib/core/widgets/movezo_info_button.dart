@@ -25,7 +25,9 @@ enum MovezoInfo {
   surveySlot('survey_slot'), // CA-86
   homePickupFlexibility('home_pickup_flexibility'), // P-21, Home wording
   homeTimeSlot('home_time_slot'), // P-25 without office-only lines
-  homeMoveDate('home_move_date'); // P-26 without the survey line
+  homeMoveDate('home_move_date'), // P-26 without the survey line
+  scheduleDate('schedule_date'), // Choose your service › Select Date
+  scheduleSlot('schedule_slot'); // Choose your service › Preferred Time Slot
 
   const MovezoInfo(this.key);
   final String key;

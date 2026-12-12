@@ -9,6 +9,11 @@ class GoodsTypeModel {
   final String name;
   final String value;
 
+  /// The catch-all type ("Other"/"Others"); choosing it asks for a description.
+  bool get isOther =>
+      RegExp(r'^others?$', caseSensitive: false).hasMatch(value) ||
+      RegExp(r'^others?$', caseSensitive: false).hasMatch(name);
+
   factory GoodsTypeModel.fromJson(Map<String, dynamic> json) {
     final name =
         (json['goodsType'] ??

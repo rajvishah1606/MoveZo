@@ -24,6 +24,7 @@ import '../../vehicle selection/screens/vehicle_selection_screen.dart';
 import '../model/pricing_estimate_request.dart';
 import '../../../core/utlis/delivery_slot.dart';
 import 'schedule_pickup_screen.dart';
+import '../widgets/goods_type_sheet.dart';
 import '../provider/fare_estimation_provider.dart'; // Adjust path based on your project structure
 
 class FareEstimationScreen extends StatefulWidget {
@@ -70,19 +71,9 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
   /// entry path (To field, Add Stops, Home calendar) can switch it here.
   DateTime? _scheduledAt;
 
-  /// One key per Select Goods Type chip, so a tapped chip (for example
-  /// Construction Materials at the right edge) can be scrolled into view.
-  final Map<String, GlobalKey> _goodsChipKeys = {};
-
-  GlobalKey _goodsChipKey(String name) =>
-      _goodsChipKeys.putIfAbsent(name, GlobalKey.new);
-
-  /// Same for the Select Weight chips (keyed by option id).
+  /// One key per Select Weight chip (keyed by option id), so a tapped chip
+  /// can be scrolled into view.
   final Map<String, GlobalKey> _weightChipKeys = {};
-
-  /// Smoothly scrolls the goods-type row so [name]'s chip is centred.
-  void _scrollGoodsChipIntoView(String name) =>
-      _scrollChipIntoView(_goodsChipKeys[name]);
 
   void _scrollChipIntoView(GlobalKey? key) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -207,6 +198,14 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
     return '$dayLabel ${DeliverySlots.range(scheduled)} • $durationLabel';
   }
 
+  /// Crew note; an "Other" goods description leads it ("Goods: …") because
+  /// the pricing API has no field of its own for it.
+  String _noteWithGoods(FareEstimationProvider provider) => [
+    if (provider.otherGoodsText.isNotEmpty)
+      'goods_note_prefix'.tr(args: [provider.otherGoodsText]),
+    provider.notesController.text.trim(),
+  ].where((line) => line.isNotEmpty).join('\n');
+
   Future<void> _chooseVehicle(FareEstimationProvider provider) async {
     FocusScope.of(context).unfocus();
     setState(() => _validationSubmitted = true);
@@ -270,7 +269,7 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
       flexibleReturn: provider.isSmartReturnSaver,
       receiverName: provider.nameController.text.trim(),
       receiverPhone: provider.phoneController.text.trim(),
-      note: provider.notesController.text.trim(),
+      note: _noteWithGoods(provider),
     );
     final success = await provider.estimate(
       request,
@@ -417,12 +416,12 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
                             _buildRouteSpecsCard(context, provider),
                             const SizedBox(height: 16),
 
-                            // 1b. Pickup time: now (instant) or scheduled
-                            _buildPickupTimeSection(context),
-                            const SizedBox(height: 16),
-
                             // 2. Receiver Details Section
                             _buildReceiverDetailsSection(context, provider),
+                            const SizedBox(height: 16),
+
+                            // 2b. Schedule order: pickup now or a chosen slot
+                            _buildScheduleOrderSection(context),
                             const SizedBox(height: 16),
 
                             // 3. Upload Media Section
@@ -432,6 +431,11 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
                             // 4. Value Added Options Section
                             _buildValueAddedOptions(context, provider),
                             const SizedBox(height: 16),
+
+                            // The Figma savings banner (Without Savings / With
+                            // Smart Saver / You Save) was removed on 12 Dec 2026
+                            // after coordinating with Om: this screen has no
+                            // fare yet, so it could only show app-side numbers.
                           ],
                         ),
                       ),
@@ -521,110 +525,121 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
   }
 
   // -----------------------------------------------------------------
-  Widget _buildPickupTimeSection(BuildContext context) {
+  /// Figma "Schedule order" (1:61234): dark calendar tile + grey slot pill
+  /// ("Today • 11:00 AM - 01:00 PM"). Both open Schedule pickup; with no slot
+  /// the pill reads "Now • Tap to schedule", and the pill's (x) returns to now.
+  Widget _buildScheduleOrderSection(BuildContext context) {
     final scheduled = _scheduledAt;
-    return Container(
+    return Column(
       key: const ValueKey('fare-pickup-time'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFAFAFB),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'pickup_time'.tr(),
-            style: const TextStyle(
-              fontSize: Fonts.sizeBold,
-              fontWeight: FontWeight.bold,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'schedule_order'.tr(),
+          style: const TextStyle(
+            fontSize: Fonts.sizeBold,
+            fontWeight: FontWeight.bold,
+            fontFamily: Fonts.satoshiBold,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            InkWell(
+              key: const ValueKey('fare-pickup-schedule'),
+              onTap: _pickScheduleTime,
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1F1F1F),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Image.asset(
+                  CommonImages.calendar_icon,
+                  width: 24,
+                  height: 24,
+                  color: Colors.white,
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _pickupTimeOption(
-                  key: const ValueKey('fare-pickup-now'),
-                  iconAsset: CommonImages.clock_Circle,
-                  label: 'pickup_now'.tr(),
-                  selected: scheduled == null,
-                  onTap: () => setState(() => _scheduledAt = null),
+            const SizedBox(width: 8),
+            Flexible(
+              child: InkWell(
+                key: const ValueKey('fare-pickup-slot'),
+                onTap: _pickScheduleTime,
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDDDDDD),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            (scheduled == null
+                                    ? 'schedule_now_tap'.tr()
+                                    : _scheduleSlotLabel(scheduled))
+                                .localizeDigits(context),
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF333333),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (scheduled != null) ...[
+                        const SizedBox(width: 8),
+                        InkWell(
+                          key: const ValueKey('fare-pickup-now'),
+                          onTap: () => setState(() => _scheduledAt = null),
+                          child: const Icon(
+                            Icons.close,
+                            size: 18,
+                            color: Color(0xFF333333),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                // A chosen day and slot needs more room than "Schedule".
-                flex: scheduled == null ? 1 : 2,
-                child: _pickupTimeOption(
-                  key: const ValueKey('fare-pickup-schedule'),
-                  iconAsset: CommonImages.calendar_icon,
-                  label: scheduled == null
-                      ? 'schedule_pickup'.tr()
-                      : DeliverySlots.describe(
-                          scheduled,
-                        ).localizeDigits(context),
-                  selected: scheduled != null,
-                  onTap: _pickScheduleTime,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
-  Widget _pickupTimeOption({
-    required Key key,
-    required String iconAsset,
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) => InkWell(
-    key: key,
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(12),
-    child: Container(
-      height: 46,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: selected ? colorsecondary.withValues(alpha: 0.08) : null,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: selected ? colorsecondary : Colors.grey.shade300,
-          width: selected ? 1.5 : 1,
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Image.asset(
-            iconAsset,
-            width: 18,
-            height: 18,
-            color: selected ? colorsecondary : colorLabel,
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            // Shrinks on a narrow phone rather than cutting the slot off.
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: Fonts.sizeBold,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? colorsecondary : colorregulartext,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+  /// "Today • 11:00 AM - 01:00 PM" (Figma); other days use "13 Dec".
+  String _scheduleSlotLabel(DateTime start) {
+    final from = start.toLocal();
+    final to = from.add(DeliverySlots.length);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final dayDiff = DateTime(
+      from.year,
+      from.month,
+      from.day,
+    ).difference(today).inDays;
+    final day = switch (dayDiff) {
+      0 => 'today'.tr(),
+      1 => 'tomorrow'.tr(),
+      _ => DateFormat('d MMM', 'en_US').format(from),
+    };
+    final clock = DateFormat('hh:mm a', 'en_US');
+    return '$day • ${clock.format(from)} - ${clock.format(to)}';
+  }
 
   // -----------------------------------------------------------------
   Widget _buildRouteSpecsCard(
@@ -851,84 +866,9 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
           ),
           SizedBox(height: 16),
 
-          // Select Goods Type Header (card styled like Pickup Time)
-          Container(
-            key: const ValueKey('fare-goods-type-card'),
-            width: MediaQuery.of(context).size.width,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: colorWhite,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.grey.shade100),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      "select_goods_type".tr(),
-                      style: const TextStyle(
-                        fontSize: Fonts.sizeBold,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    const MovezoInfoButton(
-                      info: MovezoInfo.goodsType,
-                      size: 16,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-
-                if (provider.isLoadingGoodsTypes)
-                  const LinearProgressIndicator(minHeight: 2)
-                else if (provider.goodsTypes.isEmpty)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          provider.goodsTypesError ?? 'goods_types_empty'.tr(),
-                          style: TextStyle(
-                            fontSize: Fonts.sizeRegular,
-                            color: provider.goodsTypesError == null
-                                ? Colors.grey.shade600
-                                : Colors.red.shade700,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: provider.fetchGoodsTypes,
-                        child: Text('retry'.tr()),
-                      ),
-                    ],
-                  )
-                else
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    child: Row(
-                      children: provider.goodsTypes.map((type) {
-                        return _buildSelectChip(
-                          key: _goodsChipKey(type.name),
-                          label: type.name.isNotEmpty
-                              ? '${type.name[0].toUpperCase()}${type.name.substring(1).toLowerCase()}'
-                              : '',
-                          isSelected: provider.selectedGoodsType == type,
-                          onTap: () {
-                            provider.setGoodsType(type);
-                            _scrollGoodsChipIntoView(type.name);
-                          },
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                // const SizedBox(height: 16),
-              ],
-            ),
-          ),
+          // Select Goods Type card (Figma Customer App › Select Goods Type):
+          // tap opens the Select Goods Type sheet.
+          _buildGoodsTypeCard(provider),
           SizedBox(height: 16),
 
           // Fragile Items Toggle
@@ -939,7 +879,7 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
             ),
           Container(
             width: MediaQuery.of(context).size.width,
-            padding: EdgeInsets.only(left: 16, right: 16, top: 5, bottom: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: Color(0xFFFAFAFB),
               borderRadius: BorderRadius.circular(12),
@@ -952,8 +892,18 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          "fragile_items".tr(),
+                        Text.rich(
+                          TextSpan(
+                            text: 'fragile_items'.tr(),
+                            children: [
+                              TextSpan(
+                                text: ' ${'fragile_extra_charge'.tr()}',
+                                style: const TextStyle(
+                                  color: Color(0xFF1648FF),
+                                ),
+                              ),
+                            ],
+                          ),
                           style: const TextStyle(
                             fontSize: Fonts.sizeBold,
                             fontWeight: FontWeight.bold,
@@ -967,19 +917,149 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
                       ],
                     ),
 
-                    Transform.scale(
-                      scale: 0.8,
-                      child: Switch(
-                        value: provider.isFragile,
-                        activeThumbColor: const Color(0xFF1648FF),
-                        onChanged: (val) => provider.toggleFragile(val),
-                      ),
+                    _FareOptionSwitch(
+                      value: provider.isFragile,
+                      onChanged: provider.toggleFragile,
                     ),
                   ],
                 ),
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openGoodsTypeSheet(FareEstimationProvider provider) async {
+    if (provider.goodsTypes.isEmpty) {
+      provider.fetchGoodsTypes();
+      return;
+    }
+    final choice = await showGoodsTypeSheet(
+      context,
+      types: provider.goodsTypes,
+      selected: provider.selectedGoodsType,
+      otherText: provider.otherGoodsText,
+    );
+    if (choice != null) {
+      provider.setGoodsType(choice.type, otherText: choice.otherText);
+    }
+  }
+
+  Widget _buildGoodsTypeCard(FareEstimationProvider provider) {
+    final selected = provider.selectedGoodsType;
+    final weight = provider.weightController.text.trim();
+    final details = [
+      if (weight.isNotEmpty) '$weight kg'.localizeDigits(context),
+      if (provider.otherGoodsText.isNotEmpty) provider.otherGoodsText,
+    ].join('  •  ');
+    return Container(
+      key: const ValueKey('fare-goods-type-card'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFAFAFB),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'select_goods_type'.tr(),
+                style: const TextStyle(
+                  fontSize: Fonts.sizeBold,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(width: 5),
+              const MovezoInfoButton(info: MovezoInfo.goodsType, size: 16),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (provider.isLoadingGoodsTypes)
+            const LinearProgressIndicator(minHeight: 2)
+          else if (provider.goodsTypes.isEmpty)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    provider.goodsTypesError ?? 'goods_types_empty'.tr(),
+                    style: TextStyle(
+                      fontSize: Fonts.sizeRegular,
+                      color: provider.goodsTypesError == null
+                          ? Colors.grey.shade600
+                          : Colors.red.shade700,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: provider.fetchGoodsTypes,
+                  child: Text('retry'.tr()),
+                ),
+              ],
+            )
+          else
+            InkWell(
+              key: const ValueKey('fare-goods-type-change'),
+              onTap: () => _openGoodsTypeSheet(provider),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          selected == null
+                              ? 'goods_choose_hint'.tr()
+                              : (selected.isOther
+                                    ? 'others'.tr()
+                                    : goodsTypeLabel(selected)),
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: selected == null
+                                ? Colors.grey.shade500
+                                : const Color(0xFF1F1F1F),
+                          ),
+                        ),
+                        if (selected != null && details.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            details,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: Fonts.sizeBold,
+                              color: Color(0xFF4F4F53),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    selected == null ? 'goods_select'.tr() : 'change'.tr(),
+                    style: const TextStyle(
+                      fontSize: Fonts.sizeBold,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1648FF),
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: Color(0xFF1648FF),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 10),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFE5E5E5)),
+          const SizedBox(height: 8),
+          const GoodsRestrictedRow(),
         ],
       ),
     );
@@ -1390,8 +1470,10 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
             onChanged: provider.toggleEcoDelivery,
           ),
         ),
-        // Capacity Share is for loads above 100 kg.
+        // Smart Return Saver and Capacity Share: 750 kg and above only.
         if (provider.isShareableLoad) ...[
+          const SizedBox(height: 16),
+          _buildSmartReturnCard(provider),
           const SizedBox(height: 16),
 
           // Capacity Share Option (Figma 2073:4137: padding 10, radius 10)
@@ -1494,6 +1576,89 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
           ),
         ],
       ],
+    );
+  }
+
+  /// Figma Smart Return Saver card (1:61234): toggle row, and while on the
+  /// grey Pickup Flexibility box with "Save up to 12%" and the ±hour chips.
+  Widget _buildSmartReturnCard(FareEstimationProvider provider) {
+    return Container(
+      key: const ValueKey('fare-smart-return'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: colorWhite,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        children: [
+          _buildToggleOptionRow(
+            icon: CommonImages.smart_return,
+            title: 'smart_return_saver'.tr(),
+            badgeText: 'save_more'.tr(),
+            subtitle: 'smart_return_sub'.tr(),
+            value: provider.isSmartReturnSaver,
+            onChanged: provider.toggleSmartReturnSaver,
+          ),
+          if (provider.isSmartReturnSaver) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFAFAFB),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'pickup_flexibility'.tr(),
+                        style: const TextStyle(
+                          fontSize: Fonts.sizeRegular,
+                          color: Color(0xFF1F1F1F),
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      const MovezoInfoButton(
+                        info: MovezoInfo.pickupFlexibility,
+                        size: 12,
+                      ),
+                      const Spacer(),
+                      Text(
+                        'save_up_to_percent'
+                            .tr(args: ['12'])
+                            .localizeDigits(context),
+                        style: const TextStyle(
+                          fontSize: Fonts.sizeRegular,
+                          color: Color(0xFF050A30),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      for (final flex in provider.flexibilityOptions)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: _buildSelectChip(
+                            key: ValueKey('fare-flex-$flex'),
+                            label: flex.localizeDigits(context),
+                            isSelected: provider.selectedFlexibility == flex,
+                            onTap: () => provider.setFlexibility(flex),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 

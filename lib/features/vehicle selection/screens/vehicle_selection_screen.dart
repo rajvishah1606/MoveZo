@@ -33,6 +33,7 @@ import '../widgets/pickup_mode_sheet.dart';
 import '../../dashboard/provider/dashboard_provider.dart';
 import '../widgets/coupon_row.dart';
 import '../widgets/scheduled_job_added_dialog.dart';
+import '../../order/screens/order_details_screen.dart';
 import '../widgets/vehicle_info_sheet.dart';
 import '../../../core/widgets/route_point_marker.dart';
 import '../../../core/utlis/delivery_slot.dart';
@@ -358,6 +359,10 @@ class VehicleSelectionScreen extends StatelessWidget {
                                       ? null
                                       : FareSummary.fromQuote(quote).payable,
                                   orderReference: provider.orderReference,
+                                  loadId: provider.loadId,
+                                  pickupAddress: request!.pickup.address,
+                                  dropAddress: request!.drop.address,
+                                  distanceKm: request!.distanceKm,
                                 );
                                 return;
                               }
@@ -378,28 +383,48 @@ class VehicleSelectionScreen extends StatelessWidget {
   );
 }
 
-/// Shows the "scheduled job added" dialog, then returns to the dashboard on
-/// My Orders → Upcoming.
+/// Shows the Booking Scheduled sheet, then returns to the dashboard:
+/// View Booking opens the booking's details over My Orders → Upcoming,
+/// My Bookings shows that tab, and close goes Home.
 Future<void> _showScheduledJobAdded(
   BuildContext context,
   DateTime scheduledAt, {
   double? fare,
   String? orderReference,
+  String? loadId,
+  String? pickupAddress,
+  String? dropAddress,
+  double? distanceKm,
 }) async {
-  final viewBookings = await showScheduledJobAddedDialog(
+  final action = await showScheduledJobAddedDialog(
     context,
     scheduledAt,
     fare: fare,
     orderReference: orderReference,
+    pickupAddress: pickupAddress,
+    dropAddress: dropAddress,
+    distanceKm: distanceKm,
   );
   if (!context.mounted) return;
   final dashboard = context.read<DashboardProvider>();
-  if (viewBookings) {
-    dashboard.showUpcomingOrders();
-  } else {
+  if (action == ScheduledBookedAction.close) {
     dashboard.updateIndex(0);
+  } else {
+    dashboard.showUpcomingOrders();
   }
   AppNavigator.popToFirst(context);
+  if (action == ScheduledBookedAction.viewBooking && loadId != null) {
+    AppNavigator.pushRoute(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OrderDetailsScreen(
+          orderLabel: orderReference ?? loadId,
+          statusLabel: 'upcoming_status_scheduled'.tr(),
+          loadId: loadId,
+        ),
+      ),
+    );
+  }
 }
 
 /// Opens the P-02 Instant / Wait & Save sheet; false when dismissed.

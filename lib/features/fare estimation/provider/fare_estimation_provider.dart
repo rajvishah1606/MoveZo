@@ -59,11 +59,15 @@ class FareEstimationProvider extends ChangeNotifier {
   bool _isEcoDelivery = false;
   bool _isSmartReturnSaver = false;
   String _selectedFlexibility = '±2 Hour';
-  final List<String> _flexibilityOptions = [
-    '<1 Hour',
+
+  /// Figma Pickup Flexibility chips. The discount for each is the
+  /// server's; the app no longer keeps its own percentage table (removed
+  /// 12 Dec 2026 with the savings banner, on Om's suggestion).
+  final List<String> _flexibilityOptions = const [
+    '±1 Hour',
     '±2 Hour',
     '±4 Hour',
-    '±8 Hour',
+    '±5 Hour',
   ];
   bool _isCapacityShare = false;
   int _loaderCount = 0;
@@ -137,8 +141,10 @@ class FareEstimationProvider extends ChangeNotifier {
   bool get isLoaderAvailable => _weightKg > 20;
 
   /// Smart Return Saver and Capacity Share are offered only above this weight.
-  static const double shareableAboveKg = 100;
-  bool get isShareableLoad => _weightKg > shareableAboveKg;
+  /// Smart Return Saver and Capacity Share are offered from the 750 kg
+  /// (Tata Ace) band upwards.
+  static const double shareableMinKg = 750;
+  bool get isShareableLoad => _weightKg >= shareableMinKg;
 
   bool get isEstimating => _isEstimating;
   String? get estimateError => _estimateError;
@@ -468,8 +474,13 @@ class FareEstimationProvider extends ChangeNotifier {
   static String _formatKg(double kg) =>
       kg == kg.roundToDouble() ? kg.toInt().toString() : kg.toString();
 
-  void setGoodsType(GoodsTypeModel type) {
+  /// Description typed for the "Other" goods type; empty for any other type.
+  String _otherGoodsText = '';
+  String get otherGoodsText => _otherGoodsText;
+
+  void setGoodsType(GoodsTypeModel type, {String otherText = ''}) {
     _selectedGoodsType = type;
+    _otherGoodsText = type.isOther ? otherText.trim() : '';
     notifyListeners();
   }
 
