@@ -380,8 +380,11 @@ class _ApiFareSection extends StatelessWidget {
     return _Section(
       title: 'fare_breakdown'.tr(),
       children: [
-        if (fare.tripFareForRows != null)
-          _Row('order_details_trip_fare'.tr(), _money(fare.tripFareForRows)),
+        if (fare.tripFareBesideStops != null)
+          _Row(
+            'order_details_trip_fare'.tr(),
+            _money(fare.tripFareBesideStops),
+          ),
         // Always listed, ₹0 when the stops are free.
         _Row(
           (fare.extraStopsCount ?? 0) > 0

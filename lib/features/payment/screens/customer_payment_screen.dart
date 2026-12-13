@@ -737,13 +737,7 @@ class _FareBreakdownCard extends StatelessWidget {
                 ? <(String, double)>[
                     // With a coupon the trip fare is listed before it, so
                     // the rows add up to the (already discounted) total.
-                    (
-                      'Trip Fare',
-                      apiFare.couponDiscount > 0 &&
-                              apiFare.tripFareBeforePromo > 0
-                          ? apiFare.tripFareBeforePromo
-                          : apiFare.tripFare,
-                    ),
+                    ('Trip Fare', _PaymentFareData._tripFareRow(apiFare)),
                     (apiFare.couponLabel, -apiFare.couponDiscount),
                     ('Movezo Fee', apiFare.platformCharge),
                     ('Toll Charge', apiFare.tollCharge),
@@ -1130,6 +1124,17 @@ class _PaymentFareData {
   static double _stopFee(_PaymentFareData fare) => fare.extraCharges
       .where(_isStopCharge)
       .fold<double>(0, (sum, row) => sum + row.$2);
+
+  /// The "Trip Fare" row. The server's trip fare already includes the stop
+  /// charge, which has a row of its own, so it is taken out here.
+  static double _tripFareRow(_PaymentFareData fare) {
+    final full = fare.couponDiscount > 0 && fare.tripFareBeforePromo > 0
+        ? fare.tripFareBeforePromo
+        : fare.tripFare;
+    final stops = _stopFee(fare);
+    if (stops <= 0 || stops > full) return full;
+    return ((full - stops) * 100).round() / 100;
+  }
 
   /// "waitingCharge" → "Waiting Charge": other charge / fee amounts the
   /// server sent that have no row of their own.

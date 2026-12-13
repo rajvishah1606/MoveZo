@@ -135,6 +135,11 @@ class HomeProvider extends ChangeNotifier {
   /// Sender entered on the Pickup details screen; empty when none was given.
   String pickupContactName = '';
   String pickupContactPhone = '';
+
+  /// A sender parked here while their place sits in To after a swap, so that
+  /// swapping back does not lose it.
+  String _dropSenderName = '';
+  String _dropSenderPhone = '';
   double? dropLatitude;
   double? dropLongitude;
   String dropPin = '';
@@ -377,6 +382,44 @@ class HomeProvider extends ChangeNotifier {
     dropPin = pin;
     dropCity = city;
     hasManualDropLocation = true;
+    _dropSenderName = '';
+    _dropSenderPhone = '';
+    notifyListeners();
+  }
+
+  /// Swap button on Home: the two places trade everything that is sent to the
+  /// server (address, map point, PIN, city), not only the text shown.
+  void swapLocations() {
+    final address = pickupLocationController.text;
+    final latitude = pickupLatitude;
+    final longitude = pickupLongitude;
+    final pin = pickupPin;
+    final city = pickupCity;
+
+    pickupLocationController.text = dropLocationController.text;
+    pickupLatitude = dropLatitude;
+    pickupLongitude = dropLongitude;
+    pickupPin = dropPin;
+    pickupCity = dropCity;
+
+    dropLocationController.text = address;
+    dropLatitude = latitude;
+    dropLongitude = longitude;
+    dropPin = pin;
+    dropCity = city;
+
+    // The sender stays with their place.
+    final senderName = pickupContactName;
+    final senderPhone = pickupContactPhone;
+    pickupContactName = _dropSenderName;
+    pickupContactPhone = _dropSenderPhone;
+    _dropSenderName = senderName;
+    _dropSenderPhone = senderPhone;
+    // A swapped-in place must survive the next GPS refresh; an empty From
+    // goes back to the current location.
+    hasManualPickupLocation = pickupLatitude != null;
+    hasManualDropLocation = dropLatitude != null;
+    if (hasManualPickupLocation) currentLocationError = null;
     notifyListeners();
   }
 
@@ -389,6 +432,8 @@ class HomeProvider extends ChangeNotifier {
     dropPin = '';
     dropCity = '';
     hasManualDropLocation = false;
+    _dropSenderName = '';
+    _dropSenderPhone = '';
     _routeStops.clear();
     notifyListeners();
   }

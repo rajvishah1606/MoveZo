@@ -243,13 +243,7 @@ class _RouteSelectorCardState extends State<RouteSelectorCard> {
                 ),
                 child: IconButton(
                   padding: EdgeInsets.zero,
-                  onPressed: () {
-                    // Swap logic
-                    final temp = homeState.pickupLocationController.text;
-                    homeState.pickupLocationController.text =
-                        homeState.dropLocationController.text;
-                    homeState.dropLocationController.text = temp;
-                  },
+                  onPressed: homeState.swapLocations,
                   icon: const Icon(
                     Icons.swap_vert,
                     size: 20,

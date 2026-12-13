@@ -232,6 +232,12 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
         ..showSnackBar(SnackBar(content: Text(routeError.tr())));
       return;
     }
+    // The estimate takes no floor or instructions for the final drop, so they
+    // go to the crew in the note.
+    final dropDetails = [
+      destination.floor,
+      destination.instructions,
+    ].where((text) => text.isNotEmpty).join(', ');
     AppNavigator.pushRoute(
       context,
       MaterialPageRoute(
@@ -246,6 +252,11 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
           dropAddress: destination.address,
           dropLatLng: LatLng(destination.latitude!, destination.longitude!),
           dropPin: destination.pin,
+          initialReceiverName: destination.name,
+          initialReceiverPhone: destination.phone,
+          initialNote: dropDetails.isEmpty
+              ? ''
+              : 'drop_note_prefix'.tr(args: [dropDetails]),
           stops: provider.routeStops
               .take(provider.routeStops.length - 1)
               .map(

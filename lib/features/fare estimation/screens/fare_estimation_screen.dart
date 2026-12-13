@@ -52,11 +52,16 @@ class FareEstimationScreen extends StatefulWidget {
     this.scheduledAt,
     this.initialReceiverName = '',
     this.initialReceiverPhone = '',
+    this.initialNote = '',
   });
 
-  /// Receiver filled in by Book Again.
+  /// Receiver filled in by Book Again and by Add Stops (its final drop).
   final String initialReceiverName;
   final String initialReceiverPhone;
+
+  /// Crew note filled in by Add Stops (the final drop's floor and
+  /// instructions); the customer can edit it.
+  final String initialNote;
 
   @override
   State<FareEstimationScreen> createState() => _FareEstimationScreenState();
@@ -94,6 +99,9 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
     _scheduledAt = widget.scheduledAt;
     _provider = FareEstimationProvider();
     _provider.nameController.text = widget.initialReceiverName;
+    _provider.notesController.text = widget.initialNote.characters
+        .take(200)
+        .toString();
     // The field holds the 10-digit mobile number without the country code.
     final digits = widget.initialReceiverPhone.replaceAll(RegExp(r'\D'), '');
     _provider.phoneController.text = digits.length > 10

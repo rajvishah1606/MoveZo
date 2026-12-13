@@ -1445,6 +1445,7 @@
   "goods_confirm": "Confirm Good type",
   "goods_cancel": "Cancel Now",
   "goods_note_prefix": "Goods: {}",
+  "drop_note_prefix": "Final drop: {}",
   "schedule_order": "Schedule order",
   "schedule_now_tap": "Now • Tap to schedule",
   "today": "Today",

@@ -1445,6 +1445,7 @@
   "goods_confirm": "સામાનનો પ્રકાર કન્ફર્મ કરો",
   "goods_cancel": "હમણાં રદ કરો",
   "goods_note_prefix": "સામાન: {}",
+  "drop_note_prefix": "અંતિમ ડ્રોપ: {}",
   "schedule_order": "ઓર્ડર શેડ્યૂલ કરો",
   "schedule_now_tap": "હમણાં • શેડ્યૂલ માટે ટેપ કરો",
   "today": "આજે",

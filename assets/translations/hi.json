@@ -1445,6 +1445,7 @@
   "goods_confirm": "सामान का प्रकार पुष्टि करें",
   "goods_cancel": "अभी रद्द करें",
   "goods_note_prefix": "सामान: {}",
+  "drop_note_prefix": "अंतिम ड्रॉप: {}",
   "schedule_order": "ऑर्डर शेड्यूल करें",
   "schedule_now_tap": "अभी • शेड्यूल के लिए टैप करें",
   "today": "आज",

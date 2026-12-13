@@ -81,6 +81,15 @@ class TripFare {
   double? get tripFareForRows =>
       hasCoupon ? (tripFareBeforePromo ?? tripFare) : tripFare;
 
+  /// [tripFareForRows] for a list that also has an extra-stops row: the fare
+  /// already includes that fee, so it is taken out here.
+  double? get tripFareBesideStops {
+    final fare = tripFareForRows;
+    final fee = extraStopsFee ?? 0;
+    if (fare == null || fee <= 0 || fee > fare) return fare;
+    return ((fare - fee) * 100).round() / 100;
+  }
+
   bool get isEstimated => status?.toLowerCase() == 'estimated';
 
   /// True when the trip payload carried any fare figure at all.
