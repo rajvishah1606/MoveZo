@@ -1,0 +1,9 @@
+<svg width="16" height="17.67" viewBox="0 0 16 17.67" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="17.67" gradientUnits="userSpaceOnUse"><stop stop-color="#1648FF"/><stop offset="1" stop-color="#262AC1"/></linearGradient><linearGradient id="b" x1="0" y1="3" x2="0" y2="8.2" gradientUnits="userSpaceOnUse"><stop stop-color="#1648FF"/><stop offset="1" stop-color="#262AC1"/></linearGradient></defs>
+<g stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+<path d="M.5 8.83C.5 4.9 .5 2.94 1.6 1.72C2.7.5 4.46.5 8 .5C11.54.5 13.3.5 14.4 1.72C15.5 2.94 15.5 4.9 15.5 8.83C15.5 12.76 15.5 14.73 14.4 15.95C13.3 17.17 11.54 17.17 8 17.17C4.46 17.17 2.7 17.17 1.6 15.95C.5 14.73.5 12.76.5 8.83Z" stroke="url(#a)"/>
+<path d="M8 3.33C6.6 3.33 5.6 3.5 4.7 3.85C3.8 4.2 3.45 4.85 3.75 5.6L4.5 7.2C4.7 7.75 5.1 7.95 5.7 7.85C7.2 7.45 8.8 7.45 10.3 7.85C10.9 7.95 11.3 7.75 11.5 7.2L12.25 5.6C12.55 4.85 12.2 4.2 11.3 3.85C10.4 3.5 9.4 3.33 8 3.33Z" stroke="url(#b)"/>
+<path d="M5.83 5.5L6.5 7.4" stroke="url(#b)"/>
+<path d="M4.67 13.83H11.33" stroke="url(#a)"/>
+</g>
+</svg>

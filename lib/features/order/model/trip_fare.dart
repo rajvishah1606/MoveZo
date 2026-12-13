@@ -32,6 +32,7 @@ class TripFare {
     this.extraStopsCount,
     this.extraStopsFee,
     this.destinationChangeCharge,
+    this.otherCharges = const [],
   });
 
   final double? tripFare;
@@ -69,6 +70,10 @@ class TripFare {
 
   /// Total of the mid-trip destination change charges (rupees).
   final double? destinationChangeCharge;
+
+  /// Any other `…Charge` / `…Fee` the server sent (waiting, toll, loader…),
+  /// labelled from its key.
+  final List<(String, double)> otherCharges;
 
   bool get hasDestinationChangeCharge => (destinationChangeCharge ?? 0) > 0;
 
@@ -164,7 +169,39 @@ class TripFare {
         _map(pricing['destinationChange'])['totalCharge'],
         _itemAmount(pricing, 'destinationChangeCharge'),
       ]),
+      otherCharges: _otherCharges(pricing),
     );
+  }
+
+  /// These have a row of their own.
+  static const _listedCharges = {
+    'movezoFee',
+    'platformFee',
+    'convenienceFee',
+    'distanceCharge',
+    'destinationChangeCharge',
+    'extraStopCharge',
+  };
+
+  /// "waitingCharge" → ("Waiting Charge", amount), for amounts above 0.
+  static List<(String, double)> _otherCharges(Map<String, dynamic> pricing) {
+    final charges = {..._map(pricing['breakdown']), ...pricing};
+    return [
+      for (final MapEntry(:key, :value) in charges.entries)
+        if (value is num &&
+            value > 0 &&
+            !_listedCharges.contains(key) &&
+            RegExp(r'(Charges?|Fees?)$').hasMatch(key))
+          (
+            key
+                .replaceAllMapped(RegExp('[A-Z]'), (match) => ' ${match[0]}')
+                .replaceFirstMapped(
+                  RegExp('^.'),
+                  (match) => match[0]!.toUpperCase(),
+                ),
+            value.toDouble(),
+          ),
+    ];
   }
 
   /// The `extraStopCharge` line of `breakdown.items[]`.

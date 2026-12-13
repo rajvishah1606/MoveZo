@@ -8,6 +8,8 @@ import '../../../core/constants/common_font.dart';
 import '../../../core/utlis/delivery_slot.dart';
 import '../../../core/utlis/localization_extension.dart';
 import '../../../core/widgets/movezo_bottom_sheet.dart';
+import '../../../core/widgets/route_point_marker.dart';
+import '../../../core/widgets/route_rail.dart';
 
 const _title = Color(0xFF1F1F1F);
 const _muted = Color(0xFF5D5D5D);
@@ -314,19 +316,18 @@ class _BookingScheduledSheet extends StatelessWidget {
 
   /// Pickup → drop with Estimated Distance and the pickup time.
   Widget _routeCard(BuildContext context) {
-    Widget place(Color dot, String? text) => Row(
-      children: [
-        CircleAvatar(radius: 4, backgroundColor: dot),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            (text ?? '').split(',').first.localizeDigits(context),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: _style(Fonts.sizeBold, FontWeight.w700),
-          ),
-        ),
-      ],
+    Widget place(Color dot, String? text, {bool last = false}) => RouteRailRow(
+      color: dot,
+      lineHeight: Fonts.sizeBold * 1.3,
+      first: !last,
+      last: last,
+      spacing: 14,
+      child: Text(
+        (text ?? '').split(',').first.localizeDigits(context),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: _style(Fonts.sizeBold, FontWeight.w700).copyWith(height: 1.3),
+      ),
     );
     final km = distanceKm;
     return Container(
@@ -341,9 +342,8 @@ class _BookingScheduledSheet extends StatelessWidget {
           Expanded(
             child: Column(
               children: [
-                place(const Color(0xFF1648FF), pickupAddress),
-                const SizedBox(height: 14),
-                place(Colors.red, dropAddress),
+                place(RoutePointMarker.pickupColor, pickupAddress),
+                place(RoutePointMarker.dropColor, dropAddress, last: true),
               ],
             ),
           ),

@@ -18,6 +18,7 @@ class AppPreferences {
   static const String pickupModeDefaultKey = "pickup_mode_default";
   static const String pushNotificationsKey = "push_notifications_enabled";
   static const String recentBookingsKey = "recent_bookings";
+  static const String lastGoodsTypeKey = "last_goods_type";
   static const String pendingReferralKey = "pending_referral_code";
 
   // ---------------------------------------------------------------------------
@@ -126,6 +127,7 @@ class AppPreferences {
     await prefs.remove(pickupModeDefaultKey);
     await prefs.remove(pushNotificationsKey);
     await prefs.remove(recentBookingsKey);
+    await prefs.remove(lastGoodsTypeKey);
     await prefs.remove(pendingReferralKey);
   }
 
@@ -176,6 +178,18 @@ class AppPreferences {
   static Future<void> setRecentBookings(String json) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(recentBookingsKey, json);
+  }
+
+  /// The goods type chosen last on Add More Details and, for "Other", its
+  /// description: `[value]` or `[value, description]`. Null when never chosen.
+  static Future<List<String>?> getLastGoodsType() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(lastGoodsTypeKey);
+  }
+
+  static Future<void> setLastGoodsType(List<String> goods) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(lastGoodsTypeKey, goods);
   }
 
   /// Referral code typed at signup, applied once the account is active.

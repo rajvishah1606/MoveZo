@@ -1,6 +1,7 @@
 import '../../order/model/order_reference.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../../core/utils/vehicle_category.dart';
 import '../../../core/constants/vehicle_policy.dart';
@@ -31,7 +32,7 @@ class VehicleModel {
   VehicleSpec? get spec => VehicleSpec.forClass(id);
 
   String get name =>
-      spec?.nameKey.tr() ??
+      VehicleSpec.nameKeyFor(id)?.tr() ??
       switch (id) {
         'cycle' => 'Cycle',
         'truck_19ft' => 'Truck 19 ft',
@@ -40,7 +41,9 @@ class VehicleModel {
               .split('_')
               .where((word) => word.isNotEmpty)
               .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
-              .join(' '),
+              .join(' ')
+              // "9ft" reads "9 ft", as the named vehicles do.
+              .replaceAllMapped(RegExp(r'(\d)ft\b'), (m) => '${m[1]} ft'),
       };
 
   String get capacityLabel {
@@ -75,18 +78,23 @@ class VehicleModel {
   /// vehicle in the list.
   List<String> highlightChips({required bool lowestFare}) {
     final savings = quote.savings;
-    final poolingPercent = savings.withoutSavings > 0
-        ? (savings.capacityShareDiscount / savings.withoutSavings * 100).round()
-        : 0;
     return [
       if (savings.ecoDeliveryDiscount > 0) 'green_choice'.tr(),
       if (savings.smartReturnDiscount > 0) 'save_more'.tr(),
       if (lowestFare) 'lower_cost'.tr(),
-      if (savings.capacityShareDiscount > 0)
-        poolingPercent > 0
-            ? 'vehicle_chip_pooling_off'.tr(args: ['$poolingPercent'])
-            : 'vehicle_chip_pooling'.tr(),
+      if (savings.capacityShareDiscount > 0) poolingLabel,
     ].take(2).toList();
+  }
+
+  /// "Pooling 12% off", or just "Pooling" without a percentage.
+  String get poolingLabel {
+    final savings = quote.savings;
+    final percent = savings.withoutSavings > 0
+        ? (savings.capacityShareDiscount / savings.withoutSavings * 100).round()
+        : 0;
+    return percent > 0
+        ? 'vehicle_chip_pooling_off'.tr(args: ['$percent'])
+        : 'vehicle_chip_pooling'.tr();
   }
 }
 
@@ -97,7 +105,15 @@ class VehicleSelectionProvider extends ChangeNotifier {
     Future<String?> Function()? loadPickupModeDefault,
     Future<void> Function(String?)? savePickupModeDefault,
     this.isScheduled = false,
+    PricingEstimateRequest? request,
+    List<XFile> files = const [],
+    String senderName = '',
+    String senderPhone = '',
   }) : _estimate = estimate,
+       _request = request,
+       _files = files,
+       _senderName = senderName,
+       _senderPhone = senderPhone,
        _vehicles =
            estimate?.vehicles
                .where((quote) => _takesStops(quote, estimate))
@@ -127,6 +143,17 @@ class VehicleSelectionProvider extends ChangeNotifier {
       _vehicles.length < (_estimate?.vehicles.length ?? 0);
 
   PricingEstimateResponse? _estimate;
+  PricingEstimateRequest? _request;
+  final List<XFile> _files;
+  String _senderName;
+  String _senderPhone;
+
+  /// What the current fares were quoted for, with every route change made here.
+  PricingEstimateRequest? get request => _request;
+
+  /// The person at the pickup; empty means the customer themselves.
+  String get senderName => _senderName;
+  String get senderPhone => _senderPhone;
   List<VehicleModel> _vehicles;
   final ApiService _apiService;
   String? _selectedVehicleId;
@@ -201,29 +228,6 @@ class VehicleSelectionProvider extends ChangeNotifier {
   bool isLowestFare(VehicleModel vehicle) {
     if (_vehicles.length < 2 || vehicle.quote.total <= 0) return false;
     return _vehicles.every((other) => vehicle.quote.total <= other.quote.total);
-  }
-
-  bool _goodsDeclared = false;
-  bool _declarationAttempted = false;
-
-  /// Prohibited Goods confirmation (T&C touchpoint: after vehicle selection,
-  /// before payment). Required before Find Driver.
-  bool get goodsDeclared => _goodsDeclared;
-
-  /// True once Find Driver was tapped without ticking the declaration.
-  bool get showDeclarationError => _declarationAttempted && !_goodsDeclared;
-
-  void setGoodsDeclared(bool value) {
-    _goodsDeclared = value;
-    notifyListeners();
-  }
-
-  /// Marks a blocked attempt so the error shows; true when allowed to go on.
-  bool requireGoodsDeclaration() {
-    if (_goodsDeclared) return true;
-    _declarationAttempted = true;
-    notifyListeners();
-    return false;
   }
 
   bool get capacityShare => _capacityShare;
@@ -301,6 +305,75 @@ class VehicleSelectionProvider extends ChangeNotifier {
     List<XFile> files = const [],
   }) => _requote(request.withPromoCode(''), files);
 
+  // ---- Route changes -------------------------------------------------------
+
+  /// Why the last route change could not be priced.
+  String? get routeError => _promoError;
+
+  /// New fares are being fetched for a changed route.
+  bool get isRepricing => _isApplyingPromo;
+
+  /// Prices the trip again for a changed pickup, drop or list of stops. The
+  /// route (and its people) only change once the server has priced it.
+  Future<bool> changeRoute({
+    PricingPoint? pickup,
+    PricingPoint? drop,
+    List<PricingPoint>? stops,
+    (String, String)? sender,
+    (String, String)? receiver,
+  }) async {
+    final base = _request;
+    if (base == null) return false;
+    final points = [
+      pickup ?? base.pickup,
+      ...stops ?? base.stops,
+      drop ?? base.drop,
+    ];
+    // Straight-line sum through every stop, as Add More Details prices it.
+    var meters = 0.0;
+    for (var i = 1; i < points.length; i++) {
+      meters += Geolocator.distanceBetween(
+        points[i - 1].lat,
+        points[i - 1].lng,
+        points[i].lat,
+        points[i].lng,
+      );
+    }
+    final changed = await _requote(
+      base.withRoute(
+        pickup: pickup,
+        drop: drop,
+        stops: stops,
+        receiverName: receiver?.$1,
+        receiverPhone: receiver?.$2,
+        distanceKm: double.parse((meters / 1000).toStringAsFixed(2)),
+      ),
+      _files,
+    );
+    if (changed && sender != null) {
+      _senderName = sender.$1;
+      _senderPhone = sender.$2;
+    }
+    return changed;
+  }
+
+  /// Turns the trip around: drop → stops (reversed) → pickup. The people stay
+  /// with their places. [self] is the customer, who is the sender when no
+  /// other sender was entered.
+  Future<bool> swapRoute({(String, String)? self}) {
+    final base = _request;
+    if (base == null) return Future.value(false);
+    final sender = _senderPhone.isEmpty ? self : (_senderName, _senderPhone);
+    return changeRoute(
+      pickup: base.drop,
+      drop: base.pickup,
+      stops: base.stops.reversed.toList(),
+      // Without a known sender the receiver would be lost, so nobody moves.
+      sender: sender == null ? null : (base.receiverName, base.receiverPhone),
+      receiver: sender,
+    );
+  }
+
   Future<bool> _requote(
     PricingEstimateRequest request,
     List<XFile> files,
@@ -323,20 +396,32 @@ class VehicleSelectionProvider extends ChangeNotifier {
       if (next.vehicles.isEmpty) {
         throw const FormatException('No vehicle options returned');
       }
-      // The estimate echoes the route; keep the stops already shown.
-      final current = _estimate;
-      if (current != null &&
-          next.route.stops.isEmpty &&
-          current.route.stops.isNotEmpty) {
+      // The API may not echo the stops back.
+      if (next.route.stops.isEmpty && request.stops.isNotEmpty) {
         next = next.copyWith(
-          route: next.route.copyWith(stops: current.route.stops),
+          route: next.route.copyWith(
+            stops: [
+              for (final stop in request.stops)
+                PricingLocation(
+                  address: stop.address,
+                  pin: stop.pin,
+                  lat: stop.lat,
+                  lng: stop.lng,
+                ),
+            ],
+          ),
         );
       }
       _estimate = next;
+      _request = request;
       _vehicles = next.vehicles
           .where((quote) => _takesStops(quote, next))
           .map(VehicleModel.new)
           .toList();
+      // The chosen vehicle may not serve the new route.
+      if (selectedVehicle?.quote.hasNoDriversNearby ?? true) {
+        _selectedVehicleId = null;
+      }
       return true;
     } catch (error) {
       _promoError = error is ApiException

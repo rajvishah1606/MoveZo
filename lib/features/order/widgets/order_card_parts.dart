@@ -14,8 +14,10 @@ import '../../../core/utlis/localization_extension.dart';
 import '../../../core/widgets/app_image_icon.dart';
 import '../../../core/widgets/movezo_dashed_line.dart';
 import '../../../core/widgets/route_point_marker.dart';
+import '../../../core/widgets/route_rail.dart';
 import '../../../routes/app_navigator.dart';
 import '../../chat/screens/customer_trip_chat_screen.dart';
+import '../../finding_driver/widgets/trip_cards.dart' show tripContact;
 import '../../livetracking/model/driver_phone.dart';
 import '../../livetracking/model/trip_stop.dart';
 import '../../profile/provider/profile_provider.dart';
@@ -402,6 +404,116 @@ class OrderStatusPill extends StatelessWidget {
   }
 }
 
+Map<String, dynamic> _asMap(dynamic value) => value is Map
+    ? value.map((key, item) => MapEntry(key.toString(), item))
+    : const {};
+
+String? _firstText(List<dynamic> values) {
+  for (final value in values) {
+    final text = value?.toString().trim() ?? '';
+    if (text.isNotEmpty && text != 'null') return text;
+  }
+  return null;
+}
+
+String? _joinContact(String? name, String? phone) => tripContact(name, phone);
+
+/// The signed-in customer's profile, when it is loaded.
+ProfileProvider? orderProfile(BuildContext context) =>
+    _loadedProfile(context, listen: true);
+
+/// [orderProfile] for use outside a build, e.g. in a tap handler.
+ProfileProvider? orderProfileOf(BuildContext context) =>
+    _loadedProfile(context, listen: false);
+
+ProfileProvider? _loadedProfile(BuildContext context, {required bool listen}) {
+  try {
+    final profile = Provider.of<ProfileProvider>(context, listen: listen);
+    return profile.hasLoaded ? profile : null;
+  } on ProviderNotFoundException {
+    return null;
+  }
+}
+
+/// "Name • Mobile" of the `pickup` (sender) or `drop` (receiver) contact.
+///
+/// A pickup without a sender falls back to the signed-in customer's own
+/// [profile] name and mobile.
+String? orderContact(
+  ShipmentOrder order,
+  String side, {
+  ProfileProvider? profile,
+}) {
+  final raw = order.raw;
+  final route = _asMap(raw['route'] ?? raw['routeDetails']);
+  final location = _asMap(
+    side == 'pickup'
+        ? (route['pickup'] ?? raw['pickup'] ?? raw['pickupLocation'])
+        : (route['drop'] ??
+              route['dropoff'] ??
+              raw['drop'] ??
+              raw['dropoff'] ??
+              raw['dropLocation']),
+  );
+  final nested = _asMap(location['contact'] ?? location['receiver']);
+  final api = TripContact.fromTrip(raw, side);
+  final person = side == 'pickup' ? 'sender' : 'receiver';
+  final name = _firstText([
+    api.name,
+    location['contactName'],
+    location['receiverName'],
+    nested['fullName'],
+    nested['name'],
+    raw['${person}Name'],
+  ]);
+  final phone = _firstText([
+    api.phone,
+    location['contactPhone'],
+    location['receiverPhone'],
+    nested['phone'],
+    nested['phoneNumber'],
+    raw['${person}Phone'],
+  ]);
+  if (name == null && phone == null && profile != null) {
+    return _joinContact(
+      _firstText([profile.fullName]),
+      _firstText([profile.phone]),
+    );
+  }
+  return _joinContact(name, phone);
+}
+
+Map<String, dynamic> _orderStop(ShipmentOrder order, int index) {
+  final list = _asMap(order.raw['route'])['stops'] ?? order.raw['stops'];
+  return list is List && index < list.length
+      ? flatStop(list[index])
+      : const <String, dynamic>{};
+}
+
+/// The stop's contact ("Name • Mobile") when the trip lists one.
+String? orderStopContact(ShipmentOrder order, int index) {
+  final stop = _orderStop(order, index);
+  final nested = _asMap(stop['contact']);
+  return _joinContact(
+    _firstText([stop['contactName'], stop['receiverName'], nested['name']]),
+    _firstText([
+      stop['contactPhone'],
+      stop['contactNumber'],
+      stop['receiverPhone'],
+      nested['phone'],
+    ]),
+  );
+}
+
+/// "Stop 1 · Pickup" / "Stop 2 · Drop" from the stop's action.
+String orderStopLabel(ShipmentOrder order, int index) {
+  final action = '${_orderStop(order, index)['action']}';
+  return [
+    '${'stop'.tr()} ${index + 1}',
+    if (action == 'pickup' || action == 'drop') 'stop_action_$action'.tr(),
+  ].join(' · ');
+}
+
 /// Pickup / stops / drop with the order time underneath.
 class OrderRouteBlock extends StatelessWidget {
   const OrderRouteBlock({
@@ -426,26 +538,28 @@ class OrderRouteBlock extends StatelessWidget {
       children: [
         _routeRow(
           context,
-          const RoutePointMarker.pickup(size: 20),
+          RoutePointMarker.pickupColor,
           order.pickupLocationKey,
-          connectBelow: true,
-          contact: showContacts ? _contact('pickup', _profile(context)) : null,
+          first: true,
+          contact: showContacts
+              ? orderContact(order, 'pickup', profile: orderProfile(context))
+              : null,
         ),
         for (final (index, stop) in order.stopLocations.indexed)
           _routeRow(
             context,
-            RoutePointMarker.stop(index + 1, size: 20),
+            RoutePointMarker.stopColor,
             stop,
-            connectAbove: true,
-            connectBelow: true,
-            contact: showContacts ? _stopContact(index) : null,
+            contact: showContacts
+                ? orderStopContact(order, index) ?? orderStopLabel(order, index)
+                : null,
           ),
         _routeRow(
           context,
-          const RoutePointMarker.drop(size: 16),
+          RoutePointMarker.dropColor,
           order.dropoffLocationKey,
-          connectAbove: true,
-          contact: showContacts ? _contact('drop', null) : null,
+          last: true,
+          contact: showContacts ? orderContact(order, 'drop') : null,
         ),
         if (showTime && orderTimeLabel(order).isNotEmpty) ...[
           const SizedBox(height: 6),
@@ -455,187 +569,47 @@ class OrderRouteBlock extends StatelessWidget {
     );
   }
 
-  static const double _pointGap = 10;
-
-  /// "Name · Mobile" of the pickup (sender) or drop (receiver) contact.
-  ///
-  /// A pickup without a sender falls back to the signed-in customer's own
-  /// [profile] name and mobile.
-  String? _contact(String side, ProfileProvider? profile) {
-    final raw = order.raw;
-    Map<String, dynamic> map(dynamic v) =>
-        v is Map ? v.map((k, e) => MapEntry(k.toString(), e)) : const {};
-    String? text(List<dynamic> values) {
-      for (final v in values) {
-        final t = v?.toString().trim() ?? '';
-        if (t.isNotEmpty && t != 'null') return t;
-      }
-      return null;
-    }
-
-    final route = map(raw['route'] ?? raw['routeDetails']);
-    final location = map(
-      side == 'pickup'
-          ? (route['pickup'] ?? raw['pickup'] ?? raw['pickupLocation'])
-          : (route['drop'] ??
-                route['dropoff'] ??
-                raw['drop'] ??
-                raw['dropoff'] ??
-                raw['dropLocation']),
-    );
-    final nested = map(location['contact'] ?? location['receiver']);
-    final api = TripContact.fromTrip(raw, side);
-    final name = text([
-      api.name,
-      location['contactName'],
-      location['receiverName'],
-      nested['fullName'],
-      nested['name'],
-    ]);
-    final phone = text([
-      api.phone,
-      location['contactPhone'],
-      location['receiverPhone'],
-      nested['phone'],
-      nested['phoneNumber'],
-    ]);
-    if (name == null && phone == null && profile != null) {
-      return _join(text([profile.fullName]), text([profile.phone]));
-    }
-    return _join(name, phone);
-  }
-
-  /// The stop's contact ("Name · Mobile") when the trip lists one, else
-  /// "Stop 1 · Pickup" / "Stop 2 · Drop" from the stop's action.
-  String? _stopContact(int index) {
-    final raw = order.raw;
-    final route = raw['route'] is Map ? raw['route'] as Map : const {};
-    final list = route['stops'] ?? raw['stops'];
-    final stop = list is List && index < list.length
-        ? flatStop(list[index])
-        : const <String, dynamic>{};
-    String? text(List<dynamic> values) {
-      for (final v in values) {
-        final t = v?.toString().trim() ?? '';
-        if (t.isNotEmpty && t != 'null') return t;
-      }
-      return null;
-    }
-
-    final nested = stop['contact'] is Map ? stop['contact'] as Map : const {};
-    final contact = _join(
-      text([stop['contactName'], stop['receiverName'], nested['name']]),
-      text([
-        stop['contactPhone'],
-        stop['contactNumber'],
-        stop['receiverPhone'],
-        nested['phone'],
-      ]),
-    );
-    final action = '${stop['action']}';
-    return contact ??
-        [
-          '${'stop'.tr()} ${index + 1}',
-          if (action == 'pickup' || action == 'drop')
-            'stop_action_$action'.tr(),
-        ].join(' · ');
-  }
-
-  static String? _join(String? name, String? phone) {
-    if (name == null) return phone;
-    return phone == null ? name : '$name · $phone';
-  }
-
-  static ProfileProvider? _profile(BuildContext context) {
-    try {
-      final profile = context.watch<ProfileProvider>();
-      return profile.hasLoaded ? profile : null;
-    } on ProviderNotFoundException {
-      return null;
-    }
-  }
-
-  Widget _connector() => const Padding(
-    padding: EdgeInsets.symmetric(vertical: 1),
-    child: MovezoDashedLine(
-      key: ValueKey('order-card-route-connector'),
-      axis: Axis.vertical,
-      color: Color(0xFF9CA3AF),
-      thickness: 1.2,
-      dashLength: 3,
-      gapLength: 2,
-    ),
-  );
-
   Widget _routeRow(
     BuildContext context,
-    Widget marker,
+    Color color,
     String location, {
-    bool connectAbove = false,
-    bool connectBelow = false,
+    bool first = false,
+    bool last = false,
     String? contact,
-  }) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  }) => RouteRailRow(
+    color: color,
+    lineHeight: Fonts.sizeRegular * 1.25,
+    first: first,
+    last: last,
+    spacing: 10,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: 16,
-          // The dashed line runs from the middle of this row to the middle of
-          // the next, behind the dot, so pickup, every stop and drop are
-          // joined by one unbroken vertical line.
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Column(
-                children: [
-                  Expanded(
-                    child: connectAbove ? _connector() : const SizedBox(),
-                  ),
-                  Expanded(
-                    child: connectBelow ? _connector() : const SizedBox(),
-                  ),
-                ],
-              ),
-              marker,
-            ],
-          ),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: _pointGap / 2),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (contact != null)
-                  Text(
-                    contact.localizeDigits(context),
-                    key: const ValueKey('order-card-route-contact'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: Fonts.sizeRegular,
-                      color: colorregulartext,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: Fonts.helveticaRegular,
-                      height: 1.25,
-                    ),
-                  ),
-                Text(
-                  location,
-                  key: const ValueKey('order-card-route-address'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: Fonts.sizeRegular,
-                    fontWeight: FontWeight.w700,
-                    fontFamily: Fonts.helveticaBold,
-                    color: colorregulartext,
-                    height: 1.25,
-                  ),
-                ),
-              ],
+        if (contact != null)
+          Text(
+            contact.localizeDigits(context),
+            key: const ValueKey('order-card-route-contact'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: Fonts.sizeRegular,
+              color: colorregulartext,
+              fontWeight: FontWeight.w700,
+              fontFamily: Fonts.helveticaRegular,
+              height: 1.25,
             ),
+          ),
+        Text(
+          location,
+          key: const ValueKey('order-card-route-address'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: Fonts.sizeRegular,
+            fontWeight: FontWeight.w700,
+            fontFamily: Fonts.helveticaBold,
+            color: colorregulartext,
+            height: 1.25,
           ),
         ),
       ],

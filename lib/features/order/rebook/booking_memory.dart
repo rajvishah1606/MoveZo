@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../../core/services/shared_preferences.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../fare estimation/model/pricing_estimate_request.dart';
+import '../../fare estimation/model/pricing_estimate_response.dart';
 
 /// The details of this customer's recent bookings, kept on the phone so Book
 /// Again can repeat them. The trip APIs are not documented to return goods
@@ -24,6 +25,8 @@ class BookingMemory {
     String? receiverPhone,
     String? senderName,
     String? senderPhone,
+    PricingEstimateResponse? estimate,
+    DateTime? bookedAt,
   }) async {
     try {
       String pick(String? preferred, String fallback) =>
@@ -38,8 +41,17 @@ class BookingMemory {
         'senderName': pick(senderName, ''),
         'senderPhone': pick(senderPhone, ''),
         if (loadId != null) 'loadId': loadId,
+        'bookedAt': (bookedAt ?? DateTime.now()).toUtc().toIso8601String(),
+        if (estimate != null && estimate.raw.isNotEmpty)
+          'estimate': estimate.raw,
       };
-      final records = await _read();
+      // A changed booking replaces its own record. Only the newest one can
+      // still be searching, so only that keeps its (large) estimate.
+      final records = [
+        for (final old in await _read())
+          if (loadId == null || '${old['loadId']}' != loadId)
+            old..remove('estimate'),
+      ];
       await AppPreferences.setRecentBookings(
         jsonEncode([record, ...records].take(_limit).toList()),
       );

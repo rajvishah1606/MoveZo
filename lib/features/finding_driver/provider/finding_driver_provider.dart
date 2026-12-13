@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' show Random;
 
 import '../../order/model/order_reference.dart';
+import '../../order/rebook/booking_memory.dart';
+import '../../order/rebook/rebook_details.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
@@ -14,7 +16,9 @@ import '../../../core/services/current_location_service.dart';
 import '../../../core/services/push/delivery_vehicle.dart';
 import '../../../core/services/push/status_notifier.dart';
 import '../../../core/services/shared_preferences.dart';
+import '../../../core/constants/vehicle_policy.dart';
 import '../../../core/utils/app_logger.dart';
+import '../../../core/utils/vehicle_category.dart';
 import '../../../core/utlis/eta_format.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../fare estimation/model/pricing_estimate_request.dart';
@@ -2174,8 +2178,24 @@ class FindingDriverProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Loads `GET /loads/{loadId}` for Order details before a trip exists.
-  /// Returns null (and keeps the last copy) when it cannot be loaded.
+  /// `GET /loads/{id}` of any booking, without touching the current one. Null
+  /// when it cannot be read.
+  Future<Map<String, dynamic>?> fetchLoad(String loadId) async {
+    try {
+      final response = await _apiService.get(
+        ApiEndpoints.load(loadId),
+        requiresAuth: true,
+      );
+      final data = response is Map ? response['data'] ?? response : null;
+      return data is Map ? Map<String, dynamic>.from(data) : null;
+    } catch (error) {
+      AppLogger.debug('Unable to load load $loadId: $error');
+      return null;
+    }
+  }
+
+  /// Loads `GET /loads/{loadId}` of the current booking.
+  /// Keeps the last copy when it cannot be loaded.
   Future<Map<String, dynamic>?> fetchLoadDetails() async {
     final loadId = _loadId;
     if (loadId == null) return null;
@@ -2284,12 +2304,11 @@ class FindingDriverProvider extends ChangeNotifier {
       _estimate!.estimateId.isNotEmpty &&
       (_bookingVehicleClass?.isNotEmpty ?? false);
 
-  /// **Search again** after the 3-minute accept window: only the Finding
-  /// Driver API (`POST /loads/choose-vehicle`, same estimate and vehicle) is
-  /// called again. Nothing is cancelled and no other backend call is made;
-  /// the new load ID it returns replaces the old one, the socket is kept
-  /// connected, and the 3-minute countdown restarts. Returns false (with
-  /// [bookingActionError]) when the request fails.
+  /// **Search again** after the 3-minute accept window: the same booking is
+  /// priced again and `PATCH /loads/{id}` with that estimate makes the server
+  /// start its driver search again. Nothing is cancelled, the booking keeps
+  /// its id and the 3-minute countdown restarts. Returns false (with
+  /// [bookingActionError]) when a request fails.
   bool get canSearchAgain =>
       !searchRoundsExhausted &&
       _shiftingBookingId == null &&
@@ -2299,22 +2318,23 @@ class FindingDriverProvider extends ChangeNotifier {
 
   Future<bool> searchAgain() async {
     final estimate = _estimate;
-    final vehicleClass = _bookingVehicleClass;
-    if (_isCancelling || !canSearchAgain || estimate == null) {
+    final request = _bookingRequest;
+    final loadId = _loadId;
+    if (_isCancelling ||
+        !canSearchAgain ||
+        estimate == null ||
+        request == null ||
+        loadId == null) {
       _bookingActionError = 'booking_not_ready';
       notifyListeners();
       return false;
     }
-    _bookingActionError = null;
-    _isCancelling = true; // blocks double taps while the request runs
-    notifyListeners();
-    try {
-      final response = await _apiService.post(ApiEndpoints.chooseLoadVehicle, {
-        'estimateId': estimate.estimateId,
-        'vehicleClass': vehicleClass,
-        'searchRadiusKm': 10,
+    return _runBookingAction(() async {
+      final next = await _requestEstimate(request, estimate.route);
+      await _apiService.patch(ApiEndpoints.load(loadId), {
+        'estimateId': next.estimateId,
       }, requiresAuth: true);
-      setLoadId(_loadIdFrom(response));
+      _estimate = next;
       _isSearching = true;
       _searchingForAnother = false;
       _searchStartedAt = DateTime.now();
@@ -2322,7 +2342,73 @@ class FindingDriverProvider extends ChangeNotifier {
       _searchedAgain = true;
       _searchRounds++;
       _socketError = null;
+      _rememberBooking();
       unawaited(connect());
+    });
+  }
+
+  /// "Get Another Driver": cancels the current load with [reason], then
+  /// starts a new search for the same trip (priced again) and vehicle via
+  /// `POST /loads/choose-vehicle`. There is no reassign endpoint, so this is
+  /// cancel + re-book. On success the provider is back in the searching
+  /// state with the new load ID; errors are kept in [bookingActionError].
+  Future<bool> requestAnotherDriver({
+    required String reason,
+    String? note,
+  }) async {
+    var estimate = _estimate;
+    final vehicleClass = _bookingVehicleClass;
+    if (!canGetAnotherDriver || estimate == null || vehicleClass == null) {
+      _bookingActionError = 'booking_not_ready';
+      notifyListeners();
+      return false;
+    }
+    final vehicleName = _bookingVehicleName;
+    final receiverName = _bookingReceiverName;
+    final receiverPhone = _bookingReceiverPhone;
+    final senderName = _bookingSenderName;
+    final senderPhone = _bookingSenderPhone;
+    final request = _bookingRequest;
+    // The booked estimate cannot be used twice: quote the trip again before
+    // the current booking is cancelled.
+    if (request != null) {
+      final route = estimate.route;
+      final quoted = await _runBookingAction(() async {
+        final next = await _requestEstimate(request, route);
+        if (!next.vehicles.any((item) => item.vehicleClass == vehicleClass)) {
+          throw ApiException(statusCode: 0, message: 'reprice_failed');
+        }
+        estimate = next;
+      });
+      if (!quoted) return false;
+    }
+    final quote = estimate;
+    if (quote == null) return false;
+    if (!await cancelBooking(reason: reason, note: note, retrying: true)) {
+      return false;
+    }
+    _isCancelling = true;
+    notifyListeners();
+    try {
+      final response = await _apiService.post(ApiEndpoints.chooseLoadVehicle, {
+        'estimateId': quote.estimateId,
+        'vehicleClass': vehicleClass,
+        'searchRadiusKm': 10,
+      }, requiresAuth: true);
+      // Fresh search state (clears the old trip, driver and load IDs).
+      prepareBooking(
+        quote,
+        vehicleClass: vehicleClass,
+        vehicleName: vehicleName,
+        receiverName: receiverName,
+        receiverPhone: receiverPhone,
+        senderName: senderName,
+        senderPhone: senderPhone,
+        request: request,
+      );
+      setLoadId(_loadIdFrom(response));
+      _searchedAgain = true;
+      _rememberBooking();
       return true;
     } catch (error) {
       _bookingActionError = error is ApiException
@@ -2335,50 +2421,185 @@ class FindingDriverProvider extends ChangeNotifier {
     }
   }
 
-  /// "Get Another Driver": cancels the current load with [reason], then
-  /// starts a new search for the same estimate and vehicle via
-  /// `POST /loads/choose-vehicle`. There is no reassign endpoint, so this is
-  /// cancel + re-book. On success the provider is back in the searching
-  /// state with the new load ID; errors are kept in [bookingActionError].
-  Future<bool> requestAnotherDriver({
-    required String reason,
-    String? note,
-  }) async {
-    final estimate = _estimate;
+  /// Keeps this booking on the phone, so it can be shown again (and repeated)
+  /// after the app was closed.
+  void _rememberBooking() {
+    final request = _bookingRequest;
     final vehicleClass = _bookingVehicleClass;
-    if (!canGetAnotherDriver || estimate == null || vehicleClass == null) {
-      _bookingActionError = 'booking_not_ready';
+    if (request == null || vehicleClass == null || _loadId == null) return;
+    unawaited(
+      BookingMemory.remember(
+        request: request,
+        vehicleClass: vehicleClass,
+        loadId: _loadId,
+        receiverName: _bookingReceiverName,
+        receiverPhone: _bookingReceiverPhone,
+        senderName: _bookingSenderName,
+        senderPhone: _bookingSenderPhone,
+        estimate: _estimate,
+        bookedAt: _searchStartedAt,
+      ),
+    );
+  }
+
+  /// Shows a booking that is still searching after the app was closed: its
+  /// route, contacts, fare and vehicle come from the server's [load] and from
+  /// what this phone remembered ([booking]). Does nothing when that search is
+  /// already the current one.
+  void resumeSearch({
+    required String loadId,
+    required Map<String, dynamic> load,
+    Map<String, dynamic> booking = const {},
+  }) {
+    if (_loadId == loadId && _isSearching && _estimate != null) return;
+    final details = RebookDetails.from([load, booking]);
+    final remembered = booking['estimate'];
+    final saved = remembered is Map
+        ? PricingEstimateResponse.fromApi(remembered)
+        : null;
+    PricingLocation place(PricingPoint point) => PricingLocation(
+      address: point.address,
+      pin: point.pin,
+      lat: point.lat,
+      lng: point.lng,
+    );
+    final scheduledAt = DateTime.tryParse(
+      '${load['scheduledAt'] ?? booking['scheduledAt'] ?? ''}',
+    );
+    final route = details.hasRoute
+        ? PricingRoute(
+            pickup: place(details.pickup!),
+            stops: [for (final stop in details.stops) place(stop)],
+            drop: place(details.drop!),
+            estimatedDistanceKm:
+                saved?.route.estimatedDistanceKm ?? details.distanceKm,
+            scheduledAt: saved?.route.scheduledAt ?? scheduledAt,
+          )
+        : saved?.route;
+    if (route == null) {
+      // Nothing to draw yet: the booking itself can still be followed.
+      _loadId = loadId;
+      _loadDetails = load;
+      _isSearching = true;
+      notifyListeners();
+      return;
+    }
+    final vehicleClass = details.vehicleClass;
+    prepareBooking(
+      saved?.copyWith(route: route) ??
+          PricingEstimateResponse(
+            estimateId: '',
+            type: PricingEstimateRequest.instantType,
+            distanceKm: route.estimatedDistanceKm,
+            currency: 'INR',
+            route: route,
+            shipment: PricingShipment(
+              weightKg: details.weightKg ?? 0,
+              goodsType: details.goodsType ?? '',
+              fragileItems: details.fragileItems,
+              mediaUrls: const [],
+            ),
+            options: PricingOptions(
+              ecoDelivery: details.ecoDelivery,
+              smartReturnSaver: details.smartReturnSaver,
+              pickupFlexibilityHours: details.pickupFlexibilityHours,
+              capacityShare: details.capacityShare,
+              loaderCount: details.loaderCount,
+              protectShipment: details.protectShipment,
+              termsAccepted: true,
+            ),
+            vehicles: const [],
+          ),
+      vehicleClass: vehicleClass,
+      vehicleName: vehicleCategoryLabel(vehicleClass),
+      receiverName: details.receiverName,
+      receiverPhone: details.receiverPhone,
+      senderName: details.senderName,
+      senderPhone: details.senderPhone,
+      request: details.isComplete ? details.toRequest(now: scheduledAt) : null,
+    );
+    _loadId = loadId;
+    _loadDetails = load;
+    _searchStartedAt =
+        (DateTime.tryParse('${booking['bookedAt'] ?? ''}') ??
+                DateTime.tryParse('${load['createdAt'] ?? ''}'))
+            ?.toLocal() ??
+        _searchStartedAt;
+    notifyListeners();
+  }
+
+  /// Vehicles this booking can switch to while it is still searching.
+  List<VehicleQuote> get changeableVehicles {
+    final estimate = _estimate;
+    if (estimate == null || estimate.estimateId.isEmpty) return const [];
+    return [
+      for (final quote in estimate.vehicles)
+        if ((VehiclePolicy.maxExtraStops(quote.vehicleClass) ?? 99) >=
+            estimate.route.stops.length)
+          quote,
+    ];
+  }
+
+  /// Change Vehicle is offered only while nobody has accepted an instant
+  /// booking and there is another vehicle to choose.
+  bool get canChangeVehicle =>
+      _shiftingBookingId == null &&
+      _isSearching &&
+      _loadId != null &&
+      changeableVehicles.length > 1;
+
+  /// Switches a booking that is still searching to [quote]'s vehicle:
+  /// `PATCH /loads/{id}` with the vehicle and a fresh estimate. The booking
+  /// keeps its id and the server starts the search again. Errors are kept in
+  /// [bookingActionError] and leave the booking as it was.
+  Future<bool> changeVehicle(VehicleQuote quote, {String? vehicleName}) async {
+    final estimate = _estimate;
+    final request = _bookingRequest;
+    final loadId = _loadId;
+    if (_isCancelling ||
+        !canChangeVehicle ||
+        estimate == null ||
+        request == null ||
+        loadId == null) {
+      _bookingActionError = 'change_vehicle_closed';
       notifyListeners();
       return false;
     }
-    final vehicleName = _bookingVehicleName;
-    final receiverName = _bookingReceiverName;
-    final receiverPhone = _bookingReceiverPhone;
-    final senderName = _bookingSenderName;
-    final senderPhone = _bookingSenderPhone;
-    if (!await cancelBooking(reason: reason, note: note, retrying: true)) {
-      return false;
-    }
-    _isCancelling = true;
+    return _runBookingAction(() async {
+      // One estimate books one vehicle, so the change needs a new quote.
+      final next = await _requestEstimate(request, estimate.route);
+      _estimate = next;
+      final updated = next.vehicles
+          .where((item) => item.vehicleClass == quote.vehicleClass)
+          .firstOrNull;
+      if (updated == null || (updated.total - quote.total).abs() >= 1) {
+        throw ApiException(
+          statusCode: 0,
+          message: 'change_vehicle_fare_updated',
+        );
+      }
+      if (!canChangeVehicle || _loadId != loadId) {
+        throw ApiException(statusCode: 0, message: 'change_vehicle_closed');
+      }
+      await _apiService.patch(ApiEndpoints.load(loadId), {
+        'vehicleClass': quote.vehicleClass,
+        'estimateId': next.estimateId,
+      }, requiresAuth: true);
+      _bookingVehicleClass = quote.vehicleClass;
+      _bookingVehicleName = vehicleName;
+      _searchStartedAt = DateTime.now();
+      _rememberBooking();
+    });
+  }
+
+  /// Runs [action] as the one booking action in progress, keeping its error
+  /// in [bookingActionError].
+  Future<bool> _runBookingAction(Future<void> Function() action) async {
+    _isCancelling = true; // blocks double taps while the request runs
+    _bookingActionError = null;
     notifyListeners();
     try {
-      final response = await _apiService.post(ApiEndpoints.chooseLoadVehicle, {
-        'estimateId': estimate.estimateId,
-        'vehicleClass': vehicleClass,
-        'searchRadiusKm': 10,
-      }, requiresAuth: true);
-      // Fresh search state (clears the old trip, driver and load IDs).
-      prepareBooking(
-        estimate,
-        vehicleClass: vehicleClass,
-        vehicleName: vehicleName,
-        receiverName: receiverName,
-        receiverPhone: receiverPhone,
-        senderName: senderName,
-        senderPhone: senderPhone,
-      );
-      setLoadId(_loadIdFrom(response));
-      _searchedAgain = true;
+      await action();
       return true;
     } catch (error) {
       _bookingActionError = error is ApiException
@@ -2413,13 +2634,16 @@ class FindingDriverProvider extends ChangeNotifier {
 
   /// Changes the drop: `PATCH /loads/{id}` for instant loads, or the Home
   /// Shifting drop-location endpoint. The server decides whether the change
-  /// is still allowed; its message is kept in [bookingActionError].
+  /// is still allowed; its message is kept in [bookingActionError]. A new
+  /// receiver travels with the new quote of an instant booking.
   Future<bool> changeDropLocation({
     required String address,
     required double latitude,
     required double longitude,
     String pin = '',
     String city = '',
+    String? receiverName,
+    String? receiverPhone,
   }) {
     if (!canChangeDrop) return Future.value(false);
     return _changeRoutePoint(
@@ -2429,6 +2653,8 @@ class FindingDriverProvider extends ChangeNotifier {
       longitude: longitude,
       pin: pin,
       city: city,
+      receiverName: receiverName,
+      receiverPhone: receiverPhone,
     );
   }
 
@@ -2501,8 +2727,12 @@ class FindingDriverProvider extends ChangeNotifier {
       unawaited(refreshTrackingSnapshot(tripId));
       return true;
     } catch (error) {
+      // A server fault (e.g. 503 "Road routing is not configured") is not
+      // something to show a customer.
       _bookingActionError = error is ApiException
-          ? error.message
+          ? (error.statusCode >= 500
+                ? 'destination_change_unavailable'
+                : error.message)
           : userFacingError(error);
       // The trip may have moved on (finished, stale GPS): re-read it.
       unawaited(refreshTrackingSnapshot(tripId));
@@ -2526,14 +2756,15 @@ class FindingDriverProvider extends ChangeNotifier {
   }
 
   /// `POST /pricing/estimate` for the booking with the moved pickup/drop.
-  /// Keeps the new estimate as the booking's (so Search again uses it) and
-  /// returns its `estimateId`. Throws when the fare cannot be quoted.
-  Future<String> _repriceRoute({
+  /// Throws when the fare cannot be quoted.
+  Future<(PricingEstimateRequest, PricingEstimateResponse)> _repriceRoute({
     required bool pickup,
     required String address,
     required String pin,
     required double latitude,
     required double longitude,
+    String? receiverName,
+    String? receiverPhone,
   }) async {
     final base = _bookingRequest;
     final vehicleClass = _bookingVehicleClass;
@@ -2567,23 +2798,62 @@ class FindingDriverProvider extends ChangeNotifier {
     final request = base.withRoute(
       pickup: newPickup,
       drop: newDrop,
+      receiverName: receiverName,
+      receiverPhone: receiverPhone,
       distanceKm: double.parse((meters / 1000).toStringAsFixed(2)),
     );
+    final next = await _requestEstimate(request, route);
+    if (!next.vehicles.any((quote) => quote.vehicleClass == vehicleClass)) {
+      throw ApiException(statusCode: 0, message: 'reprice_failed');
+    }
+    return (request, next);
+  }
+
+  /// `POST /pricing/estimate`. The stops of [route] are kept when the answer
+  /// leaves them out.
+  Future<PricingEstimateResponse> _requestEstimate(
+    PricingEstimateRequest request,
+    PricingRoute route,
+  ) async {
     final response = await _apiService.post(
       ApiEndpoints.pricingEstimate,
       request.toJson(),
       requiresAuth: true,
     );
     final next = PricingEstimateResponse.fromApi(response);
-    if (next.estimateId.isEmpty ||
-        !next.vehicles.any((quote) => quote.vehicleClass == vehicleClass)) {
+    if (next.estimateId.isEmpty) {
       throw ApiException(statusCode: 0, message: 'reprice_failed');
     }
-    _bookingRequest = request;
-    _estimate = next.route.stops.isEmpty && route.stops.isNotEmpty
+    return next.route.stops.isEmpty && route.stops.isNotEmpty
         ? next.copyWith(route: next.route.copyWith(stops: route.stops))
         : next;
-    return next.estimateId;
+  }
+
+  /// The fare of this booking with a new drop, before the customer confirms
+  /// it. Null when it cannot be quoted (a trip already under way is priced by
+  /// the server when the change is made). The booking is not touched.
+  Future<double?> previewDropFare({
+    required String address,
+    required double latitude,
+    required double longitude,
+    String pin = '',
+  }) async {
+    if (!_isSearching || _bookingRequest == null) return null;
+    try {
+      final (_, next) = await _repriceRoute(
+        pickup: false,
+        address: address,
+        pin: pin,
+        latitude: latitude,
+        longitude: longitude,
+      );
+      return next.vehicles
+          .firstWhere((quote) => quote.vehicleClass == _bookingVehicleClass)
+          .total;
+    } catch (error) {
+      AppLogger.debug('Unable to preview the new drop fare: $error');
+      return null;
+    }
   }
 
   Future<bool> _changeRoutePoint({
@@ -2593,6 +2863,8 @@ class FindingDriverProvider extends ChangeNotifier {
     required double longitude,
     required String pin,
     required String city,
+    String? receiverName,
+    String? receiverPhone,
   }) async {
     if (_isChangingDrop) return false;
     final shiftingId = _shiftingBookingId;
@@ -2622,12 +2894,14 @@ class FindingDriverProvider extends ChangeNotifier {
       } else {
         // A price-affecting edit needs a fresh estimate first; the PATCH
         // carries its `estimateId`.
-        final estimateId = await _repriceRoute(
+        final (request, estimate) = await _repriceRoute(
           pickup: pickup,
           address: address,
           pin: pin,
           latitude: latitude,
           longitude: longitude,
+          receiverName: receiverName,
+          receiverPhone: receiverPhone,
         );
         await _apiService.patch(ApiEndpoints.load(loadId!), {
           pickup ? 'pickup' : 'drop': {
@@ -2637,8 +2911,16 @@ class FindingDriverProvider extends ChangeNotifier {
             'lat': latitude,
             'lng': longitude,
           },
-          'estimateId': estimateId,
+          'estimateId': estimate.estimateId,
         }, requiresAuth: true);
+        // The server searches again for an edited booking.
+        _searchStartedAt = DateTime.now();
+        _bookingRequest = request;
+        _estimate = estimate;
+        _bookingReceiverName =
+            _blankToNull(receiverName) ?? _bookingReceiverName;
+        _bookingReceiverPhone =
+            _blankToNull(receiverPhone) ?? _bookingReceiverPhone;
       }
       final route = trackingRoute;
       if (route != null) {
@@ -2656,6 +2938,7 @@ class FindingDriverProvider extends ChangeNotifier {
           scheduledAt: route.scheduledAt,
         );
       }
+      _rememberBooking();
       return true;
     } catch (error) {
       _bookingActionError = error is ApiException

@@ -16,6 +16,7 @@ import '../../livetracking/model/tracking_share.dart';
 import '../../order/provider/orders_provider.dart';
 import '../../profile/provider/profile_provider.dart';
 import '../provider/finding_driver_provider.dart';
+import '../screens/change_drop_screen.dart';
 import '../screens/finding_driver_screen.dart';
 import 'cancel_booking_sheets.dart';
 
@@ -244,95 +245,15 @@ Future<void> changePickupFromMenu(BuildContext context) async {
   _snack(context, 'pickup_location_updated'.tr());
 }
 
-/// Change drop location (Finding Driver, Live Tracking): pick a place,
-/// confirm, update.
-Future<void> changeDropFromMenu(BuildContext context) async {
-  final picked = await AppNavigator.pushRoute<SelectedLocation>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => PlaceSearchScreen(
-        title: 'menu_change_drop'.tr(),
-        returnSelection: true,
-        purpose: RecentAddressType.drop,
-      ),
-    ),
-  );
-  if (picked == null || !context.mounted) return;
-  final current = context.read<FindingDriverProvider>().trackingRoute?.drop;
-  if (current != null &&
-      InputValidators.isSamePlace(
-        current.lat,
-        current.lng,
-        picked.latitude,
-        picked.longitude,
-      )) {
-    return _snack(context, 'v_drop_unchanged'.tr());
-  }
-  // The 1 km minimum is for orders; a shifting move may be next door.
-  final booking = context.read<FindingDriverProvider>();
-  final pickup = booking.trackingRoute?.pickup;
-  if (booking.shiftingBookingId == null &&
-      pickup != null &&
-      InputValidators.isDropTooClose(
-        pickup.lat,
-        pickup.lng,
-        picked.latitude,
-        picked.longitude,
-      )) {
-    return _snack(context, 'v_drop_too_close'.tr());
-  }
-  // A trip already under way changes through its own endpoint, which
-  // re-prices on the server and adds the change charge.
-  if (booking.canChangeDestination) {
-    final go = await _confirm(
+/// Change drop location (Finding Driver, Live Tracking). [currentFare] is
+/// shown when the booking's own quote is not known.
+Future<void> changeDropFromMenu(BuildContext context, {String? currentFare}) =>
+    AppNavigator.pushRoute<bool>(
       context,
-      title: 'change_drop_title'.tr(),
-      body: 'change_destination_body'.tr(
-        namedArgs: {'address': picked.address},
+      MaterialPageRoute(
+        builder: (_) => ChangeDropScreen(currentFare: currentFare),
       ),
-      confirm: 'confirm_change'.tr(),
     );
-    if (!go || !context.mounted) return;
-    final done = await booking.changeDestination(
-      address: picked.address,
-      latitude: picked.latitude,
-      longitude: picked.longitude,
-    );
-    if (!context.mounted) return;
-    if (!done) return _showError(context, booking);
-    final fare = (booking.lastDestinationChange?['fareAmount'] as num?);
-    return _snack(
-      context,
-      fare == null
-          ? 'drop_location_updated'.tr()
-          : 'destination_updated'.tr(
-              namedArgs: {
-                'fare': fare.toStringAsFixed(
-                  fare == fare.roundToDouble() ? 0 : 2,
-                ),
-              },
-            ),
-    );
-  }
-  final confirmed = await _confirm(
-    context,
-    title: 'change_drop_title'.tr(),
-    body: 'change_drop_body'.tr(args: [picked.address]),
-    confirm: 'confirm_change'.tr(),
-  );
-  if (!confirmed || !context.mounted) return;
-  final socket = context.read<FindingDriverProvider>();
-  final ok = await socket.changeDropLocation(
-    address: picked.address,
-    latitude: picked.latitude,
-    longitude: picked.longitude,
-    pin: picked.pincode,
-    city: picked.city,
-  );
-  if (!context.mounted) return;
-  if (!ok) return _showError(context, socket);
-  _snack(context, 'drop_location_updated'.tr());
-}
 
 Future<bool> _confirm(
   BuildContext context, {

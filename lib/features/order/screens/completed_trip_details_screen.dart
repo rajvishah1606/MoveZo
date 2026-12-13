@@ -9,9 +9,9 @@ import '../../../core/utils/image_url_resolver.dart';
 import '../../../core/utils/name_format.dart';
 import '../../../core/widgets/vehicle_image.dart';
 import '../../../routes/app_navigator.dart';
+import '../../finding_driver/widgets/trip_cards.dart' show tripContact;
 import '../../livetracking/screens/epod_invoice_screen.dart';
 import '../../livetracking/provider/epod_invoice_provider.dart';
-import '../../../core/widgets/movezo_dashed_line.dart';
 import '../../livetracking/model/trip_stop.dart';
 import '../model/trip_fare.dart';
 import '../model/trip_times.dart';
@@ -19,7 +19,9 @@ import '../provider/orders_provider.dart';
 import '../rebook/book_again_button.dart';
 import '../rebook/booking_memory.dart';
 import '../services/invoice_download.dart';
+import '../widgets/order_card_parts.dart' show orderProfile;
 import '../../../core/widgets/route_point_marker.dart';
+import '../../../core/widgets/route_rail.dart';
 import 'package:movezo/core/utils/vehicle_category.dart';
 import '../../../core/utlis/delivery_slot.dart';
 
@@ -260,6 +262,7 @@ class _CompletedTripDetailsScreenState
 
   @override
   Widget build(BuildContext context) {
+    final profile = orderProfile(context);
     final vehicleLabel = _text([
       _vehicle['displayName'],
       vehicleCategoryLabel(_vehicle['vehicleClass']?.toString()),
@@ -506,7 +509,17 @@ class _CompletedTripDetailsScreenState
                           connectBelow: true,
                           time: times.pickup,
                           timeLabelKey: times.pickupLabelKey,
-                          contact: _contact(_pickup, side: 'pickup'),
+                          contact: _contact(
+                            _pickup,
+                            side: 'pickup',
+                            // The server sends no sender: the customer.
+                            fallback:
+                                tripContact(
+                                  profile?.fullName,
+                                  profile?.phone,
+                                ) ??
+                                'recent_pickup'.tr(),
+                          ),
                           address: _address(
                             _pickup,
                             widget.order.pickupLocationKey,
@@ -541,7 +554,11 @@ class _CompletedTripDetailsScreenState
                           pickup: false,
                           time: times.drop,
                           timeLabelKey: times.dropLabelKey,
-                          contact: _contact(_drop, side: 'drop'),
+                          contact: _contact(
+                            _drop,
+                            side: 'drop',
+                            fallback: 'recent_drop'.tr(),
+                          ),
                           address: _address(
                             _drop,
                             widget.order.dropoffLocationKey,
@@ -697,86 +714,56 @@ class _CompletedTripDetailsScreenState
     DateTime? time,
     String? timeLabelKey,
     bool connectBelow = false,
-  }) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  }) => RouteRailRow(
+    color: stopNumber != null
+        ? RoutePointMarker.stopColor
+        : pickup
+        ? RoutePointMarker.pickupColor
+        : RoutePointMarker.dropColor,
+    lineHeight: Fonts.sizeBold * 1.3,
+    first: pickup,
+    last: !connectBelow,
+    spacing: 14,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Marker with the vertical line down to the next point.
-        SizedBox(
-          width: 22,
-          child: Column(
-            children: [
-              if (stopNumber != null)
-                RoutePointMarker.stop(stopNumber, size: 22)
-              else if (pickup)
-                const RoutePointMarker.pickup(size: 22)
-              else
-                const RoutePointMarker.drop(size: 22),
-              if (connectBelow)
-                Expanded(
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                    child: MovezoDashedLine(
-                      axis: Axis.vertical,
-                      color: Color(0xFFD1D5DB),
-                      thickness: 2,
-                      dashLength: 4,
-                      gapLength: 4,
-                    ),
-                  ),
-                ),
-            ],
+        Text(
+          contact,
+          style: TextStyle(
+            color: colorregulartext,
+            fontWeight: FontWeight.w700,
+            fontSize: Fonts.sizeBold,
+            fontFamily: Fonts.helveticaBold,
+            height: 1.3,
           ),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(bottom: connectBelow ? 14 : 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  contact,
-                  style: TextStyle(
-                    color: colorregulartext,
-                    fontWeight: FontWeight.w700,
-                    fontSize: Fonts.sizeBold,
-                    fontFamily: Fonts.helveticaBold,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  address,
-                  style: const TextStyle(
-                    color: _muted,
-                    fontSize: Fonts.sizeRegular,
-                    fontFamily: Fonts.helveticaRegular,
-                    height: 1.3,
-                  ),
-                ),
-                if (time != null) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    [
-                      if (timeLabelKey != null) timeLabelKey.tr(),
-                      timeLabelKey == 'trip_time_scheduled'
-                          ? DeliverySlots.describe(time)
-                          : DateFormat('d MMM, h:mm a').format(time),
-                    ].join(' · '),
-                    key: ValueKey(
-                      'completed-trip-time-${pickup ? 'pickup' : 'drop'}',
-                    ),
-                    style: const TextStyle(
-                      color: _muted,
-                      fontSize: Fonts.sizeRegular,
-                      fontFamily: Fonts.helveticaRegular,
-                    ),
-                  ),
-                ],
-              ],
+        const SizedBox(height: 3),
+        Text(
+          address,
+          style: const TextStyle(
+            color: _muted,
+            fontSize: Fonts.sizeRegular,
+            fontFamily: Fonts.helveticaRegular,
+            height: 1.3,
+          ),
+        ),
+        if (time != null) ...[
+          const SizedBox(height: 3),
+          Text(
+            [
+              if (timeLabelKey != null) timeLabelKey.tr(),
+              timeLabelKey == 'trip_time_scheduled'
+                  ? DeliverySlots.describe(time)
+                  : DateFormat('d MMM, h:mm a').format(time),
+            ].join(' · '),
+            key: ValueKey('completed-trip-time-${pickup ? 'pickup' : 'drop'}'),
+            style: const TextStyle(
+              color: _muted,
+              fontSize: Fonts.sizeRegular,
+              fontFamily: Fonts.helveticaRegular,
             ),
           ),
-        ),
+        ],
       ],
     ),
   );
@@ -819,7 +806,7 @@ class _CompletedTripDetailsScreenState
 
   String _contact(
     Map<String, dynamic> location, {
-    String fallback = 'Contact unavailable',
+    required String fallback,
     String? side,
   }) {
     final contact = _firstMap([location['contact'], location['receiver']]);
@@ -833,7 +820,7 @@ class _CompletedTripDetailsScreenState
       location['receiverName'],
       contact['fullName'],
       contact['name'],
-    ], fallback: fallback);
+    ], fallback: '');
     final phone = _text([
       apiContact.phone,
       location['contactPhone'],
@@ -842,7 +829,7 @@ class _CompletedTripDetailsScreenState
       contact['phone'],
       contact['phoneNumber'],
     ], fallback: '');
-    return phone.isEmpty ? name : '$name · $phone';
+    return tripContact(name, phone) ?? fallback;
   }
 
   String _address(Map<String, dynamic> location, String fallback) => _text([

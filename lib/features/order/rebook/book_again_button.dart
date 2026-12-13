@@ -7,7 +7,7 @@ import '../provider/orders_provider.dart';
 import 'rebook_flow.dart';
 
 /// "Book Again" on a finished (completed or cancelled) order; shows progress
-/// while it works. Full width by default, or a small button when [compact].
+/// while it works. [compact] is the size used on the My Orders cards.
 class BookAgainButton extends StatefulWidget {
   const BookAgainButton({
     required this.order,
@@ -18,7 +18,6 @@ class BookAgainButton extends StatefulWidget {
 
   final ShipmentOrder order;
 
-  /// A small button sized to its label, for order cards.
   final bool compact;
 
   /// Overridable for tests.
@@ -50,8 +49,8 @@ class _BookAgainButtonState extends State<BookAgainButton> {
     final compact = widget.compact;
     final radius = BorderRadius.circular(compact ? 8 : 10);
     return SizedBox(
-      width: compact ? null : double.infinity,
-      height: compact ? 30 : 52,
+      width: double.infinity,
+      height: compact ? 44 : 52,
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: primaryGradient,
@@ -61,15 +60,13 @@ class _BookAgainButtonState extends State<BookAgainButton> {
           key: ValueKey('book-again-${widget.order.tripId ?? widget.order.id}'),
           onPressed: _busy ? null : _book,
           style: TextButton.styleFrom(
-            padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 16),
-            minimumSize: compact ? const Size(0, 30) : null,
-            tapTargetSize: compact ? MaterialTapTargetSize.shrinkWrap : null,
+            padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 16),
             shape: RoundedRectangleBorder(borderRadius: radius),
           ),
           child: _busy
-              ? SizedBox.square(
-                  dimension: compact ? 14 : 18,
-                  child: const CircularProgressIndicator(
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(
                     strokeWidth: 2,
                     color: Colors.white,
                   ),
@@ -77,9 +74,10 @@ class _BookAgainButtonState extends State<BookAgainButton> {
               : Text(
                   'book_again'.tr(),
                   maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: compact ? Fonts.sizeRegular : Fonts.sizeBold,
+                    fontSize: compact ? 14.5 : Fonts.sizeBold,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

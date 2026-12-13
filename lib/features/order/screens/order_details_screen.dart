@@ -1,42 +1,27 @@
-import 'package:movezo/core/constants/common_images.dart';
-import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import '../../finding_driver/widgets/fare_summary_sheet.dart';
-import 'package:intl/intl.dart' as intl;
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_app_bar.dart';
-import '../../../core/constants/common_font.dart';
+import '../../../core/constants/common_images.dart';
 import '../../../core/constants/layout_constants.dart';
 import '../../../core/utils/image_url_resolver.dart';
+import '../../../core/utlis/localization_extension.dart';
 import '../../finding_driver/provider/finding_driver_provider.dart';
 import '../../finding_driver/widgets/shipment_help_sheet.dart';
+import '../../finding_driver/widgets/trip_cards.dart';
+import '../../livetracking/widgets/trip_driver_card.dart';
 import '../model/order_details.dart';
-import '../model/trip_fare.dart';
 import '../provider/orders_provider.dart';
+import '../trip_otp.dart';
+import '../widgets/order_summary_cards.dart';
 import '../widgets/scheduled_booking_actions.dart';
-import '../../../core/widgets/route_point_marker.dart';
-import '../../../core/widgets/route_timeline.dart';
-import 'package:movezo/core/utils/vehicle_category.dart';
-import '../../../core/utlis/delivery_slot.dart';
 
-// Colours and sizes of the Finding Driver cards, which open this page.
-const _titleColor = Color(0xFF1F2937);
-const _mutedColor = Color(0xFF6B7280);
-
-TextStyle _style(double size, FontWeight weight, [Color color = _titleColor]) =>
-    TextStyle(
-      fontFamily: Fonts.fontFamily,
-      fontSize: size,
-      fontWeight: weight,
-      color: color,
-      height: 1.35,
-    );
-
-/// P-12 full-screen Order details, opened from the Finding Driver and Live
-/// Tracking menus. Before a trip exists (searching) it reads the load.
+/// Order Details (Figma iPhone 17 - 169), opened from the Live Tracking menu
+/// and for a scheduled booking: the driver with the route and OTP, the
+/// shipment, and the fare. Before a trip exists it reads the load.
 class OrderDetailsScreen extends StatefulWidget {
   const OrderDetailsScreen({
     required this.orderLabel,
@@ -44,6 +29,7 @@ class OrderDetailsScreen extends StatefulWidget {
     this.tripId,
     this.loadId,
     this.order,
+    this.fromTracking = false,
     super.key,
   });
 
@@ -54,6 +40,9 @@ class OrderDetailsScreen extends StatefulWidget {
   /// Used while searching, when there is no [tripId] yet.
   final String? loadId;
   final ShipmentOrder? order;
+
+  /// Opened from Live Tracking: offers "Back to Tracking".
+  final bool fromTracking;
 
   @override
   State<OrderDetailsScreen> createState() => _OrderDetailsScreenState();
@@ -73,15 +62,25 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _load(tripId));
     } else if (widget.loadId != null) {
       _loading = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _loadLoad());
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _loadLoad(widget.loadId!),
+      );
     }
   }
 
-  Future<void> _loadLoad() async {
-    final load = await context.read<FindingDriverProvider>().fetchLoadDetails();
+  /// The list entry of a scheduled booking has no goods or receiver; its load
+  /// has. What the load leaves empty is kept from the list.
+  Future<void> _loadLoad(String loadId) async {
+    final load = await context.read<FindingDriverProvider>().fetchLoad(loadId);
     if (!mounted) return;
     setState(() {
-      _trip = load ?? _trip;
+      if (load != null) {
+        _trip = {
+          ...?_trip,
+          for (final MapEntry(:key, :value) in load.entries)
+            if (value != null) key: value,
+        };
+      }
       _loading = false;
     });
   }
@@ -97,15 +96,31 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     });
   }
 
+  /// The code the driver needs next: the pickup OTP, then the drop OTP once
+  /// every stop is done. Null while there is none to give.
+  String? _otp(FindingDriverProvider socket, {required bool sameBooking}) {
+    final tripId = widget.tripId;
+    if (tripId == null || !sameBooking) return null;
+    return switch (socket.bookingStage) {
+      CustomerBookingStage.inTransit =>
+        socket.hasPendingStops ? null : socket.deliveryOtpForTrip(tripId),
+      CustomerBookingStage.delivered || CustomerBookingStage.cancelled => null,
+      _ => pickupOtpFor(
+        tripId,
+        socket: socket,
+        orders: context.watch<OrdersProvider>(),
+      ),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final socket = context.watch<FindingDriverProvider>();
     // The kept estimate belongs to this order only while it is the socket's
     // current booking.
-    final sameBooking =
-        socket.tripId == null ||
-        widget.tripId == null ||
-        socket.tripId == widget.tripId;
+    final sameBooking = widget.tripId == null
+        ? widget.loadId != null && socket.loadId == widget.loadId
+        : socket.tripId == null || socket.tripId == widget.tripId;
     final details = OrderDetails.from(
       orderLabel: widget.orderLabel,
       statusLabel: widget.statusLabel,
@@ -124,192 +139,98 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     );
     return Scaffold(
       backgroundColor: colorbackground,
-      appBar: CommonAppBar(
-        title: details.orderLabel.isEmpty
-            ? 'order_details_heading'.tr()
-            : 'order_details_title'.tr(args: [details.orderLabel]),
-      ),
+      appBar: const CommonAppBar(title: 'order_details_heading'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           MovezoLayout.pageHorizontalPadding,
-          8,
+          6,
           MovezoLayout.pageHorizontalPadding,
           24,
         ),
         children: [
-          Row(
-            children: [
-              _StatusChip(label: details.statusLabel),
-              if (_loading) ...[
-                const SizedBox(width: 10),
-                const SizedBox.square(
-                  dimension: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+          if (_loading) const LinearProgressIndicator(minHeight: 2),
+          OrderDriverCard(
+            details: details,
+            trip: _trip,
+            order: widget.order,
+            tripId: widget.tripId,
+            otp: _otp(socket, sameBooking: sameBooking),
+            driver: sameBooking ? socket.assignedDriver : null,
+            vehicle: sameBooking ? socket.assignedVehicle : null,
+          ),
+          const SizedBox(height: 14),
+          TripCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'trip_shipment_details'.tr(),
+                  style: tripText(13, weight: FontWeight.w700),
                 ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 12),
-          _Section(
-            title: 'order_details_route'.tr(),
-            children: [
-              RouteTimeline(
-                points: [
-                  _routePoint(
-                    marker: const RoutePointMarker.pickup(),
-                    label: 'recent_pickup'.tr(),
-                    contact: [details.senderName, details.senderPhone],
-                    address: details.pickupAddress,
-                    time: details.pickupTime,
-                    timeLabelKey: details.pickupTimeLabelKey,
-                  ),
-                  for (final (index, address) in details.stopAddresses.indexed)
-                    _routePoint(
-                      marker: RoutePointMarker.stop(index + 1),
-                      label: '${'stop'.tr()} ${index + 1}',
-                      contact: [
-                        details.stopContacts.elementAtOrNull(index)?.name,
-                        details.stopContacts.elementAtOrNull(index)?.phone,
-                      ],
-                      address: address,
-                    ),
-                  _routePoint(
-                    marker: const RoutePointMarker.drop(),
-                    label: 'recent_drop'.tr(),
-                    contact: [details.receiverName, details.receiverPhone],
-                    address: details.dropAddress,
-                    time: details.dropTime,
-                    timeLabelKey: details.dropTimeLabelKey,
-                  ),
+                const SizedBox(height: 12),
+                TripSpecTiles(details: details),
+                if (details.fragile == true) ...[
+                  const SizedBox(height: 12),
+                  const _HandlingNote(),
                 ],
-              ),
-            ],
+                if (details.photoUrls.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _GoodsPhotos(urls: details.photoUrls),
+                ],
+              ],
+            ),
           ),
-          _Section(
-            title: 'order_details_goods'.tr(),
-            children: [
-              _Row(
-                'order_details_goods_type'.tr(),
-                _titleCase(details.goodsType),
-              ),
-              _Row(
-                'order_details_weight'.tr(),
-                details.weightKg == null
-                    ? null
-                    : 'vehicle_spec_weight'.tr(
-                        args: [_number(details.weightKg!)],
-                      ),
-              ),
-              _Row(
-                'order_details_fragile'.tr(),
-                details.fragile == null
-                    ? null
-                    : (details.fragile! ? 'yes' : 'no').tr(),
-              ),
-              if (details.photoUrls.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 64,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: details.photoUrls.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (_, index) => ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        ImageUrlResolver.resolve(details.photoUrls[index]),
-                        width: 64,
-                        height: 64,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(
-                          width: 64,
-                          height: 64,
-                          color: const Color(0xFFEDEDED),
-                          child: const Icon(Icons.image_not_supported_outlined),
+          const SizedBox(height: 14),
+          OrderFareCard(details: details),
+          if (details.destinationChanges.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            TripCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'destination_changes_title'.tr(),
+                    style: tripText(13, weight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final change in details.destinationChanges) ...[
+                    _Row(
+                      change.newAddress ?? '',
+                      change.charge == null ? '' : '+${_money(change.charge!)}',
+                    ),
+                    if (change.previousAddress != null)
+                      _Row(
+                        'destination_change_from'.tr(
+                          namedArgs: {'address': change.previousAddress!},
                         ),
+                        change.fareAmount == null
+                            ? ''
+                            : _money(change.fareAmount!),
+                        muted: true,
                       ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          if (details.destinationChanges.isNotEmpty)
-            _Section(
-              title: 'destination_changes_title'.tr(),
-              children: [
-                for (final change in details.destinationChanges) ...[
-                  _Row(
-                    change.newAddress ?? '',
-                    change.charge == null ? null : '+${_money(change.charge)}',
-                  ),
-                  if (change.previousAddress != null)
-                    _SubRow(
-                      'destination_change_from'.tr(
-                        namedArgs: {'address': change.previousAddress!},
-                      ),
-                      change.fareAmount == null
-                          ? ''
-                          : _money(change.fareAmount)!,
-                    ),
+                  ],
                 ],
-              ],
-            ),
-          _Section(
-            title: 'order_details_vehicle_driver'.tr(),
-            children: [
-              _Row(
-                'order_details_vehicle'.tr(),
-                _vehicleName(details.vehicleLabel),
               ),
-              _Row('order_details_number_plate'.tr(), details.registration),
-              _Row('driver_label'.tr(), details.driverName),
-              if (details.driverPhone != null)
-                _Row('order_details_driver_phone'.tr(), details.driverPhone),
-            ],
-          ),
-          if (details.apiFare.hasAny)
-            _ApiFareSection(fare: details.apiFare, total: details.total)
-          else if (details.estimateFare != null &&
-              details.estimateFare!.charges.isNotEmpty)
-            _EstimateFareSection(fare: details.estimateFare!)
-          else
-            _Section(
-              title: 'fare_breakdown'.tr(),
+            ),
+          ],
+          const SizedBox(height: 14),
+          TripCard(
+            child: Column(
               children: [
-                // Only the charges the server sent; no "₹0" placeholders.
-                for (final (label, amount) in [
-                  ('order_details_base_fare', details.baseFare),
-                  ('order_details_distance', details.distanceFare),
-                  ('order_details_loader', details.loaderCharge),
-                  ('order_details_insurance', details.insurance),
-                ])
-                  if (amount != null && amount != 0)
-                    _Row(label.tr(), _money(amount)),
-                if ((details.discount ?? 0) != 0)
+                _Row(
+                  'payment'.tr(),
+                  details.paymentMethod == null
+                      ? 'payment_pay_after_delivery'.tr()
+                      : _titleCase(details.paymentMethod!),
+                ),
+                if (details.paymentStatus != null)
                   _Row(
-                    'order_details_discount'.tr(),
-                    '− ${_money(details.discount)}',
+                    'order_details_payment_status'.tr(),
+                    _titleCase(details.paymentStatus!),
                   ),
-                const Divider(height: 20, color: Color(0xFFE5E7EB)),
-                _Row('total_fare'.tr(), _money(details.total), bold: true),
               ],
             ),
-          _Section(
-            title: 'payment'.tr(),
-            children: [
-              _Row(
-                'order_details_payment_method'.tr(),
-                details.paymentMethod == null
-                    ? 'payment_pay_after_delivery'.tr()
-                    : _titleCase(details.paymentMethod),
-              ),
-              if (details.paymentStatus != null)
-                _Row(
-                  'order_details_payment_status'.tr(),
-                  _titleCase(details.paymentStatus),
-                ),
-            ],
           ),
         ],
       ),
@@ -323,32 +244,28 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
               color: Colors.white,
               child: ScheduledBookingActions(order: widget.order!, trip: _trip),
             ),
-          Container(
-            decoration: movezoBottomSurfaceDecoration,
-            padding: const EdgeInsets.symmetric(
-              horizontal: MovezoLayout.pageHorizontalPadding,
-              vertical: 20,
-            ),
-            child: SafeArea(
-              top: false,
-              child: OutlinedButton.icon(
-                onPressed: () =>
-                    showShipmentHelpSheet(context, tripId: widget.tripId),
-                icon: const AppImageIcon(
-                  CommonImages.support_services,
-                  tint: false,
-                ),
-                label: Text('order_details_help'.tr()),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                  foregroundColor: colorsecondary,
-                  side: BorderSide(color: colorsecondary),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+          TripBottomBar(
+            child: Row(
+              children: [
+                Expanded(
+                  child: TripOutlinedButton(
+                    key: const ValueKey('order-details-help'),
+                    label: 'support_need_help'.tr(),
+                    onPressed: () =>
+                        showShipmentHelpSheet(context, tripId: widget.tripId),
                   ),
-                  textStyle: _style(16, FontWeight.w700),
                 ),
-              ),
+                if (widget.fromTracking) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TripGradientButton(
+                      key: const ValueKey('order-details-back-to-tracking'),
+                      label: 'trip_back_to_tracking'.tr(),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
@@ -357,275 +274,110 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   }
 }
 
-String? _money(double? value) {
-  if (value == null) return null;
-  return '₹${_number(value)}';
-}
+String _money(double value) => tripMoney(value);
 
-/// Fare rows from the trip API's `fareDetails`. Only rows the API sent are
-/// shown; tax shows its type and rate (e.g. "GST (18%)") with the CGST /
-/// SGST / IGST split underneath when provided.
-class _ApiFareSection extends StatelessWidget {
-  const _ApiFareSection({required this.fare, required this.total});
+String _titleCase(String value) => value
+    .replaceAll('_', ' ')
+    .split(' ')
+    .where((word) => word.isNotEmpty)
+    .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
+    .join(' ');
 
-  final TripFare fare;
-  final double? total;
+/// The orange "Handling Note: Fragile Items Included".
+class _HandlingNote extends StatelessWidget {
+  const _HandlingNote();
+
+  static const _color = Color(0xFFE8780F);
 
   @override
-  Widget build(BuildContext context) {
-    final taxName = fare.taxType ?? 'order_details_tax'.tr();
-    final taxLabel = fare.taxRatePercent == null
-        ? taxName
-        : '$taxName (${_number(fare.taxRatePercent!)}%)';
-    return _Section(
-      title: 'fare_breakdown'.tr(),
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('order-details-handling-note'),
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFDF3E7),
+      border: Border.all(color: const Color(0xFFF8E3CB)),
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: Row(
       children: [
-        if (fare.tripFareBesideStops != null)
-          _Row(
-            'order_details_trip_fare'.tr(),
-            _money(fare.tripFareBesideStops),
+        SvgPicture.asset(CommonImages.shipmentHandling, height: 15),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            'trip_handling_note'.tr(),
+            style: tripText(11, weight: FontWeight.w700, color: _color),
           ),
-        // Always listed, ₹0 when the stops are free.
-        _Row(
-          (fare.extraStopsCount ?? 0) > 0
-              ? '${'extra_stops_fee'.tr()} (${fare.extraStopsCount})'
-              : 'extra_stops_fee'.tr(),
-          _money(fare.extraStopsFee ?? 0),
         ),
-        if (fare.hasDestinationChangeCharge)
-          _Row(
-            'destination_change_charge'.tr(),
-            _money(fare.destinationChangeCharge),
-          ),
-        // Savings are already inside the total; this row only explains it.
-        if (fare.hasCoupon)
-          _Row(
-            fare.couponRowLabel(
-                  (code) => 'coupon_row'.tr(namedArgs: {'code': code}),
-                ) ??
-                'coupon_row_plain'.tr(),
-            '− ${_money(fare.couponAmount)}',
-          ),
-        if (fare.movezoFee != null)
-          _Row('order_details_movezo_fee'.tr(), _money(fare.movezoFee)),
-        if (fare.fareWithoutTax != null)
-          _Row(
-            'order_details_fare_without_tax'.tr(),
-            _money(fare.fareWithoutTax),
-          ),
-        if (fare.taxAmount != null) _Row(taxLabel, _money(fare.taxAmount)),
-        for (final (label, value) in [
-          ('CGST', fare.cgst),
-          ('SGST', fare.sgst),
-          ('IGST', fare.igst),
-        ])
-          if (value != null && value > 0) _SubRow(label, _money(value)!),
-        const Divider(height: 20, color: Color(0xFFE5E7EB)),
-        _Row('total_fare'.tr(), _money(total), bold: true),
-        if (fare.isEstimated)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              'order_details_fare_estimated'.tr(),
-              style: _style(12, FontWeight.w400, _mutedColor),
-            ),
-          ),
       ],
-    );
-  }
-}
-
-/// Fare rows from the booking's pricing estimate: every charge, the trip
-/// fare, each saving, then the net fare. The rows add up to the total.
-class _EstimateFareSection extends StatelessWidget {
-  const _EstimateFareSection({required this.fare});
-
-  final FareSummary fare;
-
-  @override
-  Widget build(BuildContext context) => _Section(
-    title: 'fare_breakdown'.tr(),
-    children: [
-      for (final line in fare.charges)
-        _Row(line.labelKey.tr(), _money(line.amount)),
-      const Divider(height: 20, color: Color(0xFFE5E7EB)),
-      _Row('fare_summary_trip_fare'.tr(), _money(fare.tripFare)),
-      for (final line in fare.savings)
-        _Row(line.labelKey.tr(), '− ${_money(line.amount)}'),
-      const Divider(height: 20, color: Color(0xFFE5E7EB)),
-      _Row('fare_summary_payable'.tr(), _money(fare.payable), bold: true),
-      Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Text(
-          'order_details_fare_estimated'.tr(),
-          style: _style(12, FontWeight.w400, _mutedColor),
-        ),
-      ),
-    ],
+    ),
   );
 }
 
-class _SubRow extends StatelessWidget {
-  const _SubRow(this.label, this.value);
+class _GoodsPhotos extends StatelessWidget {
+  const _GoodsPhotos({required this.urls});
+
+  final List<String> urls;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 64,
+    child: ListView.separated(
+      scrollDirection: Axis.horizontal,
+      itemCount: urls.length,
+      separatorBuilder: (_, _) => const SizedBox(width: 8),
+      itemBuilder: (_, index) => ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.network(
+          ImageUrlResolver.resolve(urls[index]),
+          width: 64,
+          height: 64,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => Container(
+            width: 64,
+            height: 64,
+            color: const Color(0xFFEDEDED),
+            child: const Icon(Icons.image_not_supported_outlined),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A label with its value at the end; long text on either side wraps.
+class _Row extends StatelessWidget {
+  const _Row(this.label, this.value, {this.muted = false});
 
   final String label;
   final String value;
+  final bool muted;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 12, top: 2, bottom: 2),
+    padding: const EdgeInsets.symmetric(vertical: 3),
     child: Row(
-      children: [
-        Text(label, style: _style(13, FontWeight.w400, _mutedColor)),
-        const Spacer(),
-        Text(value, style: _style(13, FontWeight.w400, _mutedColor)),
-      ],
-    ),
-  );
-}
-
-String _number(double value) => value == value.roundToDouble()
-    ? intl.NumberFormat.decimalPattern('en_IN').format(value.toInt())
-    : value.toStringAsFixed(2);
-
-/// Customer-facing category (e.g. "Two Wheeler") for an API class.
-String? _vehicleName(String? vehicleClass) =>
-    vehicleCategoryLabel(vehicleClass);
-
-String? _titleCase(String? value) {
-  if (value == null || value.isEmpty) return value;
-  return value
-      .replaceAll('_', ' ')
-      .split(' ')
-      .where((word) => word.isNotEmpty)
-      .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
-      .join(' ');
-}
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-    decoration: BoxDecoration(
-      color: const Color(0xFFE7EDFF),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Text(label, style: _style(12, FontWeight.w700, colorsecondary)),
-  );
-}
-
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.children});
-
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    margin: const EdgeInsets.only(bottom: 12),
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: colorWhite,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: _style(17, FontWeight.w700)),
-        const SizedBox(height: 12),
-        ...children,
+        Expanded(
+          child: Text(
+            label,
+            style: tripText(muted ? 10.5 : 12, color: tripMutedColor),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            value.localizeDigits(context),
+            textAlign: TextAlign.end,
+            style: tripText(
+              muted ? 10.5 : 12,
+              weight: muted ? FontWeight.w500 : FontWeight.w700,
+              color: muted ? tripMutedColor : tripTextColor,
+            ),
+          ),
+        ),
       ],
     ),
-  );
-}
-
-class _Row extends StatelessWidget {
-  const _Row(this.label, this.value, {this.bold = false});
-
-  final String label;
-  final String? value;
-  final bool bold;
-
-  @override
-  Widget build(BuildContext context) {
-    final labelText = Text(
-      label,
-      style: bold
-          ? _style(16, FontWeight.w700)
-          : _style(14, FontWeight.w400, _mutedColor),
-    );
-    final valueText = Text(
-      value ?? 'order_details_unavailable'.tr(),
-      textAlign: TextAlign.end,
-      style: _style(
-        bold ? 17 : 14,
-        bold ? FontWeight.w700 : FontWeight.w600,
-        value == null ? _mutedColor : _titleColor,
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      // Long text wraps instead of pushing off the card: a total keeps its
-      // amount at the end, other values get the room the label leaves.
-      child: LayoutBuilder(
-        builder: (context, constraints) => Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: bold
-              ? [
-                  Expanded(child: labelText),
-                  const SizedBox(width: 12),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: constraints.maxWidth * .5,
-                    ),
-                    child: valueText,
-                  ),
-                ]
-              : [
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: constraints.maxWidth * .55,
-                    ),
-                    child: labelText,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(child: valueText),
-                ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A route box titled with the contact ("Name · Mobile") under its
-/// Pickup / Drop label, or with the label alone when no contact is known.
-RouteTimelinePoint _routePoint({
-  required Widget marker,
-  required String label,
-  required String? address,
-  List<String?> contact = const [],
-  DateTime? time,
-  String? timeLabelKey,
-}) {
-  final who = contact.whereType<String>().join(' · ');
-  return RouteTimelinePoint(
-    marker: marker,
-    label: who.isEmpty ? null : label,
-    title: who.isEmpty ? label : who,
-    address: address ?? 'order_details_unavailable'.tr(),
-    caption: time == null
-        ? null
-        : [
-            if (timeLabelKey != null) timeLabelKey.tr(),
-            timeLabelKey == 'trip_time_scheduled'
-                ? DeliverySlots.describe(time)
-                : intl.DateFormat('d MMM, h:mm a').format(time),
-          ].join(' · '),
-    captionKey: ValueKey('order-details-time-$label'),
   );
 }

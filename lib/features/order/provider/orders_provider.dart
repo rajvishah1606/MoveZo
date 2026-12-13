@@ -6,6 +6,7 @@ import '../../../core/services/api_service.dart';
 import '../../../core/services/api_error_message.dart';
 import '../../livetracking/model/trip_stop.dart';
 import '../model/trip_fare.dart';
+import '../rebook/open_search_check.dart';
 import 'package:movezo/core/utils/name_format.dart';
 import 'package:movezo/core/utils/vehicle_category.dart';
 
@@ -108,6 +109,86 @@ class ShipmentOrder {
     return slot.add(const Duration(hours: 2)).isAfter(DateTime.now());
   }
 
+  /// The booking (load) this order came from, when the server names it.
+  String? get loadId {
+    final load = raw['load'];
+    final text = '${raw['loadId'] ?? (load is Map ? load['id'] : null) ?? ''}'
+        .trim();
+    return text.isEmpty ? null : text;
+  }
+
+  /// The driver has recorded the payment.
+  bool get isPaid {
+    final payment = raw['payment'];
+    final value =
+        raw['paymentStatus'] ?? (payment is Map ? payment['status'] : null);
+    return const {'paid', 'collected'}.contains('$value'.toLowerCase());
+  }
+
+  /// A trip the server still lists as queued although no driver took it for a
+  /// day: it is not running, so it must not show as "Finding Driver".
+  bool get isAbandoned {
+    final booked = time;
+    return status == OrderStatus.inTransit &&
+        tripId != null &&
+        !hasDriver &&
+        scheduledAt == null &&
+        _bookedStatuses.contains(rawStatus.toLowerCase()) &&
+        booked != null &&
+        DateTime.now().difference(booked) > const Duration(days: 1);
+  }
+
+  /// A booking still looking for a driver: it has no trip yet, and Track
+  /// Order opens Finding Driver.
+  bool get isSearching => tripId == null && rawStatus == 'searching_driver';
+
+  /// A booking that is still searching, read from its load. (A load's `id`
+  /// is not a trip id, so [ShipmentOrder.fromJson] cannot be used.)
+  factory ShipmentOrder.fromOpenSearch(OpenDriverSearch search) {
+    final raw = {...search.booking, ...search.load, 'loadId': search.loadId}
+      ..remove('estimate')
+      ..remove('id');
+    final vehicleClass = _text(
+      _first([search.load['vehicleClass'], search.booking['vehicleClass']]),
+    );
+    final quotes = _map(search.booking['estimate'])['vehicles'];
+    final total = [
+      if (quotes is List)
+        for (final quote in quotes)
+          if (_map(quote)['vehicleClass'] == vehicleClass)
+            _asDouble(_map(quote)['total']),
+    ].firstOrNull;
+    final time = _first([search.booking['bookedAt'], search.load['createdAt']]);
+    final pickup = _locationText(
+      _first([search.load['pickup'], search.booking['pickup']]),
+    );
+    final drop = _locationText(
+      _first([search.load['drop'], search.booking['drop']]),
+    );
+    return ShipmentOrder(
+      id: orderReferenceIn(search.load) ?? '',
+      driverName: 'Driver pending',
+      driverAvatar: '',
+      rating: 0,
+      totalTrips: 0,
+      hasDriver: false,
+      vehicleInfoKey: vehicleCategoryLabel(vehicleClass) ?? '',
+      vehicleClass: vehicleClass,
+      status: OrderStatus.inTransit,
+      rawStatus: 'searching_driver',
+      pickupLocationKey: pickup.isEmpty ? 'Pickup unavailable' : pickup,
+      dropoffLocationKey: drop.isEmpty ? 'Drop unavailable' : drop,
+      stopLocations: _stopTexts(
+        search.load['stops'] ?? search.booking['stops'],
+      ),
+      timestamp: _formatTimestamp(time),
+      time: _dateTime(time),
+      price: total == null ? null : '₹${_money(total)}',
+      step: 1,
+      raw: raw,
+    );
+  }
+
   factory ShipmentOrder.fromJson(
     Map<String, dynamic> json, {
     bool isActive = false,
@@ -126,7 +207,11 @@ class ShipmentOrder {
     final route = _firstMap([data['route'], data['routeDetails']]);
     final pricing = _firstMap([data['pricing'], data['fare'], data['payment']]);
     final progressData = _firstMap([data['progress'], data['tripProgress']]);
-    final tripId = _asInt(_first([data['tripId'], data['id'], data['_id']]));
+    // A scheduled booking without a trip is listed with its load's id.
+    final isLoad = _text(data['orderType']).toLowerCase().contains('load');
+    final tripId = isLoad
+        ? _asInt(data['tripId'])
+        : _asInt(_first([data['tripId'], data['id'], data['_id']]));
     final backendStatus = _text(
       _first([data['uiStatus'], data['status'], data['tripStatus']]),
     ).toLowerCase();
@@ -336,7 +421,12 @@ class ShipmentOrder {
   }
 
   /// Backend statuses before a driver is assigned (tracker: Booked).
-  static const _bookedStatuses = {'booked', 'scheduled', 'searching_driver'};
+  static const _bookedStatuses = {
+    'booked',
+    'queued',
+    'scheduled',
+    'searching_driver',
+  };
 
   /// Driver assigned, not yet picked up (tracker: Assigned).
   static const assignedStatuses = {
@@ -546,14 +636,57 @@ class OrdersProvider extends ChangeNotifier {
   /// entry that still has a driver on the way.
   ShipmentOrder? get activeOrder =>
       // A trip the API still returns as active but that has finished
-      // (delivered / cancelled) is not shown as running.
-      (_activeOrder?.status == OrderStatus.inTransit ? _activeOrder : null) ??
+      // (delivered / cancelled), or that no driver took, is not running.
+      (_activeOrder?.status == OrderStatus.inTransit &&
+              !_activeOrder!.isAbandoned
+          ? _activeOrder
+          : null) ??
       _history
           .where(
             (order) => order.status == OrderStatus.inTransit && order.hasDriver,
           )
           .firstOrNull;
   List<ShipmentOrder> get history => List.unmodifiable(_history);
+
+  OpenDriverSearch? _openSearch;
+
+  /// This phone's booking that is still looking for a driver, until a trip
+  /// with a driver exists for it.
+  OpenDriverSearch? get openSearch {
+    final search = _openSearch;
+    if (search == null) return null;
+    return tripForLoad(search.loadId)?.hasDriver ?? false ? null : search;
+  }
+
+  ShipmentOrder? get openSearchOrder {
+    final search = openSearch;
+    return search == null ? null : ShipmentOrder.fromOpenSearch(search);
+  }
+
+  /// The trip made from booking [loadId], once the server lists one.
+  ShipmentOrder? tripForLoad(String loadId) => ordersHistory
+      .where((order) => order.loadId == loadId && order.tripId != null)
+      .firstOrNull;
+
+  /// Running orders: the booking still searching, then the trips on the way.
+  List<ShipmentOrder> get activeOrders {
+    final search = openSearchOrder;
+    return [
+      ?search,
+      for (final order in ordersHistory)
+        if (order.status == OrderStatus.inTransit &&
+            !order.isUpcoming &&
+            !order.isAbandoned &&
+            (search == null || order.loadId != search.loadId))
+          order,
+    ];
+  }
+
+  /// Delivered and cancelled orders, newest first.
+  List<ShipmentOrder> get pastOrders => [
+    for (final order in ordersHistory)
+      if (order.status != OrderStatus.inTransit) order,
+  ];
 
   /// Scheduled jobs not started yet, soonest first.
   List<ShipmentOrder> get upcomingOrders =>
@@ -621,6 +754,7 @@ class OrdersProvider extends ChangeNotifier {
       ).catchError((Object error) {
         historyError = _readableError(error);
       }),
+      _loadOpenSearch(),
     ]);
     _errorMessage = historyError ?? activeError;
     _isLoading = false;
@@ -725,6 +859,10 @@ class OrdersProvider extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  Future<void> _loadOpenSearch() async {
+    _openSearch = await openDriverSearch(apiService: _apiService);
   }
 
   Future<void> _loadActive() async {

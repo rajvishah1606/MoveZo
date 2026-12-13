@@ -12,7 +12,12 @@ class PricingEstimateResponse {
     required this.vehicles,
     this.validUntil,
     this.promoCode = '',
+    this.raw = const {},
   });
+
+  /// The response body this was read from, so an open booking can be shown
+  /// again after the app was closed.
+  final Map<String, dynamic> raw;
 
   /// The promo code the backend applied to this estimate (`data.promoCode`),
   /// empty when none.
@@ -45,6 +50,7 @@ class PricingEstimateResponse {
           .toList(growable: false),
       validUntil: DateTime.tryParse(_string(data['validUntil'])),
       promoCode: _promoCodeOf(data['promoCode']),
+      raw: data,
     );
   }
 
@@ -68,6 +74,7 @@ class PricingEstimateResponse {
         vehicles: vehicles,
         validUntil: validUntil,
         promoCode: promoCode,
+        raw: raw,
       );
 }
 
@@ -369,16 +376,22 @@ class FareDiscounts {
     required this.smartReturn,
     required this.capacityShare,
     required this.ecoDelivery,
+    this.scheduled = 0,
   });
 
   final double smartReturn;
   final double capacityShare;
   final double ecoDelivery;
 
+  /// What a scheduled pickup saves against an instant one. The base fare of
+  /// the quote already has it taken off.
+  final double scheduled;
+
   factory FareDiscounts.fromJson(Map<String, dynamic> json) => FareDiscounts(
     smartReturn: _double(json['smartReturn']),
     capacityShare: _double(json['capacityShare']),
     ecoDelivery: _double(json['ecoDelivery']),
+    scheduled: _double(json['scheduled']),
   );
 }
 

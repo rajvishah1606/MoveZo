@@ -8,17 +8,19 @@ import '../../dashboard/provider/dashboard_provider.dart';
 import '../../order/order_navigation.dart';
 import '../../order/provider/orders_provider.dart';
 import '../../order/widgets/active_tracking_card.dart';
+import '../../order/widgets/trip_order_card.dart';
 import 'home_trip_otp_row.dart';
 
 /// Home "Active Orders": the customer's current trip from
-/// [OrdersProvider.activeOrder], shown with the same card as My Orders.
+/// [OrdersProvider.activeOrder], else the booking still looking for a driver.
 /// Renders nothing when there is no active order.
 class HomeActiveOrderSection extends StatelessWidget {
   const HomeActiveOrderSection({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final order = context.watch<OrdersProvider>().activeOrder;
+    final orders = context.watch<OrdersProvider>();
+    final order = orders.activeOrder ?? orders.openSearchOrder;
     // A scheduled job still ahead of its slot is shown as Upcoming instead.
     if (order == null || order.isUpcoming) return const SizedBox.shrink();
 
@@ -70,12 +72,19 @@ class HomeActiveOrderSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        ActiveTrackingCard(
-          order: order,
-          compact: true,
-          footer: HomeTripOtpRow(order: order),
-          onTap: () => openShipmentOrder(context, order),
-        ),
+        if (order.isSearching)
+          TripOrderCard(
+            order: order,
+            onOpen: () => openShipmentOrder(context, order),
+          )
+        else
+          ActiveTrackingCard(
+            order: order,
+            compact: true,
+            showProgress: false,
+            footer: HomeTripOtpRow(order: order),
+            onTap: () => openShipmentOrder(context, order),
+          ),
         const SizedBox(height: 20),
       ],
     );

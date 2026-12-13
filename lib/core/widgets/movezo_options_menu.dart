@@ -1,78 +1,81 @@
 import 'package:flutter/material.dart';
 
+import '../constants/common_app_bar.dart';
 import '../constants/common_font.dart';
-import 'movezo_bottom_sheet.dart';
 
 /// One row of a three-dot options menu.
 class MovezoMenuItem {
   const MovezoMenuItem({
-    required this.icon,
     required this.label,
     required this.onTap,
     this.destructive = false,
+    this.key,
   });
 
-  final IconData icon;
   final String label;
   final VoidCallback onTap;
 
   /// Red text, e.g. "Cancel shipment".
   final bool destructive;
+  final Key? key;
 }
 
-const _rowText = Color(0xFF1F1F1F);
-const _destructiveText = Color(0xFFD92D20);
+/// The app bar's "..." button with its small white menu card below it (Figma
+/// iPhone 17 - 167 and 168).
+class MovezoMoreButton extends StatelessWidget {
+  const MovezoMoreButton({required this.items, super.key});
 
-/// Bottom-sheet list behind a screen's three-dot button (P-10). The sheet
-/// closes before the tapped item's action runs.
-Future<void> showMovezoOptionsMenu(
-  BuildContext context, {
-  required List<MovezoMenuItem> items,
-}) => showMovezoModalBottomSheet<void>(
-  context: context,
-  builder: (sheetContext) => SafeArea(
-    top: false,
-    // Rows paint their tap ripple on this transparent Material, not hidden
-    // under the sheet's coloured box.
-    child: Material(
-      type: MaterialType.transparency,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 36,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFDADADA),
-                borderRadius: BorderRadius.circular(2),
+  /// Read when the menu opens, so it always matches the booking's state.
+  final List<MovezoMenuItem> Function() items;
+
+  Future<void> _open(BuildContext context) async {
+    final button = context.findRenderObject()! as RenderBox;
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final below = button.localToGlobal(
+      Offset(0, button.size.height + 8),
+      ancestor: overlay,
+    );
+    final picked = await showMenu<MovezoMenuItem>(
+      context: context,
+      position: RelativeRect.fromRect(
+        below & button.size,
+        Offset.zero & overlay.size,
+      ),
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      elevation: 6,
+      shadowColor: const Color(0x40000000),
+      menuPadding: const EdgeInsets.symmetric(vertical: 6),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      items: [
+        for (final item in items())
+          PopupMenuItem(
+            key: item.key,
+            value: item,
+            height: 38,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              item.label,
+              style: TextStyle(
+                fontFamily: Fonts.fontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: item.destructive
+                    ? const Color(0xFFD92D20)
+                    : const Color(0xFF1F1F1F),
               ),
             ),
-            for (final item in items)
-              ListTile(
-                leading: Icon(
-                  item.icon,
-                  color: item.destructive ? _destructiveText : _rowText,
-                ),
-                title: Text(
-                  item.label,
-                  style: TextStyle(
-                    fontFamily: Fonts.fontFamily,
-                    fontSize: Fonts.sizeRegular,
-                    fontWeight: FontWeight.w500,
-                    color: item.destructive ? _destructiveText : _rowText,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  item.onTap();
-                },
-              ),
-          ],
-        ),
-      ),
-    ),
-  ),
-);
+          ),
+      ],
+    );
+    picked?.onTap();
+  }
+
+  @override
+  Widget build(BuildContext context) => CommonAppBarButton.iconData(
+    iconData: Icons.more_horiz,
+    tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+    onTap: () => _open(context),
+  );
+}

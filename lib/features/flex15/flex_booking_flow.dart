@@ -7,7 +7,6 @@ import '../../routes/app_navigator.dart';
 import '../fare estimation/model/pricing_estimate_request.dart';
 import '../finding_driver/provider/finding_driver_provider.dart';
 import '../order/rebook/booking_memory.dart';
-import '../home/provider/home_provider.dart';
 import '../referral/screens/refer_earn_screen.dart';
 import 'provider/flex_booking_provider.dart';
 import 'screens/flex_status_screen.dart';
@@ -25,6 +24,8 @@ Future<void> runFlexBooking(
   List<XFile> files = const [],
   String? receiverName,
   String? receiverPhone,
+  String? senderName,
+  String? senderPhone,
 }) async {
   final flex = FlexBookingProvider();
   final messenger = ScaffoldMessenger.of(context);
@@ -120,8 +121,8 @@ Future<void> runFlexBooking(
       vehicleName: vehicleName,
       receiverName: receiverName,
       receiverPhone: receiverPhone,
-      senderName: context.read<HomeProvider>().pickupContactName,
-      senderPhone: context.read<HomeProvider>().pickupContactPhone,
+      senderName: senderName,
+      senderPhone: senderPhone,
     );
     if (!await tracking.connect()) {
       if (context.mounted) {

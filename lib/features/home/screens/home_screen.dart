@@ -13,7 +13,7 @@ import '../../profile/provider/profile_provider.dart';
 import '../widgets/top_identity_header.dart';
 import '../widgets/promo_banner_card.dart';
 import '../widgets/route_selector_card.dart';
-import '../widgets/services_grid_matrix.dart';
+// import '../widgets/services_grid_matrix.dart';
 import '../widgets/home_active_order_section.dart';
 import '../widgets/secondary_promo_banner_box.dart';
 
@@ -111,9 +111,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               // const SizedBox(height: 24),
               // _buildSectionTitle("other_services".tr()),
               // SizedBox(height: 12),
-              ServicesGridMatrix(),
-              const SizedBox(height: 20),
-              // Below Other Services; renders nothing without a running trip.
+              // Other Services is hidden for now.
+              // ServicesGridMatrix(),
+              // const SizedBox(height: 20),
+              // Renders nothing without a running trip.
               const HomeUpcomingOrderSection(),
               const HomeActiveOrderSection(),
               SecondaryPromoBannerBox(),

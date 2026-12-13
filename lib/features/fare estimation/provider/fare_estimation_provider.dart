@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/services/shared_preferences.dart';
 import '../model/goods_type_model.dart';
 import '../model/pricing_estimate_request.dart';
 import '../model/pricing_estimate_response.dart';
@@ -287,11 +288,18 @@ class FareEstimationProvider extends ChangeNotifier {
       _goodsTypes
         ..clear()
         ..addAll(items);
-      // Nothing is preselected: the customer says what they are sending.
-      final chosen = _selectedGoodsType?.value;
+      // The last booking's goods type stays chosen until the customer changes
+      // it; the very first time nothing is preselected.
+      final saved = _selectedGoodsType == null
+          ? await AppPreferences.getLastGoodsType()
+          : null;
+      final chosen = _selectedGoodsType?.value ?? saved?.firstOrNull;
       _selectedGoodsType = items
           .where((item) => item.value == chosen)
           .firstOrNull;
+      if (saved != null && (_selectedGoodsType?.isOther ?? false)) {
+        _otherGoodsText = saved.elementAtOrNull(1) ?? '';
+      }
       return true;
     } catch (error) {
       _goodsTypesError = error is ApiException
@@ -481,6 +489,12 @@ class FareEstimationProvider extends ChangeNotifier {
   void setGoodsType(GoodsTypeModel type, {String otherText = ''}) {
     _selectedGoodsType = type;
     _otherGoodsText = type.isOther ? otherText.trim() : '';
+    unawaited(
+      AppPreferences.setLastGoodsType([
+        type.value,
+        if (_otherGoodsText.isNotEmpty) _otherGoodsText,
+      ]),
+    );
     notifyListeners();
   }
 

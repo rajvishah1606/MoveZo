@@ -68,7 +68,8 @@ class VehicleInfoButton extends StatelessWidget {
       padding: const EdgeInsets.only(left: 5),
       child: MovezoInfoButton.custom(
         size: 12,
-        semanticLabel: spec.nameKey.tr(),
+        semanticLabel: (VehicleSpec.nameKeyFor(vehicleClass) ?? spec.nameKey)
+            .tr(),
         onTap: () {
           showVehicleInfoSheet(context, vehicleClass, spec, imageUrl: imageUrl);
         },
@@ -180,14 +181,19 @@ class _VehicleInfoSheet extends StatelessWidget {
                               asset: imageUrl.trim().isEmpty
                                   ? vehicleSheetAsset(vehicleClass)
                                   : null,
-                              title: spec.nameKey.tr(),
+                              title:
+                                  (VehicleSpec.nameKeyFor(vehicleClass) ??
+                                          spec.nameKey)
+                                      .tr(),
                               widthLabel: '$w $_unit'.localizeDigits(context),
                               heightLabel: '$h $_unit'.localizeDigits(context),
                               boxRatio: spec.widthCm / spec.heightCm,
                             ),
                             const SizedBox(height: 22),
                             Text(
-                              spec.nameKey.tr(),
+                              (VehicleSpec.nameKeyFor(vehicleClass) ??
+                                      spec.nameKey)
+                                  .tr(),
                               textAlign: TextAlign.center,
                               style: _style(30, FontWeight.w700),
                             ),

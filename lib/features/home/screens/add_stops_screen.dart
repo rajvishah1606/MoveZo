@@ -1,6 +1,7 @@
 import 'package:movezo/core/constants/common_images.dart';
 import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'dart:ui' as ui;
+import '../../../core/widgets/route_point_marker.dart';
 import '../../../core/widgets/movezo_info_button.dart';
 import '../../../core/widgets/movezo_details_input_field.dart';
 import '../../../core/constants/common_font.dart';
@@ -562,7 +563,7 @@ class _PickupTile extends StatelessWidget {
           width: 28,
           child: Column(
             children: [
-              Icon(Icons.circle, color: Color(0xFF25B46B), size: 11),
+              RoutePointMarker.pickup(size: 11),
               SizedBox(height: 3),
               SizedBox(
                 height: 30,

@@ -70,6 +70,21 @@ class VehicleSpec {
     heightCm: 210,
   );
 
+  /// The name shown for [vehicleClass]. Classes that share a spec row but are
+  /// different vehicles (bike, scooter, EV) get their own, so a list never
+  /// shows "2 Wheeler" three times. Null for an unknown class.
+  static String? nameKeyFor(String vehicleClass) {
+    final value = vehicleClass.trim().toLowerCase();
+    return switch (value) {
+      'two_wheeler_petrol' => 'vehicle_name_bike',
+      'two_wheeler_scooter' => 'vehicle_name_scooter',
+      'two_wheeler_ev' => 'vehicle_name_bike_ev',
+      'three_wheeler_ev' => 'vehicle_name_three_wheeler_ev',
+      'three_wheeler_cargo' => 'vehicle_name_three_wheeler_cargo',
+      _ => forClass(value)?.nameKey,
+    };
+  }
+
   /// Spec for an API vehicle class, or null when the Vehicle Specs tab has
   /// no row for it.
   static VehicleSpec? forClass(String vehicleClass) {

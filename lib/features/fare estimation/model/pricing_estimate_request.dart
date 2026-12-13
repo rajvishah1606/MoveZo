@@ -146,13 +146,23 @@ class PricingEstimateRequest {
         : (weightKg <= 5 ? 'small' : 'medium'),
   );
 
-  /// The same request with a new pickup and/or drop and the matching route
-  /// [distanceKm], for re-pricing an edited trip.
+  /// The same request with a new pickup, drop or stops (and receiver) and the
+  /// matching route [distanceKm], for re-pricing an edited trip.
   PricingEstimateRequest withRoute({
     PricingPoint? pickup,
     PricingPoint? drop,
+    List<PricingPoint>? stops,
+    String? receiverName,
+    String? receiverPhone,
     required double distanceKm,
-  }) => _copy(pickup: pickup, drop: drop, distanceKm: distanceKm);
+  }) => _copy(
+    pickup: pickup,
+    drop: drop,
+    stops: stops,
+    receiverName: receiverName,
+    receiverPhone: receiverPhone,
+    distanceKm: distanceKm,
+  );
 
   PricingEstimateRequest _copy({
     bool? isFlex,
@@ -160,6 +170,9 @@ class PricingEstimateRequest {
     String? parcelSize,
     PricingPoint? pickup,
     PricingPoint? drop,
+    List<PricingPoint>? stops,
+    String? receiverName,
+    String? receiverPhone,
     double? distanceKm,
   }) => PricingEstimateRequest(
     vehicleClass: vehicleClass,
@@ -179,11 +192,11 @@ class PricingEstimateRequest {
     termsAccepted: termsAccepted,
     toll: toll,
     flexibleReturn: flexibleReturn,
-    receiverName: receiverName,
-    receiverPhone: receiverPhone,
+    receiverName: receiverName ?? this.receiverName,
+    receiverPhone: receiverPhone ?? this.receiverPhone,
     note: note,
     type: type,
-    stops: stops,
+    stops: stops ?? this.stops,
     isFlex: isFlex ?? this.isFlex,
     promoCode: promoCode ?? this.promoCode,
     parcelSize: parcelSize ?? this.parcelSize,

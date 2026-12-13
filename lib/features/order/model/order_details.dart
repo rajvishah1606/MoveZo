@@ -26,6 +26,7 @@ class OrderDetails {
     this.goodsType,
     this.weightKg,
     this.fragile,
+    this.loaderCount,
     this.photoUrls = const [],
     this.senderName,
     this.senderPhone,
@@ -69,6 +70,9 @@ class OrderDetails {
   final String? goodsType;
   final double? weightKg;
   final bool? fragile;
+
+  /// Loaders booked; 0 when none were asked for.
+  final int? loaderCount;
   final List<String> photoUrls;
 
   /// Pickup contact: `contacts.pickup` from the trip API, else the sender
@@ -230,6 +234,11 @@ class OrderDetails {
         root['fragileItems'],
         estimate?.shipment.fragileItems,
       ]),
+      loaderCount: _number([
+        shipment['loaderCount'],
+        root['loaderCount'],
+        estimate?.options.loaderCount,
+      ])?.toInt(),
       photoUrls: [
         ...{
           ..._strings(shipment['mediaUrls']),
@@ -244,6 +253,8 @@ class OrderDetails {
         receiver['fullName'],
         receiver['name'],
         root['receiverName'],
+        // A load keeps them with its goods.
+        shipment['receiverName'],
         drop['contactName'],
         bookingReceiverName,
       ]),
@@ -252,6 +263,7 @@ class OrderDetails {
         receiver['phone'],
         receiver['phoneNumber'],
         root['receiverPhone'],
+        shipment['receiverPhone'],
         drop['contactPhone'],
         bookingReceiverPhone,
       ]),
@@ -291,9 +303,11 @@ class OrderDetails {
         pricing['totalAmount'],
         pricing['total'],
         pricing['payableAmount'],
+        pricing['amount'],
         root['totalAmount'],
         root['amount'],
         quote?.total,
+        root['estimatedFareAmount'],
       ]),
       paymentMethod: _text([payment['method'], root['paymentMethod']]),
       paymentStatus: _text([

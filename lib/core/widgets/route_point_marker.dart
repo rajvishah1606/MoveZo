@@ -8,20 +8,29 @@ import 'package:flutter/material.dart';
 /// [size] is the square the dot is centred in (so rows and dashed connectors
 /// keep their alignment); the dot itself is [dotSize].
 class RoutePointMarker extends StatelessWidget {
-  const RoutePointMarker.pickup({this.size = 24, this.dotSize = 10, super.key})
-    : color = pickupColor,
-      stopNumber = null;
+  const RoutePointMarker.pickup({
+    this.size = 24,
+    this.dotSize = defaultDotSize,
+    super.key,
+  }) : color = pickupColor,
+       stopNumber = null;
 
-  const RoutePointMarker.drop({this.size = 24, this.dotSize = 10, super.key})
-    : color = dropColor,
-      stopNumber = null;
+  const RoutePointMarker.drop({
+    this.size = 24,
+    this.dotSize = defaultDotSize,
+    super.key,
+  }) : color = dropColor,
+       stopNumber = null;
 
   const RoutePointMarker.stop(
     int this.stopNumber, {
     this.size = 24,
-    this.dotSize = 10,
+    this.dotSize = defaultDotSize,
     super.key,
   }) : color = stopColor;
+
+  /// The one dot size of every route in the app.
+  static const double defaultDotSize = 8;
 
   static const pickupColor = Color(0xFF1648FF);
   static const dropColor = Color(0xFFEF4444);

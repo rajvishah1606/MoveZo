@@ -7,11 +7,12 @@ import '../../../core/constants/layout_constants.dart';
 import '../../../core/widgets/movezo_bottom_sheet.dart';
 import '../services/invoice_share.dart';
 
-/// Shown once the invoice PDF is saved: View it in the app, or Share it
-/// straight from here.
+/// Shown once a PDF is saved ([title], the invoice by default): View it in the
+/// app when [onView] is given, or Share it straight from here.
 Future<void> showInvoiceReadySheet(
   BuildContext context, {
-  required VoidCallback onView,
+  String? title,
+  VoidCallback? onView,
   required Future<void> Function(Rect? origin) onShare,
 }) {
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
@@ -32,32 +33,34 @@ Future<void> showInvoiceReadySheet(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'invoice_saved'.tr(),
+              title ?? 'invoice_saved'.tr(),
               textAlign: TextAlign.center,
               style: Fonts.bold(),
             ),
             const SizedBox(height: 16),
             Row(
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    key: const ValueKey('invoice-ready-view'),
-                    onPressed: () {
-                      Navigator.pop(sheetContext);
-                      onView();
-                    },
-                    icon: const Icon(Icons.visibility_outlined, size: 18),
-                    label: Text('invoice_view'.tr()),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: minimumSize,
-                      foregroundColor: colorsecondary,
-                      side: BorderSide(color: colorsecondary),
-                      shape: shape,
-                      textStyle: Fonts.bold(),
+                if (onView != null) ...[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('invoice-ready-view'),
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        onView();
+                      },
+                      icon: const Icon(Icons.visibility_outlined, size: 18),
+                      label: Text('invoice_view'.tr()),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: minimumSize,
+                        foregroundColor: colorsecondary,
+                        side: BorderSide(color: colorsecondary),
+                        shape: shape,
+                        textStyle: Fonts.bold(),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
+                  const SizedBox(width: 12),
+                ],
                 Expanded(
                   child: Builder(
                     builder: (buttonContext) => FilledButton.icon(

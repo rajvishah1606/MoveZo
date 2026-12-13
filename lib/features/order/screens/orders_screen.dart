@@ -1,18 +1,23 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:easy_localization/easy_localization.dart';
+
 import '../../../core/constants/color_constant.dart';
-import '../../../core/constants/common_font.dart';
 import '../../../core/constants/layout_constants.dart';
+import '../../../core/utlis/localization_extension.dart';
+import '../../dashboard/provider/dashboard_provider.dart';
+import '../../finding_driver/provider/finding_driver_provider.dart';
+import '../../finding_driver/widgets/trip_cards.dart';
+import '../../profile/provider/profile_provider.dart';
 import '../order_navigation.dart';
 import '../provider/orders_provider.dart';
-import '../widgets/active_tracking_card.dart';
-import '../widgets/completed_invoice_card.dart';
-import '../../dashboard/provider/dashboard_provider.dart';
-import 'order_details_screen.dart';
-import '../../../routes/app_navigator.dart';
-import '../../profile/provider/profile_provider.dart';
+import '../widgets/trip_order_card.dart';
 
+enum OrdersTab { active, scheduled }
+
+/// My Orders (cards from Figma iPhone 17 - 175) under two tabs: Active
+/// (searching or on the way, with past orders below) and Scheduled (booked for
+/// a later slot).
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
 
@@ -22,355 +27,339 @@ class OrdersScreen extends StatefulWidget {
 
 class _OrdersScreenState extends State<OrdersScreen> {
   final ScrollController _scrollController = ScrollController();
-  _OrdersTab _tab = _OrdersTab.active;
+
+  /// Null until the customer picks a tab: the first one with orders shows.
+  OrdersTab? _tab;
 
   DashboardProvider? _dashboard;
+  FindingDriverProvider? _booking;
 
-  /// A scheduled job was just booked: open on Upcoming.
-  void _openUpcomingIfRequested() {
-    final dashboard = _dashboard;
-    if (dashboard == null || !dashboard.upcomingRequested) return;
-    dashboard.takeUpcomingRequest();
-    if (mounted) setState(() => _tab = _OrdersTab.upcoming);
-    context.read<OrdersProvider>().loadOrders(refresh: true);
-  }
+  /// The live booking the list was last loaded for.
+  (String?, int?, CustomerBookingStage)? _bookingState;
+
+  /// The order being opened, so a second tap does nothing.
+  bool _isOpening = false;
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_loadMoreIfNeeded);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _dashboard = context.read<DashboardProvider>()
         ..addListener(_openUpcomingIfRequested);
+      _booking = context.read<FindingDriverProvider>()
+        ..addListener(_reloadOnBookingChange);
+      _bookingState = _stateOf(_booking!);
       _openUpcomingIfRequested();
       context.read<OrdersProvider>().loadOrders();
-      // GST Invoice labels depend on the customer's verified GSTIN.
+      // A pickup without a sender shows the customer's own name and mobile.
       ProfileProvider.ensureLoaded(context);
     });
-  }
-
-  void _loadMoreIfNeeded() {
-    if (!_scrollController.hasClients) return;
-    if (_scrollController.position.extentAfter < 300) {
-      context.read<OrdersProvider>().loadMoreHistory();
-    }
   }
 
   @override
   void dispose() {
     _dashboard?.removeListener(_openUpcomingIfRequested);
+    _booking?.removeListener(_reloadOnBookingChange);
     _scrollController
       ..removeListener(_loadMoreIfNeeded)
       ..dispose();
     super.dispose();
   }
 
+  static (String?, int?, CustomerBookingStage) _stateOf(
+    FindingDriverProvider booking,
+  ) => (booking.loadId, booking.tripId, booking.bookingStage);
+
+  /// A driver accepted, or the booking moved on or ended: list it as it is.
+  void _reloadOnBookingChange() {
+    final booking = _booking;
+    if (booking == null || !mounted) return;
+    final state = _stateOf(booking);
+    if (state == _bookingState) return;
+    _bookingState = state;
+    context.read<OrdersProvider>().loadOrders(refresh: true);
+  }
+
+  /// A scheduled job was just booked: show the Scheduled tab.
+  Future<void> _openUpcomingIfRequested() async {
+    final dashboard = _dashboard;
+    if (dashboard == null || !dashboard.upcomingRequested) return;
+    dashboard.takeUpcomingRequest();
+    if (mounted) _select(OrdersTab.scheduled);
+    await context.read<OrdersProvider>().loadOrders(refresh: true);
+  }
+
+  void _select(OrdersTab tab) {
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    setState(() => _tab = tab);
+  }
+
+  void _loadMoreIfNeeded() {
+    if (_scrollController.hasClients &&
+        _scrollController.position.extentAfter < 300) {
+      context.read<OrdersProvider>().loadMoreHistory();
+    }
+  }
+
+  Future<void> _open(ShipmentOrder order) async {
+    if (_isOpening) return;
+    setState(() => _isOpening = true);
+    try {
+      await openShipmentOrder(context, order);
+    } finally {
+      if (mounted) setState(() => _isOpening = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final ordersState = context.watch<OrdersProvider>();
-
+    final orders = context.watch<OrdersProvider>();
     return Scaffold(
       backgroundColor: colorbackground,
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 24),
-            _buildStickyHeadlineSection(),
-            const SizedBox(height: 16),
-            Expanded(child: _buildOrdersList(ordersState)),
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: () => orders.loadOrders(refresh: true),
+          child: Stack(
+            children: [
+              _list(orders),
+              if (_isOpening)
+                const Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: LinearProgressIndicator(minHeight: 2),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _list(OrdersProvider orders) {
+    final active = orders.activeOrders;
+    final scheduled = orders.upcomingOrders;
+    final past = orders.pastOrders;
+    final nothingLoaded = active.isEmpty && scheduled.isEmpty && past.isEmpty;
+    final tab =
+        _tab ??
+        (active.isEmpty && past.isEmpty && scheduled.isNotEmpty
+            ? OrdersTab.scheduled
+            : OrdersTab.active);
+    final isActiveTab = tab == OrdersTab.active;
+    final first = isActiveTab ? active : scheduled;
+    final below = isActiveTab ? past : const <ShipmentOrder>[];
+    return CustomScrollView(
+      key: const ValueKey('orders-panel'),
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
+      slivers: [
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _TabsHeader(
+            selected: tab,
+            counts: {
+              OrdersTab.active: active.length,
+              OrdersTab.scheduled: scheduled.length,
+            },
+            onChanged: _select,
+          ),
+        ),
+        if (first.isEmpty && below.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: orders.isLoading && nothingLoaded
+                ? const Center(child: CircularProgressIndicator())
+                : _Empty(
+                    message: nothingLoaded && orders.errorMessage != null
+                        ? orders.errorMessage!
+                        : 'orders_${tab.name}_empty'.tr(),
+                  ),
+          )
+        else ...[
+          if (first.isNotEmpty) _cards(first),
+          if (below.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                key: const ValueKey('orders-past-heading'),
+                padding: const EdgeInsets.fromLTRB(
+                  MovezoLayout.pageHorizontalPadding,
+                  6,
+                  MovezoLayout.pageHorizontalPadding,
+                  6,
+                ),
+                child: Text(
+                  'orders_past'.tr(),
+                  style: tripText(15, weight: FontWeight.w700),
+                ),
+              ),
+            ),
+            _cards(below),
           ],
-        ),
-      ),
-    );
-  }
-
-  /// Orders shown under the selected tab: Upcoming = scheduled jobs not
-  /// started, Active = trips on the way, Finished = delivered, Cancelled.
-  List<ShipmentOrder> _ordersFor(_OrdersTab tab, List<ShipmentOrder> all) =>
-      switch (tab) {
-        // Scheduled jobs that have not started live under Upcoming.
-        _OrdersTab.active =>
-          all
-              .where((o) => o.status == OrderStatus.inTransit && !o.isUpcoming)
-              .toList(),
-        _OrdersTab.finished =>
-          all.where((o) => o.status == OrderStatus.delivered).toList(),
-        _OrdersTab.upcoming =>
-          all.where((o) => o.isUpcoming).toList()
-            ..sort((a, b) => a.scheduledAt!.compareTo(b.scheduledAt!)),
-        _OrdersTab.cancelled =>
-          all.where((o) => o.status == OrderStatus.cancelled).toList(),
-      };
-
-  String _emptyKey(_OrdersTab tab) => switch (tab) {
-    _OrdersTab.active => 'orders_empty',
-    _OrdersTab.finished => 'orders_finished_empty',
-    _OrdersTab.upcoming => 'orders_upcoming_empty',
-    _OrdersTab.cancelled => 'orders_cancelled_empty',
-  };
-
-  Widget _buildOrdersList(OrdersProvider state) {
-    if (state.isLoading && state.ordersHistory.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    final orders = _ordersFor(_tab, state.ordersHistory);
-    // History pages load lazily.
-    final showFooterRow =
-        state.isLoadingMore || (state.hasMore && state.errorMessage != null);
-
-    // One white panel: tabs on top, then the orders separated by dividers
-    // (design "My Orders", 2026-11-21). Each list item paints its own slice
-    // of the panel so long histories still build lazily.
-    final itemCount = 1 + (orders.isEmpty ? 1 : orders.length) + 1;
-    return RefreshIndicator(
-      onRefresh: () => state.loadOrders(refresh: true),
-      child: ListView.builder(
-        key: const ValueKey('orders-panel'),
-        controller: _scrollController,
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
-        ),
-        padding: const EdgeInsets.fromLTRB(
-          MovezoLayout.pageHorizontalPadding,
-          0,
-          MovezoLayout.pageHorizontalPadding,
-          24,
-        ),
-        itemCount: itemCount,
-        itemBuilder: (context, index) {
-          if (index == 0) {
-            return _PanelSlice(
-              top: true,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 14, bottom: 4),
-                child: _OrdersTabs(
-                  selected: _tab,
-                  onChanged: (tab) => setState(() => _tab = tab),
-                ),
-              ),
-            );
-          }
-          if (index == itemCount - 1) {
-            return _PanelSlice(
-              bottom: true,
-              child: showFooterRow
-                  ? _buildFooterRow(state)
-                  : const SizedBox(height: 8),
-            );
-          }
-          if (orders.isEmpty) {
-            return _PanelSlice(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 48),
-                child: Column(
-                  key: const ValueKey('orders-empty'),
-                  children: [
-                    const Icon(
-                      Icons.local_shipping_outlined,
-                      size: 40,
-                      color: Colors.grey,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      _tab == _OrdersTab.active
-                          ? state.errorMessage ?? _emptyKey(_tab).tr()
-                          : _emptyKey(_tab).tr(),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: Fonts.sizeRegular,
-                        color: Colors.grey,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-          final orderIndex = index - 1;
-          final orderItem = orders[orderIndex];
-          return _PanelSlice(
-            child: Column(
-              children: [
-                if (orderIndex > 0)
-                  const Divider(height: 1, thickness: 1, color: _dividerColor),
-                _tab == _OrdersTab.upcoming
-                    // Same design as Shipments; opens the trip details.
-                    ? ActiveTrackingCard(
-                        order: orderItem,
-                        framed: false,
-                        onTap: () => _openUpcomingDetails(orderItem),
-                      )
-                    : orderItem.status == OrderStatus.inTransit
-                    // Supplied design (2026-12-07): driver / unassigned badge,
-                    // order ID + status, route with price, ETA, progress.
-                    ? ActiveTrackingCard(
-                        order: orderItem,
-                        framed: false,
-                        onTap: () => _openOrder(orderItem),
-                      )
-                    : CompletedInvoiceCard(
-                        order: orderItem,
-                        framed: false,
-                        compact: true,
-                        onTap: () => _openOrder(orderItem),
-                      ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildFooterRow(OrdersProvider state) {
-    if (state.isLoadingMore) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(12),
-          child: CircularProgressIndicator(),
-        ),
-      );
-    }
-    return Center(
-      child: TextButton(
-        onPressed: state.loadMoreHistory,
-        child: Text(state.errorMessage ?? 'orders_load_more_failed'.tr()),
-      ),
-    );
-  }
-
-  Future<void> _openOrder(ShipmentOrder order) =>
-      openShipmentOrder(context, order);
-
-  /// Trip details of a scheduled job (it has no live tracking yet).
-  Future<void> _openUpcomingDetails(ShipmentOrder order) =>
-      AppNavigator.pushRoute(
-        context,
-        MaterialPageRoute(
-          builder: (_) => OrderDetailsScreen(
-            orderLabel: order.id,
-            statusLabel: 'upcoming_status_scheduled'.tr(),
-            tripId: order.tripId,
-            order: order,
-          ),
-        ),
-      );
-
-  Widget _buildStickyHeadlineSection() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: MovezoLayout.pageHorizontalPadding,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Text(
-              "my_orders".tr(),
-              style: const TextStyle(
-                fontSize: Fonts.sizeBold,
-                fontWeight: FontWeight.w700,
-                color: Colors.black,
-                fontFamily: Fonts.helveticaBold,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Center(
-            child: Text(
-              "all_shipment_history".tr(),
-              style: const TextStyle(
-                fontSize: Fonts.sizeRegular,
-                color: Colors.grey,
-                fontWeight: FontWeight.w400,
-                fontFamily: Fonts.helveticaRegular,
-              ),
-            ),
-          ),
+          SliverToBoxAdapter(child: _footer(orders)),
         ],
-      ),
+      ],
     );
   }
-}
 
-const Color _dividerColor = Color(0xFFEEEEEE);
-
-enum _OrdersTab { upcoming, active, finished, cancelled }
-
-/// One horizontal slice of the white My Orders panel; [top] / [bottom] round
-/// the matching corners.
-class _PanelSlice extends StatelessWidget {
-  const _PanelSlice({
-    required this.child,
-    this.top = false,
-    this.bottom = false,
-  });
-
-  final Widget child;
-  final bool top;
-  final bool bottom;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.vertical(
-        top: top ? const Radius.circular(16) : Radius.zero,
-        bottom: bottom ? const Radius.circular(16) : Radius.zero,
+  Widget _cards(List<ShipmentOrder> list) => SliverPadding(
+    padding: const EdgeInsets.fromLTRB(
+      MovezoLayout.pageHorizontalPadding,
+      6,
+      MovezoLayout.pageHorizontalPadding,
+      0,
+    ),
+    sliver: SliverList.builder(
+      itemCount: list.length,
+      itemBuilder: (context, index) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TripOrderCard(
+          order: list[index],
+          onOpen: () => _open(list[index]),
+        ),
       ),
     ),
-    child: child,
   );
+
+  Widget _footer(OrdersProvider orders) {
+    if (orders.isLoadingMore) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (orders.hasMore && orders.errorMessage != null) {
+      return Center(
+        child: TextButton(
+          onPressed: orders.loadMoreHistory,
+          child: Text(orders.errorMessage!),
+        ),
+      );
+    }
+    return const SizedBox(height: 16);
+  }
 }
 
-/// Upcoming / Active / Finished / Cancelled; the selected tab is a blue gradient pill.
-class _OrdersTabs extends StatelessWidget {
-  const _OrdersTabs({required this.selected, required this.onChanged});
+/// The Active / Scheduled switch, kept at the top while scrolling.
+class _TabsHeader extends SliverPersistentHeaderDelegate {
+  const _TabsHeader({
+    required this.selected,
+    required this.counts,
+    required this.onChanged,
+  });
 
-  final _OrdersTab selected;
-  final ValueChanged<_OrdersTab> onChanged;
+  final OrdersTab selected;
 
+  /// Shown beside the tab's name when not zero.
+  final Map<OrdersTab, int> counts;
+  final ValueChanged<OrdersTab> onChanged;
+
+  static const _height = 66.0;
   static const _labels = {
-    _OrdersTab.upcoming: 'orders_tab_upcoming',
-    _OrdersTab.active: 'orders_tab_active',
-    _OrdersTab.finished: 'orders_tab_finished',
-    _OrdersTab.cancelled: 'orders_tab_cancelled',
+    OrdersTab.active: 'orders_tab_active',
+    OrdersTab.scheduled: 'orders_tab_scheduled',
   };
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      for (final tab in _OrdersTab.values)
-        Expanded(
-          child: GestureDetector(
-            key: ValueKey('orders-tab-${tab.name}'),
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onChanged(tab),
-            child: Container(
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                gradient: tab == selected ? primaryGradient : null,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                _labels[tab]!.tr(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: Fonts.sizeBold,
-                  fontFamily: Fonts.helveticaBold,
-                  fontWeight: FontWeight.w700,
-                  color: tab == selected
-                      ? Colors.white
-                      : const Color(0xFF1F1F1F),
-                ),
+  double get minExtent => _height;
+
+  @override
+  double get maxExtent => _height;
+
+  @override
+  bool shouldRebuild(_TabsHeader old) => true;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) =>
+      ColoredBox(
+        color: colorbackground,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            MovezoLayout.pageHorizontalPadding,
+            12,
+            MovezoLayout.pageHorizontalPadding,
+            10,
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final tab in OrdersTab.values)
+                  Expanded(child: _tab(context, tab)),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Widget _tab(BuildContext context, OrdersTab tab) {
+    final isSelected = tab == selected;
+    final count = counts[tab] ?? 0;
+    final name = _labels[tab]!.tr();
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: GestureDetector(
+        key: ValueKey('orders-tab-${tab.name}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onChanged(tab),
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+            gradient: isSelected ? primaryGradient : null,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              (count == 0 ? name : '$name ($count)').localizeDigits(context),
+              maxLines: 1,
+              style: tripText(
+                13,
+                weight: FontWeight.w700,
+                color: isSelected ? Colors.white : tripTextColor,
               ),
             ),
           ),
         ),
-    ],
+      ),
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    key: const ValueKey('orders-empty'),
+    padding: const EdgeInsets.symmetric(
+      horizontal: MovezoLayout.pageHorizontalPadding,
+    ),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Icon(Icons.local_shipping_outlined, size: 40, color: Colors.grey),
+        const SizedBox(height: 10),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: tripText(12.5, color: Colors.grey),
+        ),
+      ],
+    ),
   );
 }

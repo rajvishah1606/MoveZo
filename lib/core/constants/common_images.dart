@@ -5,6 +5,11 @@ class CommonImages {
   static const ss2 = "$assets/ss2.png";
   static const ss3 = "$assets/ss3.png";
   static const movzologo = "$assets/movzologo.png";
+  static const shipmentVehicle = "$assets/shipment_vehicle.svg";
+  static const shipmentGoods = "$assets/shipment_goods.svg";
+  static const shipmentWeight = "$assets/shipment_weight.svg";
+  static const shipmentLoader = "$assets/shipment_loader.svg";
+  static const shipmentHandling = "$assets/shipment_handling.svg";
   static const home = "$assets/home.svg";
   static const homeselected = "$assets/homeselected.svg";
   static const order = "$assets/order.svg";

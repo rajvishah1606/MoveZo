@@ -2,7 +2,6 @@ import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:movezo/core/constants/common_font.dart';
 import 'package:movezo/core/constants/common_images.dart';
 import 'package:movezo/core/widgets/movezo_details_input_field.dart';
-import 'package:movezo/core/widgets/movezo_dashed_line.dart';
 import 'package:movezo/core/widgets/movezo_dashed_border.dart';
 import 'package:movezo/core/widgets/movezo_bottom_sheet.dart';
 import 'package:movezo/core/widgets/movezo_info_button.dart';
@@ -20,7 +19,10 @@ import '../../../core/constants/layout_constants.dart';
 import '../../../core/utlis/localization_extension.dart';
 import '../../office_shifting/widgets/office_flow_widgets.dart';
 import '../../profile/provider/profile_provider.dart';
+import '../../vehicle selection/provider/vehicle_selection_provider.dart';
 import '../../vehicle selection/screens/vehicle_selection_screen.dart';
+import '../../../core/widgets/route_point_marker.dart';
+import '../../../core/widgets/route_rail.dart';
 import '../model/pricing_estimate_request.dart';
 import '../../../core/utlis/delivery_slot.dart';
 import 'schedule_pickup_screen.dart';
@@ -69,6 +71,41 @@ class FareEstimationScreen extends StatefulWidget {
 
 class _FareEstimationScreenState extends State<FareEstimationScreen> {
   final _formKey = GlobalKey<FormState>();
+
+  /// The route as last changed on Vehicle Selection; null until it is.
+  PricingEstimateRequest? _edited;
+  (String, String)? _editedSender;
+
+  String? get _pickupAddress => _edited?.pickup.address ?? widget.pickupAddress;
+  String? get _dropAddress => _edited?.drop.address ?? widget.dropAddress;
+  LatLng? get _pickupLatLng => switch (_edited?.pickup) {
+    final point? => LatLng(point.lat, point.lng),
+    null => widget.pickupLatLng,
+  };
+  LatLng? get _dropLatLng => switch (_edited?.drop) {
+    final point? => LatLng(point.lat, point.lng),
+    null => widget.dropLatLng,
+  };
+  String get _pickupPin => _edited?.pickup.pin ?? widget.pickupPin;
+  String get _dropPin => _edited?.drop.pin ?? widget.dropPin;
+  List<PricingPoint> get _stops => _edited?.stops ?? widget.stops;
+
+  void _keepRoute(VehicleSelectionProvider selection) {
+    final request = selection.request;
+    if (request == null || !mounted) return;
+    setState(() {
+      _edited = request;
+      _editedSender = (selection.senderName, selection.senderPhone);
+      if (_provider.phoneController.text.trim() != request.receiverPhone) {
+        _useMyNumber = false;
+      }
+    });
+    _provider.nameController.text = request.receiverName;
+    _provider.phoneController.text = request.receiverPhone;
+  }
+
+  /// Choose Vehicle was tapped, so errors may be on screen.
+  bool _validated = false;
   bool _validationSubmitted = false;
   late final FareEstimationProvider _provider;
 
@@ -137,6 +174,8 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
     if (use) {
       phone.text = myNumber;
       if (myName.isNotEmpty) name.text = myName;
+      // Clears the red errors of the fields just filled.
+      if (_validated) _formKey.currentState?.validate();
     } else {
       if (phone.text.trim() == myNumber) phone.clear();
       if (myName.isNotEmpty && name.text.trim() == myName) name.clear();
@@ -152,13 +191,13 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
   }
 
   double? get _distanceKm {
-    final pickup = widget.pickupLatLng;
-    final drop = widget.dropLatLng;
+    final pickup = _pickupLatLng;
+    final drop = _dropLatLng;
     if (pickup == null || drop == null) return null;
     // Sum each leg so multi-stop routes are priced through every stop.
     final points = [
       pickup,
-      ...widget.stops.map((stop) => LatLng(stop.lat, stop.lng)),
+      ..._stops.map((stop) => LatLng(stop.lat, stop.lng)),
       drop,
     ];
     var meters = 0.0;
@@ -217,6 +256,7 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
   Future<void> _chooseVehicle(FareEstimationProvider provider) async {
     FocusScope.of(context).unfocus();
     setState(() => _validationSubmitted = true);
+    _validated = true;
     if (!_formKey.currentState!.validate()) return;
     if (provider.selectedGoodsType == null) {
       return;
@@ -224,8 +264,8 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
     if (!provider.hasValidWeight) {
       return;
     }
-    final pickup = widget.pickupLatLng;
-    final drop = widget.dropLatLng;
+    final pickup = _pickupLatLng;
+    final drop = _dropLatLng;
     final distance = _distanceKm;
     if (pickup == null || drop == null || distance == null) {
       return;
@@ -244,18 +284,18 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
       vehicleClass: vehicleClass,
       distanceKm: distance,
       pickup: PricingPoint(
-        address: widget.pickupAddress ?? '',
-        pin: widget.pickupPin,
+        address: _pickupAddress ?? '',
+        pin: _pickupPin,
         lat: pickup.latitude,
         lng: pickup.longitude,
       ),
       drop: PricingPoint(
-        address: widget.dropAddress ?? '',
-        pin: widget.dropPin,
+        address: _dropAddress ?? '',
+        pin: _dropPin,
         lat: drop.latitude,
         lng: drop.longitude,
       ),
-      stops: widget.stops,
+      stops: _stops,
       // Schedule sends its own type with the chosen date and time; Now is
       // instant.
       type: _scheduledAt == null
@@ -303,6 +343,9 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
           isScheduled: _scheduledAt != null,
           receiverName: provider.nameController.text.trim(),
           receiverPhone: provider.phoneController.text.trim(),
+          senderName: _editedSender?.$1,
+          senderPhone: _editedSender?.$2,
+          onRouteChanged: _keepRoute,
         ),
       ),
     );
@@ -312,8 +355,8 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
     final slot = await pickDeliverySlot(
       context,
       initial: _scheduledAt,
-      pickupAddress: widget.pickupAddress,
-      dropAddress: widget.dropAddress,
+      pickupAddress: _pickupAddress,
+      dropAddress: _dropAddress,
     );
     if (slot == null || !mounted) return;
     setState(() => _scheduledAt = slot);
@@ -666,7 +709,7 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
         children: [
           // Route Locations
           if (_validationSubmitted &&
-              (widget.pickupLatLng == null || widget.dropLatLng == null))
+              (_pickupLatLng == null || _dropLatLng == null))
             Text(
               'Please select pickup and drop locations',
               style: TextStyle(color: Theme.of(context).colorScheme.error),
@@ -678,94 +721,29 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        const CircleAvatar(
-                          radius: 4,
-                          backgroundColor: Color(0xFF1648FF),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            widget.pickupAddress!.localizeDigits(context),
-                            maxLines: 1,
-                            style: const TextStyle(
-                              fontSize: Fonts.sizeBold,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(
-                      height: 22,
-                      width: 8,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 3),
-                        child: MovezoDashedLine(
-                          axis: Axis.vertical,
-                          color: Color(0xFFD1D5DB),
-                          thickness: 2,
-                          dashLength: 4,
-                          gapLength: 4,
-                        ),
-                      ),
-                    ),
-                    // Intermediate stops, in order, between pickup and drop.
-                    for (final stop in widget.stops) ...[
-                      Row(
-                        children: [
-                          const CircleAvatar(
-                            radius: 4,
-                            backgroundColor: Color(0xFFF59E0B),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              stop.address.localizeDigits(context),
-                              maxLines: 1,
-                              style: const TextStyle(
-                                fontSize: Fonts.sizeBold,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      SizedBox(
-                        height: 22,
-                        width: 8,
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 3),
-                          child: MovezoDashedLine(
-                            axis: Axis.vertical,
-                            color: Color(0xFFD1D5DB),
-                            thickness: 2,
-                            dashLength: 4,
-                            gapLength: 4,
+                    for (final (index, place) in [
+                      (RoutePointMarker.pickupColor, _pickupAddress!),
+                      for (final stop in _stops)
+                        (RoutePointMarker.stopColor, stop.address),
+                      (RoutePointMarker.dropColor, _dropAddress!),
+                    ].indexed)
+                      RouteRailRow(
+                        color: place.$1,
+                        lineHeight: Fonts.sizeBold * 1.3,
+                        first: index == 0,
+                        last: index == _stops.length + 1,
+                        spacing: 14,
+                        child: Text(
+                          place.$2.localizeDigits(context),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: Fonts.sizeBold,
+                            fontWeight: FontWeight.bold,
+                            height: 1.3,
                           ),
                         ),
                       ),
-                    ],
-                    Row(
-                      children: [
-                        const CircleAvatar(
-                          radius: 4,
-                          backgroundColor: Colors.red,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            widget.dropAddress!.localizeDigits(context),
-                            maxLines: 1,
-                            style: const TextStyle(
-                              fontSize: Fonts.sizeBold,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ],
                 ),
               ),

@@ -64,8 +64,11 @@ class FareSummary {
       ])
         if (line.amount > 0) line,
     ];
-    if (savings.isEmpty && quote.savings.youSave > 0) {
-      savings = [FareLine('fare_summary_savings', quote.savings.youSave)];
+    // The scheduled saving is already inside the lower base fare: taking it
+    // off again would turn up as made-up "Taxes & other charges".
+    final otherSavings = _paise(quote.savings.youSave - discounts.scheduled);
+    if (savings.isEmpty && otherSavings > 0) {
+      savings = [FareLine('fare_summary_savings', otherSavings)];
     }
     final saved = savings.fold<double>(0, (sum, line) => sum + line.amount);
     final tripFare = net + saved;
@@ -112,12 +115,16 @@ class FareSummary {
 /// charge, Trip Fare (incl. Toll & Taxes), each saving, Net Fare and
 /// Amount Payable (rounded), grouped by dashed lines.
 Future<void> showFareSummarySheet(BuildContext context, VehicleQuote quote) =>
+    showFareSummary(context, FareSummary.fromQuote(quote));
+
+/// The same sheet for an already worked out [summary].
+Future<void> showFareSummary(BuildContext context, FareSummary summary) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       elevation: 0,
-      builder: (_) => FareSummarySheet(summary: FareSummary.fromQuote(quote)),
+      builder: (_) => FareSummarySheet(summary: summary),
     );
 
 class FareSummarySheet extends StatelessWidget {

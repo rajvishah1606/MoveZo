@@ -1,21 +1,14 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:provider/provider.dart';
 
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/app_logger.dart';
-import '../../../core/utils/vehicle_category.dart';
-import '../../../core/widgets/movezo_confirm_dialog.dart';
 import '../../../routes/app_navigator.dart';
 import '../../../routes/app_pages.dart';
 import '../../fare estimation/provider/fare_estimation_provider.dart';
 import '../../fare estimation/screens/fare_estimation_screen.dart';
-import '../../finding_driver/provider/finding_driver_provider.dart';
-import '../../finding_driver/screens/finding_driver_screen.dart';
-import '../../finding_driver/widgets/fare_summary_sheet.dart';
-import '../../vehicle selection/provider/vehicle_selection_provider.dart';
 import '../../vehicle selection/screens/vehicle_selection_screen.dart';
 import '../provider/orders_provider.dart';
 import 'booking_memory.dart';
@@ -72,9 +65,9 @@ Future<RebookDetails> loadRebookDetails(
   return similar == null ? found : RebookDetails.from([...server, similar]);
 }
 
-/// Book Again: prices [order]'s details afresh and, once the customer confirms
-/// the new fare, searches for a driver. Anything missing sends the customer to
-/// the matching booking step with the known details filled in.
+/// Book Again: prices [order]'s details afresh and opens Vehicle Selection with
+/// the same route and vehicle, so the new fare shows before Find Driver. Missing
+/// shipment details open Add More Details with the known ones filled in.
 Future<void> bookAgain(
   BuildContext context,
   ShipmentOrder order, {
@@ -137,92 +130,25 @@ Future<void> bookAgain(
     return;
   }
 
-  final quote = estimate.vehicles
-      .where(
-        (vehicle) =>
-            vehicle.vehicleClass == details.vehicleClass &&
-            !vehicle.hasNoDriversNearby,
-      )
-      .firstOrNull;
-  if (quote == null) {
-    say('rebook_choose_vehicle'.tr());
-    await AppNavigator.pushRoute(
-      context,
-      MaterialPageRoute(
-        builder: (_) => VehicleSelectionScreen(
-          estimate: estimate,
-          request: request,
-          receiverName: details.receiverName,
-          receiverPhone: details.receiverPhone,
-        ),
-      ),
-    );
-    return;
-  }
-
-  // The fare may have changed, and every booking needs the goods declaration.
-  final fare = FareSummary.fromQuote(quote).payable;
-  final confirmed = await showMovezoConfirmDialog(
-    context,
-    title: 'book_again'.tr(),
-    message: 'rebook_confirm_message'.tr(
-      args: [
-        vehicleCategoryLabel(quote.vehicleClass) ?? quote.vehicleClass,
-        fare.toStringAsFixed(fare == fare.roundToDouble() ? 0 : 2),
-      ],
-    ),
-    cancelLabel: 'cancel'.tr(),
-    confirmLabel: 'rebook_find_driver'.tr(),
+  final available = estimate.vehicles.any(
+    (vehicle) =>
+        vehicle.vehicleClass == details.vehicleClass &&
+        !vehicle.hasNoDriversNearby,
   );
-  if (!confirmed || !context.mounted) return;
-
-  final tracking = context.read<FindingDriverProvider>();
-  tracking.prepareBooking(
-    estimate,
-    vehicleClass: quote.vehicleClass,
-    vehicleName: vehicleCategoryLabel(quote.vehicleClass),
-    receiverName: details.receiverName,
-    receiverPhone: details.receiverPhone,
-    senderName: details.senderName,
-    senderPhone: details.senderPhone,
-    request: request,
-  );
-  // Listen before booking, so no immediate status update is missed.
-  if (!await tracking.connect()) {
-    say(tracking.socketError ?? 'rebook_failed'.tr());
-    return;
-  }
-  if (!context.mounted) return;
-
-  final booking = VehicleSelectionProvider(
-    estimate: estimate,
-    apiService: apiService,
-  )..selectVehicle(quote.vehicleClass);
-  final booked = await booking.chooseVehicle();
-  final loadId = booking.loadId;
-  final bookingError = booking.findDriverError;
-  booking.dispose();
-  if (!booked) {
-    say(bookingError ?? 'rebook_failed'.tr());
-    return;
-  }
-  tracking.setLoadId(loadId);
-  await BookingMemory.remember(
-    request: request,
-    vehicleClass: quote.vehicleClass,
-    loadId: loadId,
-    senderName: details.senderName,
-    senderPhone: details.senderPhone,
-  );
-
-  // The load now exists, so show the search even if this page was closed.
-  final navigator =
-      AppNavigator.navigatorKey.currentContext ??
-      (context.mounted ? context : null);
-  if (navigator == null || !navigator.mounted) return;
-  AppNavigator.popToFirst(navigator);
+  if (!available) say('rebook_choose_vehicle'.tr());
+  String? known(String value) => value.isEmpty ? null : value;
   await AppNavigator.pushRoute(
-    navigator,
-    MaterialPageRoute(builder: (_) => const FindingDriverScreen()),
+    context,
+    MaterialPageRoute(
+      builder: (_) => VehicleSelectionScreen(
+        estimate: estimate,
+        request: request,
+        initialVehicleClass: available ? details.vehicleClass : null,
+        receiverName: details.receiverName,
+        receiverPhone: details.receiverPhone,
+        senderName: known(details.senderName),
+        senderPhone: known(details.senderPhone),
+      ),
+    ),
   );
 }

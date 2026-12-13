@@ -16,7 +16,6 @@ import '../../../core/constants/layout_constants.dart';
 import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_images.dart';
 import '../../../core/services/google_routes_service.dart';
-import '../../../core/widgets/movezo_dashed_line.dart';
 import '../../../core/widgets/movezo_info_button.dart';
 import '../../../core/widgets/vehicle_image.dart';
 import '../../../core/widgets/selected_chip_scroll_view.dart';
@@ -36,6 +35,8 @@ import '../provider/home_shifting_provider.dart';
 import '../widgets/home_flow_widgets.dart';
 import 'package:movezo/core/utlis/eta_format.dart';
 import '../../../core/utlis/indian_mobile_formatter.dart';
+import '../../../core/widgets/route_point_marker.dart';
+import '../../../core/widgets/route_rail.dart';
 
 void _prepareHomeTracking(
   FindingDriverProvider socket,
@@ -1956,23 +1957,17 @@ class _HomeRouteSummary extends StatelessWidget {
                   .firstOrNull ??
               '';
     final grey = homeShiftingText(9, FontWeight.w400, const Color(0xFF6F6F6F));
-    Widget point(Color color, String text) => Row(
-      children: [
-        Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: homeShiftingText(11, FontWeight.w700),
-          ),
-        ),
-      ],
+    Widget point(Color color, String text, {bool last = false}) => RouteRailRow(
+      color: color,
+      lineHeight: 11 * 1.3,
+      first: !last,
+      last: last,
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: homeShiftingText(11, FontWeight.w700).copyWith(height: 1.3),
+      ),
     );
     return HomeCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -1983,25 +1978,13 @@ class _HomeRouteSummary extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 point(
-                  homeShiftingBlue,
+                  RoutePointMarker.pickupColor,
                   state.pickupLocation?.displayAddress ?? '',
                 ),
-                const SizedBox(
-                  height: 14,
-                  child: Padding(
-                    padding: EdgeInsets.only(left: 2.5),
-                    child: MovezoDashedLine(
-                      axis: Axis.vertical,
-                      color: Color(0xFFD1D5DB),
-                      thickness: 1,
-                      dashLength: 3,
-                      gapLength: 2,
-                    ),
-                  ),
-                ),
                 point(
-                  const Color(0xFFEF4444),
+                  RoutePointMarker.dropColor,
                   state.dropLocation?.displayAddress ?? '',
+                  last: true,
                 ),
               ],
             ),
