@@ -5,19 +5,32 @@ class Fonts {
 
   static const String fontFamily = "Satoshi";
 
-  // App-wide text sizes: regular/medium copy uses 11, semi-bold and bold 13.
-  // Headline and amount styles (16+) keep their own sizes.
-  static const double sizeRegular = 11;
-  static const double sizeBold = 13;
+  // The one text scale of both MoveZo apps (customer and driver). Use only
+  // these sizes; change a value here to change it everywhere.
+  /// Badges and timestamps.
+  static const double sizeCaption = 10;
 
-  /// Sizes at or above this are headlines/amounts and keep their design size.
-  static const double headlineThreshold = 15;
+  /// Body text, hints and inputs (regular / medium weight).
+  static const double sizeRegular = 12;
 
-  /// Maps a design [size] to the app-wide scale for [weight]: below
-  /// [headlineThreshold], semi-bold and heavier text uses [sizeBold] and
-  /// everything else [sizeRegular]; headline sizes are returned unchanged.
+  /// Emphasised text, card titles and every button label (semi-bold / bold).
+  static const double sizeBold = 14;
+
+  /// Popup, sheet and section titles.
+  static const double sizeTitle = 16;
+
+  /// Auth page titles, OTP digits and amounts.
+  static const double sizeHeading = 20;
+
+  /// The single largest figure or headline of a screen.
+  static const double sizeDisplay = 24;
+
+  /// Snaps a design [size] to the scale: below 15, semi-bold and heavier text
+  /// uses [sizeBold] and everything else [sizeRegular].
   static double sizeFor(double size, FontWeight? weight) {
-    if (size <= 0 || size >= headlineThreshold) return size;
+    if (size >= 23) return sizeDisplay;
+    if (size >= 19) return sizeHeading;
+    if (size > 15) return sizeTitle;
     final isBold = weight != null && weight.value >= FontWeight.w600.value;
     return isBold ? sizeBold : sizeRegular;
   }

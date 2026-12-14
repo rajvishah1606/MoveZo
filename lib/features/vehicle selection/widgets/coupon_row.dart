@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -110,7 +111,7 @@ class CouponRow extends StatelessWidget {
                 title,
                 style: TextStyle(
                   fontFamily: Fonts.fontFamily,
-                  fontSize: 13,
+                  fontSize: Fonts.sizeBold,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -218,7 +219,7 @@ class _CouponPopupState extends State<_CouponPopup> {
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontFamily: Fonts.fontFamily,
-                                fontSize: 20,
+                                fontSize: Fonts.sizeTitle,
                                 fontWeight: FontWeight.w700,
                                 color: Color(0xFF14213D),
                               ),
@@ -253,28 +254,11 @@ class _CouponPopupState extends State<_CouponPopup> {
                               onSubmitted: (_) => _apply(),
                             ),
                             const SizedBox(height: 14),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 48,
-                              child: FilledButton(
-                                key: const ValueKey('coupon-apply-button'),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: _blue,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                onPressed: busy ? null : _apply,
-                                child: busy
-                                    ? const SizedBox.square(
-                                        dimension: 22,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white,
-                                        ),
-                                      )
-                                    : Text('coupon_apply_button'.tr()),
-                              ),
+                            MovezoButton(
+                              key: const ValueKey('coupon-apply-button'),
+                              label: 'coupon_apply_button'.tr(),
+                              onPressed: _apply,
+                              loading: busy,
                             ),
                           ],
                         ),

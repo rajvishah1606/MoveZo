@@ -1,9 +1,9 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/core/constants/common_images.dart';
 import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:movezo/routes/app_navigator.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:movezo/core/constants/color_constant.dart';
 import 'package:movezo/core/utils/app_logger.dart';
 
 import '../../drop_location/screens/drop_location_screen.dart';
@@ -18,43 +18,15 @@ class VehicleSubmitActionRow extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: SizedBox(
-            height: 54,
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: primaryGradient,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  AppNavigator.pushRoute(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const DropLocationScreen(),
-                    ),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.transparent,
-                  shadowColor: Colors.transparent,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: const AppImageIcon(
-                  CommonImages.search_icon,
-                  color: Colors.white,
-                ),
-                label: Text(
-                  "find_vehicle".tr(),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
+          child: MovezoButton(
+            label: 'find_vehicle'.tr(),
+            onPressed: () => AppNavigator.pushRoute(
+              context,
+              MaterialPageRoute(builder: (_) => const DropLocationScreen()),
+            ),
+            icon: const AppImageIcon(
+              CommonImages.search_icon,
+              color: Colors.white,
             ),
           ),
         ),

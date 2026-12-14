@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:movezo/core/constants/common_font.dart';
 import 'package:movezo/core/constants/common_images.dart';
@@ -502,58 +503,12 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          SizedBox(
-                            width: double.infinity,
-                            height: 54,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                gradient: primaryGradient,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.transparent,
-                                  shadowColor: Colors.transparent,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  elevation: 0,
-                                ),
-                                key: const ValueKey('fare-choose-vehicle'),
-                                onPressed: provider.isEstimating
-                                    ? null
-                                    : () => _chooseVehicle(provider),
-                                child: provider.isEstimating
-                                    ? const SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(
-                                          color: Colors.white,
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Text(
-                                            "btn_choose_vehicle".tr(),
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          const Icon(
-                                            Icons.arrow_forward,
-                                            color: Colors.white,
-                                            size: 20,
-                                          ),
-                                        ],
-                                      ),
-                              ),
-                            ),
+                          MovezoButton(
+                            key: const ValueKey('fare-choose-vehicle'),
+                            label: 'btn_choose_vehicle'.tr(),
+                            onPressed: () => _chooseVehicle(provider),
+                            loading: provider.isEstimating,
+                            trailingIcon: Icons.arrow_forward,
                           ),
                         ],
                       ),
@@ -642,7 +597,7 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
                                 .localizeDigits(context),
                             maxLines: 1,
                             style: const TextStyle(
-                              fontSize: 15,
+                              fontSize: Fonts.sizeBold,
                               fontWeight: FontWeight.w700,
                               color: Color(0xFF333333),
                             ),
@@ -1004,7 +959,7 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
                                     ? 'others'.tr()
                                     : goodsTypeLabel(selected)),
                           style: TextStyle(
-                            fontSize: 15,
+                            fontSize: Fonts.sizeRegular,
                             color: selected == null
                                 ? Colors.grey.shade500
                                 : const Color(0xFF1F1F1F),
@@ -1239,7 +1194,7 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
               child: Text(
                 'use_my_details_receiver'.tr(),
                 style: const TextStyle(
-                  fontSize: 13,
+                  fontSize: Fonts.sizeRegular,
                   fontFamily: Fonts.satoshiMedium,
                   color: Colors.black87,
                 ),
@@ -1548,7 +1503,7 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
                           "${provider.loaderCount}".localizeDigits(context),
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                            fontSize: Fonts.sizeTitle,
                           ),
                         ),
                       ),
@@ -1926,7 +1881,7 @@ class ShipmentMediaSourceSheet extends StatelessWidget {
             'upload_media_sheet_title'.tr(),
             style: const TextStyle(
               fontFamily: Fonts.fontFamily,
-              fontSize: 16,
+              fontSize: Fonts.sizeTitle,
               fontWeight: FontWeight.w700,
               color: Color(0xFF1F1F1F),
             ),

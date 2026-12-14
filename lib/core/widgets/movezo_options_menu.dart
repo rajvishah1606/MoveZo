@@ -59,7 +59,7 @@ class MovezoMoreButton extends StatelessWidget {
               item.label,
               style: TextStyle(
                 fontFamily: Fonts.fontFamily,
-                fontSize: 13,
+                fontSize: Fonts.sizeRegular,
                 fontWeight: FontWeight.w500,
                 color: item.destructive
                     ? const Color(0xFFD92D20)

@@ -30,6 +30,7 @@ import 'package:movezo/core/widgets/locale_refresh.dart';
 import 'package:movezo/core/widgets/session_scope.dart';
 import 'package:movezo/core/constants/common_font.dart';
 import 'package:movezo/core/constants/color_constant.dart';
+import 'package:movezo/core/constants/layout_constants.dart';
 import 'package:movezo/routes/app_pages.dart';
 import 'package:movezo/routes/app_navigator.dart';
 import 'package:provider/provider.dart'; // ADDED: Provider package
@@ -40,6 +41,18 @@ import 'features/language/provider/language_provider.dart';
 import 'features/login/provider/login_provider.dart';
 
 final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.light);
+
+final _buttonShape = RoundedRectangleBorder(
+  borderRadius: BorderRadius.circular(MovezoLayout.buttonRadius),
+);
+
+final _buttonStyle = ButtonStyle(
+  minimumSize: const WidgetStatePropertyAll(
+    Size(64, MovezoLayout.buttonHeight),
+  ),
+  textStyle: WidgetStatePropertyAll(Fonts.bold()),
+  shape: WidgetStatePropertyAll(_buttonShape),
+);
 
 /// MoveZo currently ships a light-only Figma design system. Both branches of
 /// [ThemeMode.system] deliberately use this theme so a device-wide dark-mode
@@ -54,8 +67,8 @@ ThemeData buildMovezoTheme() => ThemeData(
     brightness: Brightness.light,
   ),
   // Unstyled text, inputs and buttons follow the app-wide scale in [Fonts]:
-  // regular/medium copy 11, semi-bold/bold 13. Display/headline/title roles
-  // keep Material's larger sizes.
+  // regular and medium copy. Display/headline/title roles keep Material's
+  // larger sizes.
   textTheme: const TextTheme(
     bodyLarge: TextStyle(fontSize: Fonts.sizeRegular),
     bodyMedium: TextStyle(fontSize: Fonts.sizeRegular),
@@ -63,6 +76,32 @@ ThemeData buildMovezoTheme() => ThemeData(
     labelLarge: TextStyle(fontSize: Fonts.sizeRegular),
     labelMedium: TextStyle(fontSize: Fonts.sizeRegular),
     labelSmall: TextStyle(fontSize: Fonts.sizeRegular),
+  ),
+  // Any plain Material button matches [MovezoButton].
+  filledButtonTheme: FilledButtonThemeData(style: _buttonStyle),
+  elevatedButtonTheme: ElevatedButtonThemeData(style: _buttonStyle),
+  outlinedButtonTheme: OutlinedButtonThemeData(style: _buttonStyle),
+  // Text links ("Change", "Retry", "Send again").
+  textButtonTheme: TextButtonThemeData(
+    style: TextButton.styleFrom(
+      foregroundColor: colorsecondary,
+      textStyle: Fonts.bold(),
+      shape: _buttonShape,
+    ),
+  ),
+  // Plain three-dot menus match [MovezoMoreButton]'s white card.
+  popupMenuTheme: PopupMenuThemeData(
+    color: Colors.white,
+    surfaceTintColor: Colors.transparent,
+    labelTextStyle: WidgetStatePropertyAll(
+      Fonts.regular(color: const Color(0xFF1F1F1F)),
+    ),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+  ),
+  snackBarTheme: SnackBarThemeData(
+    behavior: SnackBarBehavior.floating,
+    contentTextStyle: Fonts.regular(color: Colors.white),
+    shape: _buttonShape,
   ),
   useMaterial3: true,
 );

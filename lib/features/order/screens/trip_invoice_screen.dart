@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'dart:typed_data';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -276,33 +277,12 @@ class _TripInvoiceScreenState extends State<TripInvoiceScreen> {
         ),
         child: SafeArea(
           top: false,
-          child: FilledButton.icon(
+          child: MovezoButton(
             key: const ValueKey('invoice-download'),
-            onPressed: _downloading || _loading
-                ? null
-                : () => _download(invoice),
-            icon: _downloading
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.download_rounded),
-            label: Text('download_invoice'.tr()),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              backgroundColor: colorsecondary,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              textStyle: const TextStyle(
-                fontFamily: Fonts.fontFamily,
-                fontWeight: FontWeight.w800,
-                fontSize: 15,
-              ),
-            ),
+            label: 'download_invoice'.tr(),
+            onPressed: _loading ? null : () => _download(invoice),
+            loading: _downloading,
+            icon: const Icon(Icons.download_rounded),
           ),
         ),
       ),
@@ -373,7 +353,7 @@ class _InvoiceDocument extends StatelessWidget {
                           .toUpperCase(),
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
-                        fontSize: 15,
+                        fontSize: Fonts.sizeBold,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -442,7 +422,7 @@ class _InvoiceDocument extends StatelessWidget {
                       _lineLabel(line),
                       style: const TextStyle(
                         color: Colors.black87,
-                        fontSize: 13,
+                        fontSize: Fonts.sizeRegular,
                       ),
                     ),
                   ),
@@ -452,7 +432,7 @@ class _InvoiceDocument extends StatelessWidget {
                     textAlign: TextAlign.end,
                     style: const TextStyle(
                       color: Colors.black87,
-                      fontSize: 13,
+                      fontSize: Fonts.sizeRegular,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -467,7 +447,7 @@ class _InvoiceDocument extends StatelessWidget {
                   'total_fare'.tr(),
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 15,
+                    fontSize: Fonts.sizeBold,
                   ),
                 ),
               ),
@@ -476,7 +456,7 @@ class _InvoiceDocument extends StatelessWidget {
                 key: const ValueKey('invoice-total'),
                 style: TextStyle(
                   fontWeight: FontWeight.w900,
-                  fontSize: 16,
+                  fontSize: Fonts.sizeTitle,
                   color: colorsecondary,
                 ),
               ),
@@ -487,13 +467,16 @@ class _InvoiceDocument extends StatelessWidget {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 'order_details_fare_estimated'.tr(),
-                style: const TextStyle(fontSize: 11, color: _muted),
+                style: const TextStyle(
+                  fontSize: Fonts.sizeRegular,
+                  color: _muted,
+                ),
               ),
             ),
           const SizedBox(height: 16),
           Text(
             'invoice_footer'.tr(),
-            style: const TextStyle(fontSize: 11, color: _muted),
+            style: const TextStyle(fontSize: Fonts.sizeRegular, color: _muted),
           ),
         ],
       ),
@@ -503,7 +486,7 @@ class _InvoiceDocument extends StatelessWidget {
   Widget _meta(String value) => Text(
     value,
     textAlign: TextAlign.end,
-    style: const TextStyle(fontSize: 12, color: _muted),
+    style: const TextStyle(fontSize: Fonts.sizeRegular, color: _muted),
   );
 
   Widget _heading(String value) => Padding(
@@ -511,7 +494,7 @@ class _InvoiceDocument extends StatelessWidget {
     child: Text(
       value.toUpperCase(),
       style: const TextStyle(
-        fontSize: 11,
+        fontSize: Fonts.sizeRegular,
         fontWeight: FontWeight.w800,
         color: _muted,
         letterSpacing: 0.4,
@@ -524,7 +507,7 @@ class _InvoiceDocument extends StatelessWidget {
     child: Text(
       value,
       style: TextStyle(
-        fontSize: 13,
+        fontSize: Fonts.sizeBold,
         fontWeight: strong ? FontWeight.w800 : FontWeight.w400,
       ),
     ),
@@ -541,11 +524,17 @@ class _InvoiceDocument extends StatelessWidget {
                 width: 84,
                 child: Text(
                   label,
-                  style: const TextStyle(fontSize: 12, color: _muted),
+                  style: const TextStyle(
+                    fontSize: Fonts.sizeRegular,
+                    color: _muted,
+                  ),
                 ),
               ),
               Expanded(
-                child: Text(value, style: const TextStyle(fontSize: 13)),
+                child: Text(
+                  value,
+                  style: const TextStyle(fontSize: Fonts.sizeRegular),
+                ),
               ),
             ],
           ),

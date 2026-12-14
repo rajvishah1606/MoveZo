@@ -1,7 +1,10 @@
+import 'package:movezo/core/widgets/movezo_close_button.dart';
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/core/constants/common_images.dart';
 import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'dart:ui' as ui;
 import '../../../core/widgets/route_point_marker.dart';
+import '../../../core/widgets/route_rail.dart';
 import '../../../core/widgets/movezo_info_button.dart';
 import '../../../core/widgets/movezo_details_input_field.dart';
 import '../../../core/constants/common_font.dart';
@@ -37,9 +40,9 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
   bool _isLoadingRoute = false;
   final Map<String, BitmapDescriptor> _markerIcons = {};
 
-  static const _pickupColor = Color(0xFF25B46B);
-  static const _stopColor = Color(0xFFF59E0B);
-  static const _dropColor = Color(0xFF2455F5);
+  static const _pickupColor = RoutePointMarker.pickupColor;
+  static const _stopColor = RoutePointMarker.stopColor;
+  static const _dropColor = RoutePointMarker.dropColor;
 
   @override
   void initState() {
@@ -79,7 +82,7 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
           text: entry.key == 'D' ? 'D' : entry.key.substring(1),
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 28,
+            fontSize: Fonts.sizeDisplay,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -345,7 +348,7 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
         position: pickup,
         icon:
             _markerIcons['P1'] ??
-            BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+            BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
         infoWindow: InfoWindow(title: 'route_pickup_n'.tr(args: ['1'])),
       ),
       for (var index = 0; index < stops.length; index++)
@@ -400,13 +403,16 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
                         icon: const Icon(Icons.arrow_back),
                       ),
                     ),
-                    _PickupTile(
-                      address: provider.pickupLocationController.text,
-                      name: provider.user?.fullName ?? '',
-                      phone: provider.user?.phone ?? '',
-                      label: 'route_pickup_n'.tr(args: ['1']),
+                    _RouteRow(
+                      color: RoutePointMarker.pickupColor,
+                      first: true,
+                      child: _PickupTile(
+                        address: provider.pickupLocationController.text,
+                        name: provider.user?.fullName ?? '',
+                        phone: provider.user?.phone ?? '',
+                        label: 'route_pickup_n'.tr(args: ['1']),
+                      ),
                     ),
-                    const SizedBox(height: 8),
                     ReorderableListView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -418,50 +424,56 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
                       },
                       itemBuilder: (context, index) {
                         final stop = stops[index];
-                        return Column(
+                        return _RouteRow(
                           key: ValueKey(stop.id),
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _StopRow(
-                              stop: stop,
-                              label: _label(stops, index),
-                              badge: switch (stop.kind) {
-                                RouteStopKind.drop => 'D',
-                                _ => '${_ordinal(stops, index)}',
-                              },
-                              reorderIndex: index,
-                              onTap: () => _selectStop(stop),
-                              onEdit: () =>
-                                  _editDetails(stop, _label(stops, index)),
-                              onRemove: () {
-                                provider.removeRouteStop(stop.id);
-                                _loadRoute();
-                              },
-                            ),
-                            if (stop.kind == RouteStopKind.stop)
-                              _StopActionBar(
-                                action: provider.stopActionOf(stop),
-                                onChanged: (action) =>
-                                    provider.setStopAction(stop.id, action),
+                          color: _StopRow.colorOf(stop.kind),
+                          badge: switch (stop.kind) {
+                            RouteStopKind.drop => 'D',
+                            _ => '${_ordinal(stops, index)}',
+                          },
+                          last: index == stops.length - 1,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _StopRow(
+                                stop: stop,
+                                label: _label(stops, index),
+                                reorderIndex: index,
+                                onTap: () => _selectStop(stop),
+                                onEdit: () =>
+                                    _editDetails(stop, _label(stops, index)),
+                                onRemove: () {
+                                  provider.removeRouteStop(stop.id);
+                                  _loadRoute();
+                                },
                               ),
-                            if (_validationSubmitted &&
-                                (stop.address.isEmpty ||
-                                    stop.latitude == null ||
-                                    stop.longitude == null))
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 28,
-                                  bottom: 8,
+                              if (stop.kind == RouteStopKind.stop)
+                                _StopActionBar(
+                                  action: provider.stopActionOf(stop),
+                                  onChanged: (action) =>
+                                      provider.setStopAction(stop.id, action),
                                 ),
-                                child: Text(
-                                  'select_stop_validation'.tr(),
-                                  style: TextStyle(
-                                    color: Theme.of(context).colorScheme.error,
-                                    fontSize: Fonts.sizeRegular,
+                              if (_validationSubmitted &&
+                                  (stop.address.isEmpty ||
+                                      stop.latitude == null ||
+                                      stop.longitude == null))
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 4,
+                                    top: 8,
+                                  ),
+                                  child: Text(
+                                    'select_stop_validation'.tr(),
+                                    style: TextStyle(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.error,
+                                      fontSize: Fonts.sizeRegular,
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         );
                       },
                     ),
@@ -515,24 +527,9 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
                   horizontal: MovezoLayout.pageHorizontalPadding,
                   vertical: 20,
                 ),
-                child: Container(
-                  width: double.infinity,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    gradient: primaryGradient,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: TextButton(
-                    onPressed: _continueToVehicleFlow,
-                    child: Text(
-                      'select_vehicle'.tr(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
+                child: MovezoButton(
+                  label: 'select_vehicle'.tr(),
+                  onPressed: _continueToVehicleFlow,
                 ),
               ),
             ),
@@ -541,6 +538,58 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
       ),
     );
   }
+}
+
+/// One place of the route: its marker centred on the place's box, joined by
+/// the app's dashed line.
+class _RouteRow extends StatelessWidget {
+  const _RouteRow({
+    required this.color,
+    required this.child,
+    this.badge,
+    this.first = false,
+    this.last = false,
+    super.key,
+  });
+
+  /// Height of every place's box.
+  static const double boxHeight = 54;
+
+  final Color color;
+  final Widget child;
+
+  /// The stop's number, or D for the drop; without it the place is a dot.
+  final String? badge;
+  final bool first;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 8),
+    child: RouteRailRow(
+      color: color,
+      lineHeight: boxHeight,
+      first: first,
+      last: last,
+      marker: badge == null
+          ? null
+          : Container(
+              width: 20,
+              height: 20,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              child: Text(
+                badge!,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: Fonts.sizeRegular,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+      child: Padding(padding: const EdgeInsets.only(left: 8), child: child),
+    ),
+  );
 }
 
 class _PickupTile extends StatelessWidget {
@@ -559,22 +608,10 @@ class _PickupTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const SizedBox(
-          width: 28,
-          child: Column(
-            children: [
-              RoutePointMarker.pickup(size: 11),
-              SizedBox(height: 3),
-              SizedBox(
-                height: 30,
-                child: VerticalDivider(color: Color(0xFFD6D6D6)),
-              ),
-            ],
-          ),
-        ),
         Expanded(
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            constraints: const BoxConstraints(minHeight: _RouteRow.boxHeight),
+            padding: const EdgeInsets.only(left: 14),
             decoration: BoxDecoration(
               color: Colors.white,
               border: Border.all(color: const Color(0xFFE5E5E5)),
@@ -584,6 +621,7 @@ class _PickupTile extends StatelessWidget {
               children: [
                 Expanded(
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
@@ -596,12 +634,13 @@ class _PickupTile extends StatelessWidget {
                                 if (name.isNotEmpty) name,
                                 if (phone.isNotEmpty) phone,
                               ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: Fonts.sizeBold,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 4),
                       Text(
                         address,
                         maxLines: 1,
@@ -611,12 +650,19 @@ class _PickupTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.drag_handle, color: Colors.black54),
+                const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Icon(
+                    Icons.drag_handle,
+                    color: Colors.black54,
+                    size: 20,
+                  ),
+                ),
               ],
             ),
           ),
         ),
-        const SizedBox(width: 28),
+        const SizedBox(width: 36),
       ],
     );
   }
@@ -643,7 +689,6 @@ class _StopRow extends StatelessWidget {
   const _StopRow({
     required this.stop,
     required this.label,
-    required this.badge,
     required this.reorderIndex,
     required this.onTap,
     required this.onEdit,
@@ -652,151 +697,123 @@ class _StopRow extends StatelessWidget {
 
   final RouteStop stop;
   final String label;
-  final String badge;
   final int reorderIndex;
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onRemove;
 
-  Color get _badgeColor => switch (stop.kind) {
-    RouteStopKind.pickup => const Color(0xFF25B46B),
-    RouteStopKind.stop => const Color(0xFFF59E0B),
-    RouteStopKind.drop => const Color(0xFF2455F5),
+  static Color colorOf(RouteStopKind kind) => switch (kind) {
+    RouteStopKind.pickup => RoutePointMarker.pickupColor,
+    RouteStopKind.stop => RoutePointMarker.stopColor,
+    RouteStopKind.drop => RoutePointMarker.dropColor,
   };
 
   @override
   Widget build(BuildContext context) {
     final isDrop = stop.kind == RouteStopKind.drop;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 28,
-            child: Column(
-              children: [
-                Container(
-                  width: 20,
-                  height: 20,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: _badgeColor,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    badge,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: Fonts.sizeBold,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 54),
-                padding: const EdgeInsets.only(left: 14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: const Color(0xFFE5E5E5)),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: stop.address.isEmpty
-                          ? Text(
-                              'route_where_is'.tr(args: [label]),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xFFC5C5C8),
-                                fontSize: Fonts.sizeRegular,
-                              ),
-                            )
-                          : Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 6),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    [
-                                      label,
-                                      if (stop.name.isNotEmpty) stop.name,
-                                      if (stop.phone.isNotEmpty) stop.phone,
-                                    ].join(' · '),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Color(0xFF344563),
-                                      fontSize: Fonts.sizeBold,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  Text(
-                                    [
-                                      if (stop.floor.isNotEmpty) stop.floor,
-                                      stop.address,
-                                    ].join(', '),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Color(0xFF344563),
-                                      fontSize: Fonts.sizeRegular,
-                                    ),
-                                  ),
-                                ],
-                              ),
+    return Row(
+      children: [
+        Expanded(
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: _RouteRow.boxHeight),
+              padding: const EdgeInsets.only(left: 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border.all(color: const Color(0xFFE5E5E5)),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: stop.address.isEmpty
+                        ? Text(
+                            'route_where_is'.tr(args: [label]),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFFC5C5C8),
+                              fontSize: Fonts.sizeRegular,
                             ),
-                    ),
-                    if (stop.address.isNotEmpty)
-                      IconButton(
-                        onPressed: onEdit,
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(
-                          Icons.edit_outlined,
-                          color: Colors.black54,
-                          size: 18,
-                        ),
+                          )
+                        : Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  [
+                                    label,
+                                    if (stop.name.isNotEmpty) stop.name,
+                                    if (stop.phone.isNotEmpty) stop.phone,
+                                  ].join(' · '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFF344563),
+                                    fontSize: Fonts.sizeBold,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  [
+                                    if (stop.floor.isNotEmpty) stop.floor,
+                                    stop.address,
+                                  ].join(', '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFF344563),
+                                    fontSize: Fonts.sizeRegular,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                  ),
+                  if (stop.address.isNotEmpty)
+                    IconButton(
+                      onPressed: onEdit,
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        color: Colors.black54,
+                        size: 18,
                       ),
-                    ReorderableDragStartListener(
-                      index: reorderIndex,
-                      child: const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Icon(
-                          Icons.drag_handle,
-                          color: Colors.black54,
-                          size: 20,
-                        ),
+                    ),
+                  ReorderableDragStartListener(
+                    index: reorderIndex,
+                    child: const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Icon(
+                        Icons.drag_handle,
+                        color: Colors.black54,
+                        size: 20,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
-          SizedBox(
-            width: 36,
-            child: isDrop
-                ? null
-                : IconButton(
-                    onPressed: onRemove,
-                    icon: const AppImageIcon(
-                      CommonImages.clear,
-                      color: Colors.black54,
-                      size: 20,
-                    ),
+        ),
+        SizedBox(
+          width: 36,
+          child: isDrop
+              ? null
+              : IconButton(
+                  onPressed: onRemove,
+                  icon: const AppImageIcon(
+                    CommonImages.clear,
+                    color: Colors.black54,
+                    size: 20,
                   ),
-          ),
-        ],
-      ),
+                ),
+        ),
+      ],
     );
   }
 }
@@ -882,7 +899,7 @@ class _StopDetailsSheetState extends State<_StopDetailsSheet> {
                             widget.title,
                             style: const TextStyle(
                               fontFamily: Fonts.fontFamily,
-                              fontSize: 16,
+                              fontSize: Fonts.sizeTitle,
                               fontWeight: FontWeight.w700,
                               color: Color(0xFF1F1F1F),
                             ),
@@ -903,19 +920,9 @@ class _StopDetailsSheetState extends State<_StopDetailsSheet> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    InkWell(
+                    MovezoCloseButton(
                       key: const ValueKey('stop-details-close'),
                       onTap: () => Navigator.pop(context),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          border: Border.all(color: const Color(0xFFEDEDED)),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const AppImageIcon(CommonImages.clear, size: 16),
-                      ),
                     ),
                   ],
                 ),
@@ -975,14 +982,17 @@ class _StopActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 28, bottom: 8),
+    padding: const EdgeInsets.only(left: 4),
     child: Wrap(
       spacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
           'stop_action_label'.tr(),
-          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+          style: const TextStyle(
+            fontSize: Fonts.sizeRegular,
+            color: Color(0xFF64748B),
+          ),
         ),
         for (final option in StopAction.values)
           ChoiceChip(
@@ -1015,7 +1025,10 @@ class _StopActionSheet extends StatelessWidget {
         children: [
           Text(
             'stop_action_title'.tr(),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            style: const TextStyle(
+              fontSize: Fonts.sizeTitle,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 16),
           for (final option in StopAction.values) ...[
@@ -1046,7 +1059,7 @@ class _StopActionSheet extends StatelessWidget {
                           Text(
                             'stop_action_${option.name}'.tr(),
                             style: const TextStyle(
-                              fontSize: 14,
+                              fontSize: Fonts.sizeBold,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -1054,7 +1067,7 @@ class _StopActionSheet extends StatelessWidget {
                           Text(
                             'stop_action_${option.name}_body'.tr(),
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: Fonts.sizeRegular,
                               color: Color(0xFF4F4F53),
                             ),
                           ),

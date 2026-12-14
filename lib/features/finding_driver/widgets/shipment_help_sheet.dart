@@ -1,5 +1,5 @@
-import 'package:movezo/core/constants/common_images.dart';
-import 'package:movezo/core/widgets/app_image_icon.dart';
+import 'package:movezo/core/widgets/movezo_close_button.dart';
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -267,19 +267,7 @@ class _ShipmentHelpSheetState extends State<ShipmentHelpSheet> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                InkWell(
-                  onTap: () => Navigator.pop(context),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: const Color(0xFFEDEDED)),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const AppImageIcon(CommonImages.clear, size: 16),
-                  ),
-                ),
+                MovezoCloseButton(onTap: () => Navigator.pop(context)),
               ],
             ),
             const SizedBox(height: 16),
@@ -437,63 +425,11 @@ class _SheetButton extends StatelessWidget {
   final bool filled;
 
   @override
-  Widget build(BuildContext context) {
-    final enabled = onTap != null;
-    final foreground = filled
-        ? (enabled || loading ? Colors.white : const Color(0xFF9E9E9E))
-        : (enabled ? colorsecondary : const Color(0xFF9E9E9E));
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Ink(
-          height: 45,
-          decoration: BoxDecoration(
-            gradient: filled && (enabled || loading)
-                ? const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xFF1648FF), Color(0xFF262AC1)],
-                  )
-                : null,
-            color: filled && !(enabled || loading)
-                ? const Color(0xFFEDEDED)
-                : (filled ? null : Colors.white),
-            border: filled
-                ? null
-                : Border.all(
-                    color: enabled ? colorsecondary : const Color(0xFFDADADA),
-                    width: 1.4,
-                  ),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (loading)
-                SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: foreground,
-                  ),
-                )
-              else
-                Icon(icon, size: 18, color: foreground),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: _style(14, FontWeight.w700, foreground),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MovezoButton(
+    label: label,
+    onPressed: onTap,
+    loading: loading,
+    outlined: !filled,
+    icon: Icon(icon),
+  );
 }

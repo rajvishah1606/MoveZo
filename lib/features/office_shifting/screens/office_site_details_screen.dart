@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/route_point_marker.dart';
 import 'package:movezo/routes/app_navigator.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -454,7 +455,7 @@ class _OfficeSiteDetailsScreenState extends State<OfficeSiteDetailsScreen> {
           initialLatLng: LatLng(selection.latitude, selection.longitude),
           title: widget.isPickup ? 'Pick-Up Location' : 'Drop Location',
           confirmButtonLabel: 'Confirm Location',
-          pinColor: officeBlue,
+          pinColor: widget.isPickup ? officeBlue : RoutePointMarker.dropColor,
         ),
       ),
     );

@@ -1,3 +1,5 @@
+import 'package:movezo/core/widgets/movezo_close_button.dart';
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,7 +7,7 @@ import 'package:flutter/services.dart';
 import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_font.dart';
 import '../../../core/constants/common_images.dart';
-import '../../../core/widgets/app_image_icon.dart';
+import '../../../core/constants/layout_constants.dart';
 
 /// Offer shown by the first Home banner. The code and terms are fixed copy
 /// from the supplied design until the backend serves a coupon.
@@ -14,8 +16,6 @@ const firstBookingOfferCode = 'FIRST20';
 const _bgTop = Color(0xFFD9E3FF);
 const _titleColor = Color(0xFF1F1F1F);
 const _mutedColor = Color(0xFF6B6B70);
-const _blue = Color(0xFF1F3BFF);
-const _blueDark = Color(0xFF2A2FD0);
 const _dashBlue = Color(0xFFA9B4F5);
 
 TextStyle _style(double size, FontWeight w, [Color c = _titleColor]) =>
@@ -79,23 +79,9 @@ class FirstBookingOfferPopup extends StatelessWidget {
                     Positioned(
                       top: 12,
                       right: 12,
-                      child: Material(
-                        color: colorWhite,
-                        borderRadius: BorderRadius.circular(10),
-                        child: InkWell(
-                          key: const ValueKey('first-booking-offer-close'),
-                          borderRadius: BorderRadius.circular(10),
-                          onTap: () => Navigator.pop(context),
-                          child: const SizedBox(
-                            width: 36,
-                            height: 36,
-                            child: AppImageIcon(
-                              CommonImages.clear,
-                              size: 18,
-                              color: _titleColor,
-                            ),
-                          ),
-                        ),
+                      child: MovezoCloseButton(
+                        key: const ValueKey('first-booking-offer-close'),
+                        onTap: () => Navigator.pop(context),
                       ),
                     ),
                   ],
@@ -122,7 +108,7 @@ class FirstBookingOfferPopup extends StatelessWidget {
                             child: CustomPaint(
                               painter: _DashedBorderPainter(),
                               child: Container(
-                                height: 56,
+                                height: MovezoLayout.buttonHeight,
                                 alignment: Alignment.centerLeft,
                                 padding: const EdgeInsets.only(left: 18),
                                 child: Text(
@@ -132,33 +118,13 @@ class FirstBookingOfferPopup extends StatelessWidget {
                               ),
                             ),
                           ),
-                          _GradientButton(
-                            key: const ValueKey('first-booking-offer-copy'),
+                          SizedBox(
                             width: 138,
-                            onTap: () => _copy(context),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.copy_rounded,
-                                  size: 20,
-                                  color: colorWhite,
-                                ),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      'offer_copy_code'.tr(),
-                                      style: _style(
-                                        15,
-                                        FontWeight.w600,
-                                        colorWhite,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            child: MovezoButton(
+                              key: const ValueKey('first-booking-offer-copy'),
+                              label: 'offer_copy_code'.tr(),
+                              onPressed: () => _copy(context),
+                              icon: const Icon(Icons.copy_rounded),
                             ),
                           ),
                         ],
@@ -183,14 +149,10 @@ class FirstBookingOfferPopup extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 18),
-                      _GradientButton(
+                      MovezoButton(
                         key: const ValueKey('first-booking-offer-book'),
-                        width: double.infinity,
-                        onTap: () => Navigator.pop(context, true),
-                        child: Text(
-                          'offer_book_now'.tr(),
-                          style: _style(18, FontWeight.w700, colorWhite),
-                        ),
+                        label: 'offer_book_now'.tr(),
+                        onPressed: () => Navigator.pop(context, true),
                       ),
                     ],
                   ),
@@ -241,40 +203,4 @@ class _DashedBorderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedBorderPainter oldDelegate) => false;
-}
-
-class _GradientButton extends StatelessWidget {
-  const _GradientButton({
-    super.key,
-    required this.width,
-    required this.onTap,
-    required this.child,
-  });
-
-  final double width;
-  final VoidCallback onTap;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: width,
-    height: 56,
-    child: Material(
-      borderRadius: BorderRadius.circular(12),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [_blue, _blueDark],
-          ),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          child: Center(child: child),
-        ),
-      ),
-    ),
-  );
 }

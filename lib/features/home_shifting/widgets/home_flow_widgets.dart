@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/core/constants/common_images.dart';
 import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:movezo/core/widgets/movezo_text_field.dart';
@@ -90,13 +91,13 @@ class HomeFlowAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String? subtitle;
 
   @override
-  Size get preferredSize => const Size.fromHeight(85);
+  Size get preferredSize => const Size.fromHeight(66);
 
   @override
   Widget build(BuildContext context) {
     return AppBar(
       automaticallyImplyLeading: false,
-      toolbarHeight: 85,
+      toolbarHeight: 66,
       elevation: 0,
       surfaceTintColor: Colors.transparent,
       backgroundColor: colorbackground,
@@ -118,7 +119,7 @@ class HomeFlowAppBar extends StatelessWidget implements PreferredSizeWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: homeShiftingText(14, FontWeight.w700),
+                    style: homeShiftingText(12, FontWeight.w700),
                   ),
                   const SizedBox(height: 3),
                   Text(
@@ -276,61 +277,12 @@ class HomePrimaryButton extends StatelessWidget {
     );
   }
 
-  Widget _button() {
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: isLoading ? null : onPressed,
-        child: Ink(
-          height: 45,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [homeShiftingBlue, homeShiftingDarkBlue],
-            ),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: isLoading
-              ? const Center(
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  ),
-                )
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: homeShiftingText(
-                          16,
-                          FontWeight.w700,
-                          Colors.white,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                    const Icon(
-                      Icons.arrow_forward,
-                      size: 18,
-                      color: Colors.white,
-                    ),
-                  ],
-                ),
-        ),
-      ),
-    );
-  }
+  Widget _button() => MovezoButton(
+    label: label,
+    onPressed: onPressed,
+    loading: isLoading,
+    trailingIcon: Icons.arrow_forward,
+  );
 }
 
 /// Full-width gradient CTA used inside Home Shifting bottom sheets; it is the
@@ -346,31 +298,8 @@ class HomeSheetButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
-    borderRadius: BorderRadius.circular(10),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onPressed,
-      child: Ink(
-        height: 45,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [homeShiftingBlue, homeShiftingDarkBlue],
-          ),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: homeShiftingText(16, FontWeight.w700, Colors.white),
-          ),
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      MovezoButton(label: label, onPressed: onPressed);
 }
 
 class HomeInlineMessage extends StatelessWidget {

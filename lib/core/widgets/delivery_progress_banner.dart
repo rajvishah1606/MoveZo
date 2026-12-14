@@ -125,7 +125,10 @@ class DeliveryProgressCard extends StatelessWidget {
                       notification.body,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: _muted, fontSize: 13),
+                      style: const TextStyle(
+                        color: _muted,
+                        fontSize: Fonts.sizeRegular,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -134,7 +137,7 @@ class DeliveryProgressCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: _navy,
-                        fontSize: 20,
+                        fontSize: Fonts.sizeHeading,
                         height: 1.15,
                         fontWeight: FontWeight.w800,
                         fontFamily: Fonts.satoshiBold,
@@ -209,7 +212,7 @@ class DeliveryProgressCard extends StatelessWidget {
                           notification.stepLabel!,
                           style: const TextStyle(
                             color: _blue,
-                            fontSize: 11,
+                            fontSize: Fonts.sizeRegular,
                             fontWeight: FontWeight.w600,
                           ),
                         ),

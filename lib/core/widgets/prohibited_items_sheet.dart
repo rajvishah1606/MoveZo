@@ -1,3 +1,5 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
+import 'package:movezo/core/widgets/movezo_close_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -70,7 +72,7 @@ class ProhibitedItemsSheet extends StatelessWidget {
                           'restricted_title'.tr(),
                           style: const TextStyle(
                             fontFamily: Fonts.fontFamily,
-                            fontSize: 20,
+                            fontSize: Fonts.sizeTitle,
                             fontWeight: FontWeight.w700,
                             color: _title,
                           ),
@@ -80,7 +82,7 @@ class ProhibitedItemsSheet extends StatelessWidget {
                           'restricted_subtitle'.tr(),
                           style: const TextStyle(
                             fontFamily: Fonts.fontFamily,
-                            fontSize: 14,
+                            fontSize: Fonts.sizeRegular,
                             color: _muted,
                           ),
                         ),
@@ -88,20 +90,9 @@ class ProhibitedItemsSheet extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  InkWell(
+                  MovezoCloseButton(
                     key: const ValueKey('prohibited-items-close'),
-                    borderRadius: BorderRadius.circular(10),
                     onTap: () => Navigator.pop(context),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE5E7EB)),
-                      ),
-                      child: const Icon(Icons.close, size: 20, color: _title),
-                    ),
                   ),
                 ],
               ),
@@ -123,44 +114,11 @@ class ProhibitedItemsSheet extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 24),
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  key: const ValueKey('prohibited-items-ok'),
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => Navigator.pop(context),
-                  child: Ink(
-                    height: 52,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0xFF1648FF), Color(0xFF262AC1)],
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'restricted_ok'.tr(),
-                          style: const TextStyle(
-                            fontFamily: Fonts.fontFamily,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        const Icon(
-                          Icons.arrow_forward,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              MovezoButton(
+                key: const ValueKey('prohibited-items-ok'),
+                label: 'restricted_ok'.tr(),
+                onPressed: () => Navigator.pop(context),
+                trailingIcon: Icons.arrow_forward,
               ),
             ],
           ),
@@ -215,7 +173,7 @@ class _WarningBanner extends StatelessWidget {
                       'restricted_banner'.tr(),
                       style: const TextStyle(
                         fontFamily: Fonts.fontFamily,
-                        fontSize: 15,
+                        fontSize: Fonts.sizeRegular,
                         height: 1.3,
                         color: Color(0xFF4B4B52),
                       ),
@@ -246,14 +204,17 @@ class _ItemColumn extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('•  ', style: TextStyle(fontSize: 14, color: _title)),
+              const Text(
+                '•  ',
+                style: TextStyle(fontSize: Fonts.sizeRegular, color: _title),
+              ),
               Expanded(
                 child: Text(
                   key.tr(),
                   key: ValueKey(key),
                   style: const TextStyle(
                     fontFamily: Fonts.fontFamily,
-                    fontSize: 14,
+                    fontSize: Fonts.sizeRegular,
                     height: 1.25,
                     color: _title,
                   ),

@@ -1,7 +1,7 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_font.dart';
 import '../../../core/constants/layout_constants.dart';
 import '../../../core/widgets/movezo_bottom_sheet.dart';
@@ -15,8 +15,6 @@ Future<void> showInvoiceReadySheet(
   VoidCallback? onView,
   required Future<void> Function(Rect? origin) onShare,
 }) {
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
-  const minimumSize = Size.fromHeight(46);
   return showMovezoModalBottomSheet<void>(
     context: context,
     builder: (sheetContext) => SafeArea(
@@ -42,29 +40,24 @@ Future<void> showInvoiceReadySheet(
               children: [
                 if (onView != null) ...[
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: MovezoButton(
                       key: const ValueKey('invoice-ready-view'),
+                      label: 'invoice_view'.tr(),
                       onPressed: () {
                         Navigator.pop(sheetContext);
                         onView();
                       },
-                      icon: const Icon(Icons.visibility_outlined, size: 18),
-                      label: Text('invoice_view'.tr()),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: minimumSize,
-                        foregroundColor: colorsecondary,
-                        side: BorderSide(color: colorsecondary),
-                        shape: shape,
-                        textStyle: Fonts.bold(),
-                      ),
+                      outlined: true,
+                      icon: const Icon(Icons.visibility_outlined),
                     ),
                   ),
                   const SizedBox(width: 12),
                 ],
                 Expanded(
                   child: Builder(
-                    builder: (buttonContext) => FilledButton.icon(
+                    builder: (buttonContext) => MovezoButton(
                       key: const ValueKey('invoice-ready-share'),
+                      label: 'invoice_share'.tr(),
                       onPressed: () async {
                         final messenger = ScaffoldMessenger.of(context);
                         try {
@@ -80,15 +73,7 @@ Future<void> showInvoiceReadySheet(
                           );
                         }
                       },
-                      icon: const Icon(Icons.share_outlined, size: 18),
-                      label: Text('invoice_share'.tr()),
-                      style: FilledButton.styleFrom(
-                        minimumSize: minimumSize,
-                        backgroundColor: colorsecondary,
-                        foregroundColor: Colors.white,
-                        shape: shape,
-                        textStyle: Fonts.bold(),
-                      ),
+                      icon: const Icon(Icons.share_outlined),
                     ),
                   ),
                 ),

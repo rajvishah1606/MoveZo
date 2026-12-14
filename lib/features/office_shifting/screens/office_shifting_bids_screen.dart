@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/routes/app_navigator.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -128,16 +129,11 @@ class _OfficeShiftingBidsScreenState extends State<OfficeShiftingBidsScreen> {
                     ),
                   ),
                   SizedBox(
-                    width: 88,
-                    child: FilledButton(
+                    width: 96,
+                    child: MovezoButton(
+                      label: 'office_auto_select'.tr(),
                       onPressed: () => _accepted(context),
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('office_auto_select'.tr()),
-                      ),
+                      compact: true,
                     ),
                   ),
                 ],
@@ -377,14 +373,11 @@ class _MoverCard extends StatelessWidget {
             Text(data.$3, style: officeText(14, FontWeight.w700)),
             const SizedBox(height: 8),
             SizedBox(
-              height: 26,
-              child: FilledButton(
+              width: 96,
+              child: MovezoButton(
+                label: 'office_accept_bid'.tr(),
                 onPressed: onAccept,
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  textStyle: officeText(8, FontWeight.w700),
-                ),
-                child: Text('office_accept_bid'.tr()),
+                compact: true,
               ),
             ),
           ],

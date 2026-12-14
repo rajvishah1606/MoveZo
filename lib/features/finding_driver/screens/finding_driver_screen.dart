@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_confirm_dialog.dart';
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -136,19 +137,12 @@ class _FindingDriverScreenState extends State<FindingDriverScreen>
   Future<void> _showSearchExpired(String message) async {
     if (!mounted) return;
     unawaited(context.read<OrdersProvider>().loadOrders(refresh: true));
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        key: const ValueKey('finding-driver-search-expired'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(MaterialLocalizations.of(dialogContext).okButtonLabel),
-          ),
-        ],
-      ),
+    await showMovezoConfirmDialog(
+      context,
+      title: 'no_driver_accepted_title'.tr(),
+      message: message,
+      confirmLabel: 'ok'.tr(),
+      dialogKey: const ValueKey('finding-driver-search-expired'),
     );
     if (mounted) DashboardNavigation.returnToHome(context);
   }
@@ -523,7 +517,7 @@ class _SearchAgainCard extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 130),
           child: TripOutlinedButton(
             key: const ValueKey('finding-driver-search-again'),
-            height: 38,
+            compact: true,
             label: 'search_again'.tr(),
             onPressed: onSearchAgain,
           ),

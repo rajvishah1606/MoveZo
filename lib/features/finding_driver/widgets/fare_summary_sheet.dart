@@ -1,10 +1,8 @@
-import 'package:movezo/core/constants/common_images.dart';
-import 'package:movezo/core/widgets/app_image_icon.dart';
+import 'package:movezo/core/widgets/movezo_close_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' as intl;
 
-import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_font.dart';
 import '../../../core/utlis/localization_extension.dart';
 import '../../../core/widgets/movezo_dashed_line.dart';
@@ -153,23 +151,9 @@ class FareSummarySheet extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(right: 20, bottom: 14),
-          child: Material(
-            color: colorWhite,
-            shape: const CircleBorder(),
-            elevation: 2,
-            child: InkWell(
-              key: const ValueKey('fare-summary-close'),
-              customBorder: const CircleBorder(),
-              onTap: () => Navigator.pop(context),
-              child: const SizedBox.square(
-                dimension: 52,
-                child: AppImageIcon(
-                  CommonImages.clear,
-                  size: 26,
-                  color: _titleColor,
-                ),
-              ),
-            ),
+          child: MovezoCloseButton(
+            key: const ValueKey('fare-summary-close'),
+            onTap: () => Navigator.pop(context),
           ),
         ),
         Flexible(
@@ -190,7 +174,7 @@ class FareSummarySheet extends StatelessWidget {
                       'fare_summary_title'.tr(),
                       style: const TextStyle(
                         fontFamily: Fonts.fontFamily,
-                        fontSize: 18,
+                        fontSize: Fonts.sizeTitle,
                         fontWeight: FontWeight.w700,
                         color: _titleColor,
                       ),
@@ -290,7 +274,7 @@ class FareSummarySheet extends StatelessWidget {
               label,
               style: TextStyle(
                 fontFamily: Fonts.fontFamily,
-                fontSize: size,
+                fontSize: Fonts.sizeFor(size, weight),
                 fontWeight: weight,
                 color: color,
               ),
@@ -302,7 +286,7 @@ class FareSummarySheet extends StatelessWidget {
             key: ValueKey(key),
             style: TextStyle(
               fontFamily: Fonts.fontFamily,
-              fontSize: size,
+              fontSize: Fonts.sizeFor(size, weight),
               fontWeight: weight,
               color: valueColor ?? color,
             ),

@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/core/constants/common_images.dart';
 import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:movezo/core/widgets/movezo_text_field.dart';
@@ -430,7 +431,7 @@ class _PickUpLoationSaveState extends State<PickUpLoactionSave> {
             child: Text(
               '${'use_my_mobile_number'.tr()} : $myNumber',
               style: const TextStyle(
-                fontSize: 13,
+                fontSize: Fonts.sizeRegular,
                 fontFamily: Fonts.satoshiMedium,
                 color: Colors.black87,
               ),
@@ -740,8 +741,9 @@ class _PickUpLoationSaveState extends State<PickUpLoactionSave> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 16),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       flex: 1,
@@ -846,34 +848,10 @@ class _PickUpLoationSaveState extends State<PickUpLoactionSave> {
           20,
         ),
         decoration: movezoBottomSurfaceDecoration,
-        child: SizedBox(
-          height: 56,
-          width: double.infinity,
-          child: ElevatedButton(
-            onPressed: _onSubmit,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: colorPrimary,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'submit'.tr(),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-                SizedBox(width: 10),
-                Icon(Icons.arrow_forward, color: Colors.white),
-              ],
-            ),
-          ),
+        child: MovezoButton(
+          label: 'submit'.tr(),
+          onPressed: _onSubmit,
+          trailingIcon: Icons.arrow_forward,
         ),
       ),
     );
@@ -921,8 +899,10 @@ class _PickUpLoationSaveState extends State<PickUpLoactionSave> {
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text(
                       label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: Fonts.sizeBold,
+                        fontSize: Fonts.sizeRegular,
                         fontWeight: FontWeight.w600,
                         color: Colors.grey,
                       ),

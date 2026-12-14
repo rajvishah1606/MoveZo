@@ -1,4 +1,4 @@
-import 'package:movezo/core/widgets/app_image_icon.dart';
+import 'package:movezo/core/widgets/movezo_close_button.dart';
 import 'package:movezo/routes/app_navigator.dart';
 import 'package:movezo/features/address/model/recent_address_model.dart';
 import 'package:movezo/features/address/model/address_listmodel.dart';
@@ -14,6 +14,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/layout_constants.dart';
 import '../../../core/constants/color_constant.dart';
+import '../../../core/constants/common_font.dart';
 import '../../../core/constants/common_images.dart';
 import '../../../core/services/google_routes_service.dart';
 import '../../../core/widgets/movezo_info_button.dart';
@@ -293,7 +294,7 @@ class _HomeShiftingDetailsScreenState extends State<HomeShiftingDetailsScreen> {
           initialLatLng: const LatLng(23.0395, 72.5660),
           title: pickup ? 'Pick-Up Location' : 'Drop Location',
           confirmButtonLabel: 'Confirm Location',
-          pinColor: homeShiftingBlue,
+          pinColor: pickup ? homeShiftingBlue : RoutePointMarker.dropColor,
         ),
       ),
     );
@@ -1094,19 +1095,7 @@ class _HomeAddOtherItemSheetState extends State<_HomeAddOtherItemSheet> {
                   ],
                 ),
               ),
-              InkWell(
-                onTap: () => AppNavigator.pop(context),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: const Color(0xFFEDEDED)),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const AppImageIcon(CommonImages.clear, size: 16),
-                ),
-              ),
+              MovezoCloseButton(onTap: () => AppNavigator.pop(context)),
             ],
           ),
           const SizedBox(height: 30),
@@ -1448,7 +1437,7 @@ class HomeShiftingServicesScreen extends StatelessWidget {
                   child: LegalNotice(
                     lead: 'legal_home_agree'.tr(),
                     documents: const [LegalDocument.homeShiftingTerms],
-                    fontSize: 10 + homeShiftingTextSizeIncrease,
+                    fontSize: Fonts.sizeRegular,
                   ),
                 ),
               ],
@@ -1598,19 +1587,7 @@ class HomeShiftingOptionsScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  InkWell(
-                    onTap: () => Navigator.pop(sheetContext),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: const Color(0xFFEDEDED)),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const AppImageIcon(CommonImages.clear, size: 16),
-                    ),
-                  ),
+                  MovezoCloseButton(onTap: () => Navigator.pop(sheetContext)),
                 ],
               ),
               const SizedBox(height: 30),
@@ -1959,7 +1936,7 @@ class _HomeRouteSummary extends StatelessWidget {
     final grey = homeShiftingText(9, FontWeight.w400, const Color(0xFF6F6F6F));
     Widget point(Color color, String text, {bool last = false}) => RouteRailRow(
       color: color,
-      lineHeight: 11 * 1.3,
+      lineHeight: Fonts.sizeBold * 1.3,
       first: !last,
       last: last,
       child: Text(

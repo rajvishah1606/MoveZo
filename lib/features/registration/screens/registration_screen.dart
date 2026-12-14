@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/core/widgets/movezo_text_field.dart';
 import 'package:movezo/core/widgets/inline_field_validation.dart';
 import 'package:movezo/core/widgets/movezo_logo.dart';
@@ -37,7 +38,7 @@ class RegistrationScreen extends StatelessWidget {
               Text(
                 "signup".tr(),
                 style: TextStyle(
-                  fontSize: 20,
+                  fontSize: Fonts.sizeHeading,
                   fontWeight: FontWeight.w700,
                   fontFamily: Fonts.helveticaRegular,
                   color: colorregulartext,
@@ -131,45 +132,10 @@ class RegistrationScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
 
-                    SizedBox(
-                      width: double.infinity,
-                      height: 54,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: primaryGradient,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            elevation: 0,
-                          ),
-                          onPressed: () => provider.requestSignupOtp(context),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                "signup".tr(),
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: colorWhite,
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              Icon(
-                                Icons.arrow_forward,
-                                color: colorWhite,
-                                size: 20,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    MovezoButton(
+                      label: 'signup'.tr(),
+                      onPressed: () => provider.requestSignupOtp(context),
+                      trailingIcon: Icons.arrow_forward,
                     ),
                   ],
                 ),

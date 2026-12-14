@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/route_point_marker.dart';
 import 'package:movezo/routes/app_navigator.dart';
 import 'package:movezo/features/address/model/recent_address_model.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -268,7 +269,7 @@ class _OfficeShiftingSitesScreenState extends State<OfficeShiftingSitesScreen> {
           confirmButtonLabel: isPickup
               ? 'Confirm Pickup Location'
               : 'Confirm Drop Location',
-          pinColor: officeBlue,
+          pinColor: isPickup ? officeBlue : RoutePointMarker.dropColor,
         ),
       ),
     );

@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -149,7 +150,7 @@ Future<void> showFlexHowItWorksSheet(
           const SizedBox(height: 16),
           const _FlexBadge(),
           const SizedBox(height: 8),
-          Text('flex_how_title'.tr(), style: _style(22, FontWeight.w700)),
+          Text('flex_how_title'.tr(), style: _style(16, FontWeight.w700)),
           const SizedBox(height: 16),
           _FlexPoints(windowMinutes: windowMinutes),
           _TermsLink(
@@ -158,17 +159,11 @@ Future<void> showFlexHowItWorksSheet(
             onTap: () => _openFullTerms(sheetContext),
           ),
           const SizedBox(height: 20),
-          OutlinedButton(
+          MovezoButton(
             key: const ValueKey('flex-got-it'),
+            label: 'flex_got_it'.tr(),
             onPressed: () => Navigator.pop(sheetContext),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              side: BorderSide(color: colorsecondary, width: 1.5),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Text('flex_got_it'.tr(), style: _style(17, FontWeight.w500)),
+            outlined: true,
           ),
         ],
       ),
@@ -321,7 +316,7 @@ class _FlexRulesSheetState extends State<_FlexRulesSheet> {
           children: [
             const _Grabber(),
             const SizedBox(height: 20),
-            Text('flex_first_title'.tr(), style: _style(22, FontWeight.w700)),
+            Text('flex_first_title'.tr(), style: _style(16, FontWeight.w700)),
             const SizedBox(height: 4),
             Text(
               'flex_first_subtitle'.tr(),
@@ -459,7 +454,7 @@ class _FlexPaymentSheet extends StatelessWidget {
         children: [
           const _Grabber(),
           const SizedBox(height: 16),
-          Text('flex_pay_title'.tr(), style: _style(20, FontWeight.w700)),
+          Text('flex_pay_title'.tr(), style: _style(16, FontWeight.w700)),
           const SizedBox(height: 4),
           Text(
             'flex_pay_subtitle'.tr(),
@@ -535,7 +530,7 @@ class _FlexConfirmSheet extends StatelessWidget {
             const SizedBox(height: 16),
             const _FlexBadge(),
             const SizedBox(height: 8),
-            Text('flex_confirm_title'.tr(), style: _style(20, FontWeight.w700)),
+            Text('flex_confirm_title'.tr(), style: _style(16, FontWeight.w700)),
             const SizedBox(height: 4),
             Text(
               'flex_confirm_body'.tr(args: ['${eligibility.windowMinutes}']),

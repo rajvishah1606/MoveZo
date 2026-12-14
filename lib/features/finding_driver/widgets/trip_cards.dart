@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -32,7 +33,7 @@ TextStyle tripText(
   double height = 1.3,
 }) => TextStyle(
   fontFamily: Fonts.fontFamily,
-  fontSize: size,
+  fontSize: Fonts.sizeFor(size, weight),
   fontWeight: weight,
   color: color,
   height: height,
@@ -196,7 +197,7 @@ class TripRoute extends StatelessWidget {
             TripPointKind.stop => tripStopColor,
             TripPointKind.drop => tripDropColor,
           },
-          lineHeight: 12 * 1.3,
+          lineHeight: Fonts.sizeRegular * 1.3,
           first: index == 0,
           last: index == points.length - 1,
           spacing: 11,
@@ -326,35 +327,35 @@ class TripPlace extends StatelessWidget {
     const muted = Color(0xFF75787E);
     return RouteRailRow(
       color: color,
-      lineHeight: 12.5 * 1.3,
+      lineHeight: Fonts.sizeBold * 1.3,
       first: first,
       last: !connected,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      title.isEmpty ? 'order_details_unavailable'.tr() : title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: tripText(12.5, weight: FontWeight.w700),
-                    ),
-                  ),
-                  if (badge != null) ...[const SizedBox(width: 6), badge!],
-                ],
+              Flexible(
+                child: Text(
+                  title.isEmpty ? 'order_details_unavailable'.tr() : title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: tripText(12.5, weight: FontWeight.w700),
+                ),
               ),
-              for (final line in [rest, ?contact])
-                if (line.isNotEmpty)
-                  Text(
-                    line,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: tripText(10.5, color: muted),
-                  ),
+              if (badge != null) ...[const SizedBox(width: 6), badge!],
             ],
           ),
+          for (final line in [rest, ?contact])
+            if (line.isNotEmpty)
+              Text(
+                line,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: tripText(10.5, color: muted),
+              ),
+        ],
+      ),
     );
   }
 }
@@ -605,87 +606,22 @@ class TripNoteCard extends StatelessWidget {
   );
 }
 
-/// Full-width blue gradient button (44 px, 8 px radius).
+/// Full-width blue gradient button.
 class TripGradientButton extends StatelessWidget {
   const TripGradientButton({
     required this.label,
     required this.onPressed,
     this.isBusy = false,
-    this.height = 44,
     super.key,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool isBusy;
-  final double height;
 
   @override
-  Widget build(BuildContext context) {
-    final enabled = onPressed != null || isBusy;
-    return Semantics(
-      button: true,
-      enabled: onPressed != null,
-      child: Material(
-        color: Colors.transparent,
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: enabled ? primaryGradient : null,
-            color: enabled ? null : const Color(0xFFC7CBD6),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: InkWell(
-            onTap: isBusy ? null : onPressed,
-            borderRadius: BorderRadius.circular(8),
-            child: _ButtonLabel(
-              height: height,
-              child: isBusy
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: tripText(
-                        15,
-                        weight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Centres a button's content at [height], growing only for large text. An
-/// aligned Container would instead fill a bottom bar's whole height.
-class _ButtonLabel extends StatelessWidget {
-  const _ButtonLabel({required this.height, required this.child});
-
-  final double height;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: BoxConstraints(minHeight: height),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      // Long labels shrink a little, so buttons side by side stay level.
-      child: Center(
-        heightFactor: 1,
-        child: FittedBox(fit: BoxFit.scaleDown, child: child),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      MovezoButton(label: label, onPressed: onPressed, loading: isBusy);
 }
 
 /// White outlined button beside or instead of a gradient one.
@@ -695,7 +631,7 @@ class TripOutlinedButton extends StatelessWidget {
     required this.onPressed,
     this.color,
     this.borderColor = const Color(0xFFE2E2E2),
-    this.height = 44,
+    this.compact = false,
     super.key,
   });
 
@@ -705,36 +641,18 @@ class TripOutlinedButton extends StatelessWidget {
   /// Text colour; the app blue by default.
   final Color? color;
   final Color borderColor;
-  final double height;
+
+  /// The smaller button used inside cards.
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(8),
-    child: InkWell(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(8),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border.all(color: borderColor),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: _ButtonLabel(
-          height: height,
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: tripText(
-              15,
-              weight: FontWeight.w700,
-              color: color ?? colorsecondary,
-            ),
-          ),
-        ),
-      ),
-    ),
+  Widget build(BuildContext context) => MovezoButton(
+    label: label,
+    onPressed: onPressed,
+    outlined: true,
+    color: color,
+    borderColor: borderColor,
+    compact: compact,
   );
 }
 

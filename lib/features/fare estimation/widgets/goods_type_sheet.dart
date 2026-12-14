@@ -1,3 +1,5 @@
+import 'package:movezo/core/widgets/movezo_close_button.dart';
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -93,26 +95,15 @@ class _GoodsTypeSheetState extends State<GoodsTypeSheet> {
                       'select_goods_type'.tr(),
                       style: const TextStyle(
                         fontFamily: Fonts.fontFamily,
-                        fontSize: 20,
+                        fontSize: Fonts.sizeTitle,
                         fontWeight: FontWeight.w700,
                         color: _title,
                       ),
                     ),
                   ),
-                  InkWell(
+                  MovezoCloseButton(
                     key: const ValueKey('goods-type-close'),
-                    borderRadius: BorderRadius.circular(10),
                     onTap: () => Navigator.pop(context),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFEFEFEF)),
-                      ),
-                      child: const Icon(Icons.close, size: 20, color: _title),
-                    ),
                   ),
                 ],
               ),
@@ -170,7 +161,7 @@ class _GoodsTypeSheetState extends State<GoodsTypeSheet> {
                 goodsTypeLabel(type),
                 style: const TextStyle(
                   fontFamily: Fonts.fontFamily,
-                  fontSize: 15,
+                  fontSize: Fonts.sizeRegular,
                   color: _title,
                 ),
               ),
@@ -189,14 +180,14 @@ class _GoodsTypeSheetState extends State<GoodsTypeSheet> {
     textCapitalization: TextCapitalization.sentences,
     style: const TextStyle(
       fontFamily: Fonts.fontFamily,
-      fontSize: 15,
+      fontSize: Fonts.sizeRegular,
       color: _title,
     ),
     decoration: InputDecoration(
       hintText: 'goods_other_hint'.tr(),
       hintStyle: const TextStyle(
         fontFamily: Fonts.fontFamily,
-        fontSize: 15,
+        fontSize: Fonts.sizeRegular,
         fontStyle: FontStyle.italic,
         color: _muted,
       ),
@@ -205,7 +196,7 @@ class _GoodsTypeSheetState extends State<GoodsTypeSheet> {
       suffixText: '${_otherController.text.length}/$_otherMaxLength',
       suffixStyle: const TextStyle(
         fontFamily: Fonts.fontFamily,
-        fontSize: 11,
+        fontSize: Fonts.sizeRegular,
         color: _muted,
       ),
       isDense: true,
@@ -226,41 +217,8 @@ class _GoodsTypeSheetState extends State<GoodsTypeSheet> {
     required String label,
     required bool filled,
     required VoidCallback? onTap,
-  }) => Material(
-    color: Colors.transparent,
-    child: InkWell(
-      key: key,
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Ink(
-        height: 52,
-        decoration: BoxDecoration(
-          gradient: filled
-              ? LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: onTap == null
-                      ? const [Color(0xFFB8BCC8), Color(0xFFA3A7B5)]
-                      : const [Color(0xFF1648FF), Color(0xFF262AC1)],
-                )
-              : null,
-          border: filled ? null : Border.all(color: _blue, width: 1.2),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontFamily: Fonts.fontFamily,
-              fontSize: 17,
-              fontWeight: FontWeight.w500,
-              color: filled ? Colors.white : const Color(0xFF333333),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
+  }) =>
+      MovezoButton(key: key, label: label, onPressed: onTap, outlined: !filled);
 }
 
 /// Red "Do not share restricted Items" warning with "See all >", which opens

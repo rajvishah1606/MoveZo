@@ -1,4 +1,5 @@
-import '../../../core/widgets/movezo_info_button.dart';
+import 'package:movezo/core/widgets/movezo_confirm_dialog.dart';
+import 'package:movezo/core/widgets/movezo_button.dart';
 import '../../../core/constants/common_font.dart';
 import '../../support/widgets/dispute_trip_card.dart';
 import 'package:movezo/core/constants/common_images.dart';
@@ -557,23 +558,25 @@ class OfficeEpodInvoiceScreen extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: OutlinedButton.icon(
+              child: MovezoButton(
+                label: 'btn_download_invoice'.tr(),
                 onPressed: () {},
-                icon: const Icon(Icons.download, size: 18),
-                label: FittedBox(child: Text('btn_download_invoice'.tr())),
+                outlined: true,
+                icon: const Icon(Icons.download),
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: OutlinedButton.icon(
+              child: MovezoButton(
+                label: 'btn_raise_dispute'.tr(),
                 onPressed: () => AppNavigator.pushRoute(
                   context,
                   MaterialPageRoute(
                     builder: (_) => const OfficeDisputeScreen(),
                   ),
                 ),
+                outlined: true,
                 icon: const Icon(Icons.warning_amber, color: Colors.red),
-                label: FittedBox(child: Text('btn_raise_dispute'.tr())),
               ),
             ),
           ],
@@ -634,20 +637,13 @@ class _OfficeRateTripScreenState extends State<OfficeRateTripScreen> {
   Future<void> _submit() async {
     if (!await _rating!.submit() || !mounted) return;
     // Confirmed on screen before leaving, so it cannot be missed.
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        key: const ValueKey('rating-thanks-dialog'),
-        backgroundColor: Colors.white,
-        title: Text('rating_thanks'.tr()),
-        actions: [
-          MovezoSheetPrimaryButton(
-            key: const ValueKey('rating-thanks-ok'),
-            label: 'ok'.tr(),
-            onPressed: () => AppNavigator.pop(dialogContext),
-          ),
-        ],
-      ),
+    await showMovezoConfirmDialog(
+      context,
+      title: 'rating_thanks'.tr(),
+      confirmLabel: 'ok'.tr(),
+      barrierDismissible: true,
+      dialogKey: const ValueKey('rating-thanks-dialog'),
+      confirmKey: const ValueKey('rating-thanks-ok'),
     );
     if (mounted) AppNavigator.popToFirst(context);
   }

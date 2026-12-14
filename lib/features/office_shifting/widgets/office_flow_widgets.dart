@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/core/widgets/movezo_text_field.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -102,13 +103,13 @@ class OfficeFlowAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool exitToHome;
 
   @override
-  Size get preferredSize => const Size.fromHeight(85);
+  Size get preferredSize => const Size.fromHeight(66);
 
   @override
   Widget build(BuildContext context) {
     return AppBar(
       automaticallyImplyLeading: false,
-      toolbarHeight: 85,
+      toolbarHeight: 66,
       elevation: 0,
       surfaceTintColor: Colors.transparent,
       backgroundColor: colorbackground,
@@ -132,7 +133,7 @@ class OfficeFlowAppBar extends StatelessWidget implements PreferredSizeWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: officeText(14, FontWeight.w700),
+                    style: officeText(12, FontWeight.w700),
                   ),
                   const SizedBox(height: 3),
                   Text(
@@ -251,22 +252,12 @@ class SkipToHomeButton extends StatelessWidget {
   const SkipToHomeButton({super.key});
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 45,
-    child: OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        backgroundColor: Colors.white,
-        side: const BorderSide(color: Color(0xFFD8D8D8)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-      onPressed: () => DashboardNavigation.returnToHome(context),
-      child: Text(
-        'btn_skip'.tr(),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: officeText(12, FontWeight.w700, const Color(0xFF4F4F53)),
-      ),
-    ),
+  Widget build(BuildContext context) => MovezoButton(
+    label: 'btn_skip'.tr(),
+    onPressed: () => DashboardNavigation.returnToHome(context),
+    outlined: true,
+    color: const Color(0xFF4F4F53),
+    borderColor: const Color(0xFFD8D8D8),
   );
 }
 
@@ -335,75 +326,13 @@ class OfficePrimaryButton extends StatelessWidget {
     );
   }
 
-  Widget _button() {
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 150),
-        opacity: enabled ? 1 : 0.45,
-        child: _material(),
-      ),
-    );
-  }
-
-  Widget _material() {
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: isLoading || !enabled ? null : onPressed,
-        child: Ink(
-          height: 45,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [officeBlue, officeDarkBlue],
-            ),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: isLoading
-              ? const Center(
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  ),
-                )
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (leadingIcon != null) ...[
-                      leadingIcon!,
-                      const SizedBox(width: 7),
-                    ],
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: officeText(16, FontWeight.w700, Colors.white),
-                      ),
-                    ),
-                    if (leadingIcon == null) ...[
-                      const SizedBox(width: 9),
-                      const Icon(
-                        Icons.arrow_forward,
-                        size: 18,
-                        color: Colors.white,
-                      ),
-                    ],
-                  ],
-                ),
-        ),
-      ),
-    );
-  }
+  Widget _button() => MovezoButton(
+    label: label,
+    onPressed: enabled ? onPressed : null,
+    loading: isLoading,
+    icon: leadingIcon,
+    trailingIcon: leadingIcon == null ? Icons.arrow_forward : null,
+  );
 }
 
 /// Full-width gradient CTA used inside Office bottom sheets; the same 45 px
@@ -419,31 +348,8 @@ class OfficeSheetButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
-    borderRadius: BorderRadius.circular(10),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onPressed,
-      child: Ink(
-        height: 45,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [officeBlue, officeDarkBlue],
-          ),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: officeText(16, FontWeight.w700, Colors.white),
-          ),
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      MovezoButton(label: label, onPressed: onPressed);
 }
 
 /// `#FAFAFB` 6 px-radius inner panel used inside Office cards.

@@ -1,5 +1,5 @@
-import 'package:movezo/core/constants/common_images.dart';
-import 'package:movezo/core/widgets/app_image_icon.dart';
+import 'package:movezo/core/widgets/movezo_close_button.dart';
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -177,19 +177,7 @@ class _MovezoInfoSheet extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                InkWell(
-                  onTap: () => Navigator.pop(context),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: const Color(0xFFEDEDED)),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const AppImageIcon(CommonImages.clear, size: 16),
-                  ),
-                ),
+                MovezoCloseButton(onTap: () => Navigator.pop(context)),
               ],
             ),
             const SizedBox(height: 16),
@@ -332,39 +320,6 @@ class MovezoSheetPrimaryButton extends StatelessWidget {
   final bool busy;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
-    child: InkWell(
-      onTap: busy ? null : onPressed,
-      borderRadius: BorderRadius.circular(10),
-      child: Ink(
-        height: 45,
-        width: double.infinity,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: onPressed == null && !busy
-                ? const [Color(0xFFB8BCC8), Color(0xFFA3A7B5)]
-                : const [Color(0xFF1648FF), Color(0xFF262AC1)],
-          ),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Center(
-          child: busy
-              ? const SizedBox.square(
-                  dimension: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.2,
-                    color: Colors.white,
-                  ),
-                )
-              : Text(
-                  label,
-                  style: _infoStyle(16, FontWeight.w700, Colors.white),
-                ),
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      MovezoButton(label: label, onPressed: onPressed, loading: busy);
 }

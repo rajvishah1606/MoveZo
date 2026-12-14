@@ -1,4 +1,4 @@
-import '../widgets/movezo_info_button.dart';
+import 'package:movezo/core/widgets/movezo_confirm_dialog.dart';
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -35,20 +35,12 @@ class AuthSessionManager {
       final context = AppNavigator.navigatorKey.currentContext;
       if (context == null || !context.mounted) return;
 
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(titleKey.tr()),
-          content: Text(messageKey.tr()),
-          actions: [
-            MovezoSheetPrimaryButton(
-              key: const ValueKey('session-expired-ok'),
-              label: 'ok'.tr(),
-              onPressed: () => AppNavigator.pop(dialogContext),
-            ),
-          ],
-        ),
+      await showMovezoConfirmDialog(
+        context,
+        title: titleKey.tr(),
+        message: messageKey.tr(),
+        confirmLabel: 'ok'.tr(),
+        confirmKey: const ValueKey('session-expired-ok'),
       );
 
       final sessionContext = AppNavigator.navigatorKey.currentContext;

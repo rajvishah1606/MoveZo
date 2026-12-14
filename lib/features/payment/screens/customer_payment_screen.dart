@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../core/constants/common_font.dart';
 import 'package:flutter/material.dart';
@@ -297,7 +298,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                     Text(
                       'pay_using_upi'.tr(),
                       style: const TextStyle(
-                        fontSize: 18,
+                        fontSize: Fonts.sizeTitle,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -475,7 +476,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                     Text(
                       total <= 0 ? '--' : _money(total),
                       style: const TextStyle(
-                        fontSize: 20,
+                        fontSize: Fonts.sizeHeading,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -485,61 +486,30 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
               // Paid: no second payment, only the way on to the ePOD (it may
               // not be submitted yet).
               if (paid)
-                FilledButton(
-                  key: const ValueKey('customer-payment-view-epod'),
-                  onPressed: _isCheckingEpod ? null : _continueToEpod,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colorsecondary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 22,
-                      vertical: 14,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  child: Text(
-                    (_isCheckingEpod ? 'epod_checking' : 'action_epod_title')
-                        .tr(),
+                SizedBox(
+                  width: 160,
+                  child: MovezoButton(
+                    key: const ValueKey('customer-payment-view-epod'),
+                    label: 'action_epod_title'.tr(),
+                    onPressed: _continueToEpod,
+                    loading: _isCheckingEpod,
                   ),
                 )
               else
-                FilledButton.icon(
-                  key: const ValueKey('customer-payment-pay-now'),
-                  onPressed: _isLoadingUpiApps
-                      ? null
-                      : () => _paymentSheetEnabled
-                            ? _showPaymentOptions(
-                                socket: socket,
-                                driverName: driverName,
-                                amount: total,
-                              )
-                            : _showPayDriverMessage(total),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colorsecondary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 22,
-                      vertical: 14,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  iconAlignment: IconAlignment.end,
-                  icon: _isLoadingUpiApps
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.arrow_forward, size: 18),
-                  label: Text(
-                    _isLoadingUpiApps
-                        ? 'loading_payment_apps'.tr()
-                        : 'pay_now'.tr(),
+                SizedBox(
+                  width: 160,
+                  child: MovezoButton(
+                    key: const ValueKey('customer-payment-pay-now'),
+                    label: 'pay_now'.tr(),
+                    onPressed: () => _paymentSheetEnabled
+                        ? _showPaymentOptions(
+                            socket: socket,
+                            driverName: driverName,
+                            amount: total,
+                          )
+                        : _showPayDriverMessage(total),
+                    loading: _isLoadingUpiApps,
+                    trailingIcon: Icons.arrow_forward,
                   ),
                 ),
             ],

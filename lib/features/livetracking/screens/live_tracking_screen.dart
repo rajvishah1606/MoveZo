@@ -1,4 +1,5 @@
-import '../../../core/widgets/movezo_info_button.dart';
+import 'package:movezo/core/widgets/movezo_confirm_dialog.dart';
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'dart:async';
 
 import 'package:movezo/core/constants/common_font.dart';
@@ -385,10 +386,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
         ),
       ),
       const SizedBox(height: 16),
-      FilledButton(
+      MovezoButton(
         key: const ValueKey('live-tracking-back-home'),
+        label: 'booking_cancelled_home'.tr(),
         onPressed: () => DashboardNavigation.returnToHome(context),
-        child: Text('booking_cancelled_home'.tr()),
       ),
     ],
   );
@@ -670,27 +671,14 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
     if (messageKey == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          icon: Icon(
-            Icons.local_shipping_outlined,
-            color: colorsecondary,
-            size: 36,
-          ),
-          title: Text('shifting_status_update'.tr()),
-          content: Text(messageKey.tr(), textAlign: TextAlign.center),
-          actionsAlignment: MainAxisAlignment.center,
-          actions: [
-            MovezoSheetPrimaryButton(
-              key: const ValueKey('shifting-status-ok'),
-              label: 'ok'.tr(),
-              onPressed: () => AppNavigator.pop(dialogContext),
-            ),
-          ],
+      unawaited(
+        showMovezoConfirmDialog(
+          context,
+          title: 'shifting_status_update'.tr(),
+          message: messageKey.tr(),
+          confirmLabel: 'ok'.tr(),
+          barrierDismissible: true,
+          confirmKey: const ValueKey('shifting-status-ok'),
         ),
       );
     });
@@ -1837,7 +1825,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
                     _routesService.lastError!,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: Fonts.sizeRegular,
+                    ),
                   ),
                 ),
               ),
@@ -2241,7 +2232,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
     child: RouteRailRow(
       color: color,
       marker: marker,
-      lineHeight: 12 * 1.3,
+      lineHeight: Fonts.sizeBold * 1.3,
       first: first,
       last: last,
       child: Text(
@@ -2603,7 +2594,7 @@ class _DriverLocationChipState extends State<_DriverLocationChip> {
         text,
         style: const TextStyle(
           color: Colors.white,
-          fontSize: 12,
+          fontSize: Fonts.sizeRegular,
           fontWeight: FontWeight.w500,
         ),
       ),

@@ -1,3 +1,5 @@
+import 'package:movezo/core/widgets/movezo_close_button.dart';
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -32,7 +34,7 @@ const _disabled = Color(0xFF9CA3AF);
 TextStyle _style(double size, FontWeight weight, [Color color = _title]) =>
     TextStyle(
       fontFamily: Fonts.fontFamily,
-      fontSize: size,
+      fontSize: Fonts.sizeFor(size, weight),
       fontWeight: weight,
       color: color,
       height: 1.25,
@@ -193,7 +195,7 @@ class _SchedulePickupSheetState extends State<SchedulePickupSheet> {
                     children: [
                       Text(
                         'schedule_sheet_title'.tr(),
-                        style: _style(20, FontWeight.w700),
+                        style: _style(16, FontWeight.w700),
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -203,20 +205,9 @@ class _SchedulePickupSheetState extends State<SchedulePickupSheet> {
                     ],
                   ),
                 ),
-                InkWell(
+                MovezoCloseButton(
                   key: const ValueKey('schedule-close'),
-                  borderRadius: BorderRadius.circular(10),
                   onTap: () => Navigator.pop(context),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFEFEFEF)),
-                    ),
-                    child: const Icon(Icons.close, size: 20, color: _title),
-                  ),
                 ),
               ],
             ),
@@ -286,41 +277,11 @@ class _SchedulePickupSheetState extends State<SchedulePickupSheet> {
               ),
             ],
             const SizedBox(height: 20),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: const ValueKey('schedule-confirm'),
-                borderRadius: BorderRadius.circular(12),
-                onTap: _slot == null ? null : _next,
-                child: Ink(
-                  height: 52,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: _slot == null
-                          ? const [Color(0xFFB8BCC8), Color(0xFFA3A7B5)]
-                          : const [Color(0xFF1648FF), Color(0xFF262AC1)],
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'schedule_next'.tr(),
-                        style: _style(17, FontWeight.w700, Colors.white),
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(
-                        Icons.arrow_forward,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            MovezoButton(
+              key: const ValueKey('schedule-confirm'),
+              label: 'schedule_next'.tr(),
+              onPressed: _slot == null ? null : _next,
+              trailingIcon: Icons.arrow_forward,
             ),
           ],
         ),

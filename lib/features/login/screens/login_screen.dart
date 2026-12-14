@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/core/widgets/movezo_logo.dart';
 import 'package:movezo/core/widgets/inline_field_validation.dart';
 import 'package:movezo/core/widgets/movezo_phone_number_field.dart';
@@ -38,7 +39,7 @@ class LoginScreen extends StatelessWidget {
               Text(
                 "login".tr(),
                 style: TextStyle(
-                  fontSize: 20,
+                  fontSize: Fonts.sizeHeading,
                   fontWeight: FontWeight.bold,
                   fontFamily: Fonts.helveticaRegular,
                   color: colorregulartext,
@@ -92,77 +93,13 @@ class LoginScreen extends StatelessWidget {
                     // Login Action trigger
                     ListenableBuilder(
                       listenable: provider.loginInput,
-                      builder: (context, _) => Opacity(
-                        opacity: provider.isLoading || provider.canRequestOtp
-                            ? 1
-                            : 0.5,
-                        child: SizedBox(
-                          width: double.infinity,
-                          height: 54,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: primaryGradient,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                shadowColor: Colors.transparent,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                elevation: 0,
-                              ),
-                              onPressed:
-                                  provider.isLoading || !provider.canRequestOtp
-                                  ? null
-                                  : () => provider.requestLoginOtp(context),
-                              child: provider.isLoading
-                                  ? Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        const SizedBox.square(
-                                          dimension: 20,
-                                          child: CircularProgressIndicator(
-                                            color: Colors.white,
-                                            strokeWidth: 2.2,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Text(
-                                          'please_wait'.tr(),
-                                          style: TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                            color: colorWhite,
-                                          ),
-                                        ),
-                                      ],
-                                    )
-                                  : Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          "login".tr(),
-                                          style: TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.bold,
-                                            color: colorWhite,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 3),
-                                        Icon(
-                                          Icons.arrow_forward,
-                                          color: colorWhite,
-                                          size: 20,
-                                        ),
-                                      ],
-                                    ),
-                            ),
-                          ),
-                        ),
+                      builder: (context, _) => MovezoButton(
+                        label: 'login'.tr(),
+                        onPressed: provider.canRequestOtp
+                            ? () => provider.requestLoginOtp(context)
+                            : null,
+                        loading: provider.isLoading,
+                        trailingIcon: Icons.arrow_forward,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -175,7 +112,7 @@ class LoginScreen extends StatelessWidget {
                         LegalDocument.privacy,
                       ],
                       tail: '.',
-                      fontSize: 12,
+                      fontSize: Fonts.sizeRegular,
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -215,7 +152,7 @@ class LoginScreen extends StatelessWidget {
                 "or".tr(),
                 style: TextStyle(
                   color: Color(0xFF605D67),
-                  fontSize: 16,
+                  fontSize: Fonts.sizeTitle,
                   fontWeight: FontWeight.w700,
                   fontFamily: Fonts.helveticaBold,
                 ),

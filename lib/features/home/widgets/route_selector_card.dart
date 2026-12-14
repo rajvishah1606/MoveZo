@@ -1,3 +1,5 @@
+import 'package:movezo/core/constants/layout_constants.dart';
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/core/constants/common_images.dart';
 import '../../../core/constants/common_font.dart';
 import 'package:movezo/core/widgets/inline_field_validation.dart';
@@ -343,77 +345,45 @@ class _RouteSelectorCardState extends State<RouteSelectorCard> {
             children: [
               // Find Vehicle Button
               Expanded(
-                child: SizedBox(
-                  height: 54,
-                  child: Container(
-                    foregroundDecoration: _hasRoute(homeState)
-                        ? null
-                        : BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.5),
-                            borderRadius: BorderRadius.circular(12),
+                child: MovezoButton(
+                  key: const ValueKey('home-find-vehicle'),
+                  label: 'find_vehicle'.tr(),
+                  onPressed: _hasRoute(homeState)
+                      ? () => _findVehicle(context, homeState)
+                      : null,
+                  icon: fareState.isEstimating || fareState.isLoadingGoodsTypes
+                      ? SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colorWhite,
                           ),
-                    decoration: BoxDecoration(
-                      gradient: primaryGradient,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: ElevatedButton.icon(
-                      key: const ValueKey('home-find-vehicle'),
-                      // Disabled until From and To are both chosen.
-                      onPressed: _hasRoute(homeState)
-                          ? () => _findVehicle(context, homeState)
-                          : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      icon:
-                          fareState.isEstimating ||
-                              fareState.isLoadingGoodsTypes
-                          ? SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: colorWhite,
-                              ),
-                            )
-                          : Image.asset(
-                              CommonImages.search_icon,
-                              color: colorWhite,
-                              height: 25,
-                              width: 25,
-                            ),
-                      label: Text(
-                        "find_vehicle".tr(),
-                        style: TextStyle(
+                        )
+                      : Image.asset(
+                          CommonImages.search_icon,
                           color: colorWhite,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                          height: 20,
+                          width: 20,
                         ),
-                      ),
-                    ),
-                  ),
                 ),
               ),
               const SizedBox(width: 10),
               // Schedule / Calendar Button
               Container(
-                height: 54,
-                width: 54,
+                height: MovezoLayout.buttonHeight,
+                width: MovezoLayout.buttonHeight,
                 decoration: BoxDecoration(
                   color: const Color(0xFF1E293B),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(
+                    MovezoLayout.buttonRadius,
+                  ),
                 ),
                 child: IconButton(
                   icon: Image.asset(
                     CommonImages.calendar_icon,
                     color: colorWhite,
-                    height: 25,
-                    width: 25,
+                    height: 22,
+                    width: 22,
                   ),
                   onPressed:
                       fareState.isEstimating || fareState.isLoadingGoodsTypes
@@ -505,7 +475,7 @@ class _RouteSelectorCardState extends State<RouteSelectorCard> {
                             color: isEmpty
                                 ? colorPlaceHolder
                                 : colorregulartext,
-                            fontSize: 16,
+                            fontSize: Fonts.sizeBold,
                             height: 1.3,
                           ),
                         );

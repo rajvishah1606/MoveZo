@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_close_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -107,19 +108,9 @@ class _TripDetails extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  TripSquareButton(
+                  MovezoCloseButton(
                     key: const ValueKey('trip-details-close'),
-                    size: 32,
-                    borderColor: const Color(0xFF8F8F96),
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).closeButtonTooltip,
                     onTap: () => Navigator.pop(context),
-                    child: const Icon(
-                      Icons.close,
-                      size: 16,
-                      color: tripTextColor,
-                    ),
                   ),
                 ],
               ),

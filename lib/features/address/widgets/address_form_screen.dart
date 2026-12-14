@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../core/constants/common_font.dart';
 import '../../../core/constants/common_images.dart';
@@ -202,7 +203,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
               child: Text(
                 '${'use_my_mobile_number'.tr()} : $myNumber',
                 style: const TextStyle(
-                  fontSize: 13,
+                  fontSize: Fonts.sizeRegular,
                   fontFamily: Fonts.satoshiMedium,
                   color: Colors.black87,
                 ),
@@ -248,17 +249,12 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     padding: const EdgeInsets.only(bottom: 14),
     child: Column(
       children: [
-        OutlinedButton.icon(
+        MovezoButton(
           key: const ValueKey('address-pin'),
+          label: (_hasPin ? 'address_pin_change' : 'address_pin_button').tr(),
           onPressed: _choosePin,
+          outlined: true,
           icon: Icon(_hasPin ? Icons.check_circle : Icons.location_on_outlined),
-          label: Text(
-            (_hasPin ? 'address_pin_change' : 'address_pin_button').tr(),
-          ),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(44),
-            foregroundColor: colorPrimary,
-          ),
         ),
         if (_submitted && !_hasPin) _error('v_address_pin'.tr()),
       ],
@@ -545,51 +541,11 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                   horizontal: MovezoLayout.pageHorizontalPadding,
                   vertical: 20,
                 ),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 45,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: _hasChanges ? primaryGradient : null,
-                      color: _hasChanges ? null : const Color(0xFFDCE3ED),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: ElevatedButton(
-                      onPressed: canSubmit ? _save : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        disabledBackgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                      ),
-                      child: saving
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  'submit'.tr(),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                const Icon(
-                                  Icons.arrow_forward,
-                                  color: Colors.white,
-                                  size: 18,
-                                ),
-                              ],
-                            ),
-                    ),
-                  ),
+                child: MovezoButton(
+                  label: 'submit'.tr(),
+                  onPressed: canSubmit ? _save : null,
+                  loading: saving,
+                  trailingIcon: Icons.arrow_forward,
                 ),
               ),
             ],

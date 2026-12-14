@@ -1,8 +1,10 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../core/constants/common_font.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/color_constant.dart';
+import '../../../core/constants/common_app_bar.dart';
 import '../../../core/constants/layout_constants.dart';
 import '../../../core/services/vehicle_image_cache.dart';
 import '../../../core/utils/image_url_resolver.dart';
@@ -291,44 +293,30 @@ class _CompletedTripDetailsScreenState
 
     return Scaffold(
       key: const ValueKey('completed-trip-details-screen'),
-      backgroundColor: const Color(0xFFF3F6FA),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          onPressed: () => AppNavigator.pop(context),
-          icon: const Icon(Icons.arrow_back),
-        ),
-        title: Text(
-          'trip_details'.tr(),
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            fontFamily: Fonts.helveticaBold,
-            color: colorregulartext,
-          ),
-        ),
-        actions: [
-          if (widget.order.tripId != null && !_isCancelled)
-            IconButton(
-              key: const ValueKey('completed-trip-epod'),
-              tooltip: 'epod_view'.tr(),
-              onPressed: _isCheckingEpod ? null : _openEpod,
-              icon: _isCheckingEpod
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.assignment_turned_in_outlined),
-            ),
-        ],
+      backgroundColor: colorbackground,
+      appBar: CommonAppBar(
+        title: 'trip_details',
+        actionWidget: widget.order.tripId == null || _isCancelled
+            ? null
+            : _isCheckingEpod
+            ? const SizedBox.square(
+                dimension: 34,
+                child: Padding(
+                  padding: EdgeInsets.all(8),
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            : CommonAppBarButton.iconData(
+                key: const ValueKey('completed-trip-epod'),
+                iconData: Icons.assignment_turned_in_outlined,
+                tooltip: 'epod_view'.tr(),
+                onTap: _openEpod,
+              ),
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 110),
         children: [
-          Container(
-            color: Colors.white,
+          Padding(
             padding: const EdgeInsets.fromLTRB(
               MovezoLayout.pageHorizontalPadding,
               12,
@@ -347,7 +335,7 @@ class _CompletedTripDetailsScreenState
                           widget.order.id,
                           style: TextStyle(
                             color: colorregulartext,
-                            fontSize: 16,
+                            fontSize: Fonts.sizeTitle,
                             fontWeight: FontWeight.w700,
                             fontFamily: Fonts.helveticaBold,
                           ),
@@ -584,7 +572,7 @@ class _CompletedTripDetailsScreenState
                   Text(
                     'fare_details'.tr(),
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: Fonts.sizeTitle,
                       fontWeight: FontWeight.w700,
                       fontFamily: Fonts.helveticaBold,
                       color: colorregulartext,
@@ -674,25 +662,12 @@ class _CompletedTripDetailsScreenState
     );
   }
 
-  Widget _invoiceButton() => OutlinedButton(
+  Widget _invoiceButton() => MovezoButton(
     key: const ValueKey('completed-trip-download-invoice'),
-    onPressed: _isDownloadingInvoice ? null : _downloadInvoice,
-    style: OutlinedButton.styleFrom(
-      minimumSize: const Size.fromHeight(52),
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      side: BorderSide(color: colorsecondary, width: 1.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ),
-    child: Text(
-      _isDownloadingInvoice ? 'downloading_pdf'.tr() : 'download_invoice'.tr(),
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        color: colorsecondary,
-        fontWeight: FontWeight.w700,
-        fontSize: Fonts.sizeBold,
-        fontFamily: Fonts.helveticaBold,
-      ),
-    ),
+    label: 'download_invoice'.tr(),
+    onPressed: _downloadInvoice,
+    loading: _isDownloadingInvoice,
+    outlined: true,
   );
 
   Widget _card(Widget child) => Container(

@@ -1,3 +1,5 @@
+import 'package:movezo/core/widgets/movezo_close_button.dart';
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:movezo/core/constants/common_images.dart';
 import 'package:movezo/routes/app_navigator.dart';
@@ -609,71 +611,21 @@ class _ProfileScreenState extends State<ProfileScreen>
       builder: (dialogContext) {
         return Consumer<ProfileProvider>(
           builder: (context, provider, child) {
-            return AlertDialog(
-              backgroundColor: colorWhite,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              title: Text(
-                "logout_title".tr(),
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              content: Text("logout_message".tr(), textAlign: TextAlign.center),
-              contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-              actionsPadding: EdgeInsets.zero,
+            return MovezoDialog(
+              title: 'logout_title'.tr(),
+              message: 'logout_message'.tr(),
               actions: [
-                const Divider(height: 1),
-                IntrinsicHeight(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          onTap: provider.isLoggingOut
-                              ? null
-                              : () => Navigator.pop(dialogContext),
-                          child: Container(
-                            alignment: Alignment.center,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            child: Text(
-                              "cancel".tr(),
-                              style: const TextStyle(
-                                color: Colors.grey,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Container(width: 1, color: Colors.grey.shade300),
-                      Expanded(
-                        child: InkWell(
-                          onTap: provider.isLoggingOut
-                              ? null
-                              : () => provider.logout(dialogContext),
-                          child: Container(
-                            alignment: Alignment.center,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            child: provider.isLoggingOut
-                                ? const SizedBox(
-                                    height: 20,
-                                    width: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : Text(
-                                    "confirm".tr(),
-                                    style: TextStyle(
-                                      color: colorsecondary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                MovezoButton(
+                  label: 'cancel'.tr(),
+                  outlined: true,
+                  onPressed: provider.isLoggingOut
+                      ? null
+                      : () => Navigator.pop(dialogContext),
+                ),
+                MovezoButton(
+                  label: 'confirm'.tr(),
+                  loading: provider.isLoggingOut,
+                  onPressed: () => provider.logout(dialogContext),
                 ),
               ],
             );
@@ -757,11 +709,10 @@ class _AddGstinSheetState extends State<_AddGstinSheet> {
           children: [
             Align(
               alignment: Alignment.centerRight,
-              child: IconButton(
-                onPressed: provider.isSavingGstin
+              child: MovezoCloseButton(
+                onTap: provider.isSavingGstin
                     ? null
                     : () => Navigator.pop(context),
-                icon: const AppImageIcon(CommonImages.clear),
               ),
             ),
             CircleAvatar(
@@ -774,7 +725,7 @@ class _AddGstinSheetState extends State<_AddGstinSheet> {
               'add_gstin'.tr(),
               style: const TextStyle(
                 color: Color(0xFF1F1F1F),
-                fontSize: 20,
+                fontSize: Fonts.sizeTitle,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -811,39 +762,10 @@ class _AddGstinSheetState extends State<_AddGstinSheet> {
               },
             ),
             const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: primaryGradient,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: ElevatedButton(
-                  onPressed: provider.isSavingGstin ? null : _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.transparent,
-                    shadowColor: Colors.transparent,
-                    disabledBackgroundColor: Colors.transparent,
-                  ),
-                  child: provider.isSavingGstin
-                      ? const SizedBox.square(
-                          dimension: 22,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2.2,
-                          ),
-                        )
-                      : Text(
-                          'confirm'.tr(),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                ),
-              ),
+            MovezoButton(
+              label: 'confirm'.tr(),
+              onPressed: _submit,
+              loading: provider.isSavingGstin,
             ),
           ],
         ),

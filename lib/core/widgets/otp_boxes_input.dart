@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:movezo/core/constants/common_font.dart';
 import 'package:flutter/services.dart';
 
 import '../constants/color_constant.dart';
@@ -83,7 +84,7 @@ class _OtpBoxesInputState extends State<OtpBoxesInput> {
                   child: Text(
                     index < text.length ? text[index] : '',
                     style: const TextStyle(
-                      fontSize: 20,
+                      fontSize: Fonts.sizeHeading,
                       fontWeight: FontWeight.bold,
                       height: 1.0,
                     ),

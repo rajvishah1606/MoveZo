@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_confirm_dialog.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:movezo/core/constants/common_images.dart';
@@ -75,22 +76,13 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
   }
 
   Future<void> _delete(AddressModel address) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('delete_address'.tr()),
-        content: Text('delete_address_confirmation'.tr()),
-        actions: [
-          TextButton(
-            onPressed: () => AppNavigator.pop(dialogContext, false),
-            child: Text('cancel'.tr()),
-          ),
-          TextButton(
-            onPressed: () => AppNavigator.pop(dialogContext, true),
-            child: Text('delete'.tr()),
-          ),
-        ],
-      ),
+    final confirmed = await showMovezoConfirmDialog(
+      context,
+      title: 'delete_address'.tr(),
+      message: 'delete_address_confirmation'.tr(),
+      cancelLabel: 'cancel'.tr(),
+      confirmLabel: 'delete'.tr(),
+      barrierDismissible: true,
     );
     if (confirmed != true || !mounted) return;
     final provider = context.read<AddressProvider>();
@@ -257,7 +249,8 @@ class _AddressCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontFamily: Fonts.helveticaBold,
-                            fontSize: 18,
+                            fontSize: Fonts.sizeBold,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -369,7 +362,7 @@ class _AddressCard extends StatelessWidget {
                 _addressText.localizeDigits(context),
                 style: const TextStyle(
                   fontFamily: Fonts.helveticaRegular,
-                  fontSize: 16,
+                  fontSize: Fonts.sizeRegular,
                   height: 1.3,
                 ),
               ),

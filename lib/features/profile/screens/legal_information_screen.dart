@@ -113,7 +113,10 @@ class _LegalInformationScreenState extends State<LegalInformationScreen> {
                       ],
                     )
                     .localizeDigits(context),
-                style: const TextStyle(color: Color(0xFF9A9DA6), fontSize: 10),
+                style: const TextStyle(
+                  color: Color(0xFF9A9DA6),
+                  fontSize: Fonts.sizeCaption,
+                ),
               ),
               const SizedBox(height: 10),
             ],

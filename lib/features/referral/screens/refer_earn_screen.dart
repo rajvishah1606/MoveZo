@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -154,7 +155,7 @@ class _Hero extends StatelessWidget {
                     Text(
                       'refer_hero_title_1'.tr(),
                       style: const TextStyle(
-                        fontSize: 22,
+                        fontSize: Fonts.sizeHeading,
                         fontWeight: FontWeight.w700,
                         color: _ink,
                         height: 1.15,
@@ -163,7 +164,7 @@ class _Hero extends StatelessWidget {
                     Text(
                       'refer_hero_title_2'.tr(),
                       style: TextStyle(
-                        fontSize: 22,
+                        fontSize: Fonts.sizeHeading,
                         fontWeight: FontWeight.w700,
                         color: colorsecondary,
                         height: 1.15,
@@ -236,7 +237,7 @@ class _StatCard extends StatelessWidget {
           Text(
             value,
             style: const TextStyle(
-              fontSize: 15,
+              fontSize: Fonts.sizeBold,
               fontWeight: FontWeight.w700,
               color: _ink,
             ),
@@ -245,7 +246,7 @@ class _StatCard extends StatelessWidget {
           Text(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 10, color: _muted),
+            style: const TextStyle(fontSize: Fonts.sizeCaption, color: _muted),
           ),
         ],
       ),
@@ -323,7 +324,7 @@ class _CodeCard extends StatelessWidget {
                         code.isEmpty ? '—' : code,
                         key: const ValueKey('refer-code'),
                         style: const TextStyle(
-                          fontSize: 20,
+                          fontSize: Fonts.sizeHeading,
                           letterSpacing: 0.5,
                           color: _ink,
                         ),
@@ -338,36 +339,11 @@ class _CodeCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: primaryGradient,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: ElevatedButton.icon(
-              key: const ValueKey('refer-share'),
-              onPressed: code.isEmpty ? null : onShare,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.transparent,
-                shadowColor: Colors.transparent,
-                disabledBackgroundColor: Colors.transparent,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              icon: Icon(Icons.share_outlined, color: colorWhite, size: 20),
-              label: Text(
-                'refer_share_invite'.tr(),
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: colorWhite,
-                ),
-              ),
-            ),
-          ),
+        MovezoButton(
+          key: const ValueKey('refer-share'),
+          label: 'refer_share_invite'.tr(),
+          onPressed: code.isEmpty ? null : onShare,
+          icon: const Icon(Icons.share_outlined),
         ),
       ],
     ),
@@ -408,7 +384,7 @@ class _Step extends StatelessWidget {
                   '$number',
                   style: TextStyle(
                     color: colorWhite,
-                    fontSize: 20,
+                    fontSize: Fonts.sizeHeading,
                     fontWeight: FontWeight.w500,
                   ),
                 ),

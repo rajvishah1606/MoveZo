@@ -670,7 +670,7 @@ class OrderPriceText extends StatelessWidget {
     price.localizeDigits(context),
     key: const ValueKey('order-card-price'),
     style: const TextStyle(
-      fontSize: 24,
+      fontSize: Fonts.sizeDisplay,
       fontWeight: FontWeight.w700,
       fontFamily: Fonts.helveticaBold,
       color: _titleColor,

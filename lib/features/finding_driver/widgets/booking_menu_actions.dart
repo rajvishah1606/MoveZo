@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import '../../../core/widgets/movezo_info_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -131,31 +130,16 @@ Future<void> showBookingCancelledByOther(
   BuildContext context, {
   bool noDriver = false,
 }) async {
-  await showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (dialogContext) => PopScope(
-      canPop: false,
-      child: AlertDialog(
-        key: const ValueKey('booking-cancelled-dialog'),
-        backgroundColor: Colors.white,
-        title: Text(
-          (noDriver ? 'no_driver_accepted_title' : 'booking_cancelled_title')
-              .tr(),
-        ),
-        content: Text(
-          (noDriver ? 'no_driver_accepted_body' : 'booking_cancelled_body')
-              .tr(),
-        ),
-        actions: [
-          MovezoSheetPrimaryButton(
-            key: const ValueKey('booking-cancelled-ok'),
-            label: 'booking_cancelled_home'.tr(),
-            onPressed: () => AppNavigator.pop(dialogContext),
-          ),
-        ],
-      ),
-    ),
+  await showMovezoConfirmDialog(
+    context,
+    title: (noDriver ? 'no_driver_accepted_title' : 'booking_cancelled_title')
+        .tr(),
+    message: (noDriver ? 'no_driver_accepted_body' : 'booking_cancelled_body')
+        .tr(),
+    confirmLabel: 'booking_cancelled_home'.tr(),
+    canPop: false,
+    dialogKey: const ValueKey('booking-cancelled-dialog'),
+    confirmKey: const ValueKey('booking-cancelled-ok'),
   );
   if (context.mounted) DashboardNavigation.returnToHome(context);
 }

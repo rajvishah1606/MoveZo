@@ -193,7 +193,7 @@ class VehicleSelectionScreen extends StatelessWidget {
                           key: const ValueKey('vehicle-scheduled-fare-label'),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: Fonts.sizeRegular,
                             color: Color(0xFF6B7280),
                           ),
                         ),

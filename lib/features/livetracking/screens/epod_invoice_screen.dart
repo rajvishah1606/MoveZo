@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/routes/app_navigator.dart';
 import '../../../core/constants/common_font.dart';
 import 'package:flutter/material.dart';
@@ -480,7 +481,7 @@ class _EpodInvoiceScreenState extends State<EpodInvoiceScreen> {
                                         epod,
                                       ).localizeDigits(context),
                                       style: const TextStyle(
-                                        fontSize: 20,
+                                        fontSize: Fonts.sizeHeading,
                                         fontWeight: FontWeight.bold,
                                         color: Colors.black,
                                       ),
@@ -550,56 +551,16 @@ class _EpodInvoiceScreenState extends State<EpodInvoiceScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         flex: 2,
-                        child: SizedBox(
-                          height: 45,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: primaryGradient,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                shadowColor: Colors.transparent,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                              onPressed: () {
-                                AppNavigator.pushRoute(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        RateTripScreen(tripId: _tripId),
-                                  ),
-                                );
-                              },
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(
-                                    Icons.star_border,
-                                    color: Colors.white,
-                                    size: 20,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      "rate_now".tr(),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                        child: MovezoButton(
+                          label: 'rate_now'.tr(),
+                          onPressed: () => AppNavigator.pushRoute(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  RateTripScreen(tripId: _tripId),
                             ),
                           ),
+                          icon: const Icon(Icons.star_border),
                         ),
                       ),
                     ],

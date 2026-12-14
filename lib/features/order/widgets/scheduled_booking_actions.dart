@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -176,22 +177,21 @@ class _ScheduledBookingActionsState extends State<ScheduledBookingActions> {
         children: [
           if (_slotEditable)
             Expanded(
-              child: OutlinedButton(
+              child: MovezoButton(
                 key: const ValueKey('scheduled-change-slot'),
+                label: 'scheduled_change_slot'.tr(),
                 onPressed: _busy ? null : _changeSlot,
-                child: Text('scheduled_change_slot'.tr()),
+                outlined: true,
               ),
             ),
           if (_slotEditable && _cancellable) const SizedBox(width: 12),
           if (_cancellable)
             Expanded(
-              child: FilledButton(
+              child: MovezoButton(
                 key: const ValueKey('scheduled-cancel'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFDC2626),
-                ),
+                label: 'scheduled_cancel_free'.tr(),
                 onPressed: _busy ? null : _cancel,
-                child: Text('scheduled_cancel_free'.tr()),
+                color: const Color(0xFFDC2626),
               ),
             ),
         ],

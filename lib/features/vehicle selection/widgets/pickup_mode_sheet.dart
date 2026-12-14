@@ -1,10 +1,9 @@
-import 'package:movezo/core/widgets/app_image_icon.dart';
+import 'package:movezo/core/widgets/movezo_close_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_font.dart';
-import '../../../core/constants/common_images.dart';
 import '../../../core/widgets/movezo_bottom_sheet.dart';
 import '../../../core/widgets/movezo_info_button.dart';
 import '../../../core/widgets/vehicle_image.dart';
@@ -91,19 +90,9 @@ class _PickupModeSheetState extends State<_PickupModeSheet> {
                 ),
               ),
               const SizedBox(width: 12),
-              InkWell(
+              MovezoCloseButton(
                 key: const ValueKey('pickup-mode-close'),
                 onTap: () => Navigator.pop(context),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: const Color(0xFFEDEDED)),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const AppImageIcon(CommonImages.clear, size: 16),
-                ),
               ),
             ],
           ),

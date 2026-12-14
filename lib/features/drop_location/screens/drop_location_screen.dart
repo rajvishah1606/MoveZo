@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -116,63 +117,10 @@ class DropLocationScreen extends StatelessWidget {
                       horizontal: MovezoLayout.pageHorizontalPadding,
                       vertical: 20,
                     ),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 54,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: primaryGradient,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            elevation: 0,
-                          ),
-                          onPressed: () {
-                            // AppNavigator.pushRoute(
-                            //   context,
-                            //   MaterialPageRoute(
-                            //     // TODO: FareEstimationScreen needs to
-                            //     // accept these too (I don't have that
-                            //     // file to edit it directly) - add
-                            //     // matching constructor params there and
-                            //     // wire them through the same way this
-                            //     // screen does.
-                            //     builder: (_) => FareEstimationScreen(
-                            //       pickupAddress:
-                            //       provider.pickupAddress ?? '',
-                            //       dropAddress: provider.currentDropLocation,
-                            //       distanceInKm: provider.distanceInKm ?? 0,
-                            //     ),
-                            //   ),
-                            // );
-                          },
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                "btn_find_driver".tr(),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              const Icon(
-                                Icons.arrow_forward,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    child: MovezoButton(
+                      label: 'btn_find_driver'.tr(),
+                      onPressed: () {},
+                      trailingIcon: Icons.arrow_forward,
                     ),
                   ),
                 ],

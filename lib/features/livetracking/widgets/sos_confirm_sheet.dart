@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -80,30 +81,22 @@ class _SosConfirmSheetState extends State<SosConfirmSheet> {
             ],
           ),
           const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              key: const ValueKey('sos-call-112'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: _red,
-                side: const BorderSide(color: _red),
-              ),
-              onPressed: _callEmergency,
-              icon: const Icon(Icons.call),
-              label: Text('sos_call_112'.tr()),
-            ),
+          MovezoButton(
+            key: const ValueKey('sos-call-112'),
+            label: 'sos_call_112'.tr(),
+            onPressed: _callEmergency,
+            outlined: true,
+            color: _red,
+            icon: const Icon(Icons.call),
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              key: const ValueKey('sos-send'),
-              style: FilledButton.styleFrom(backgroundColor: _red),
-              onPressed: _category == null
-                  ? null
-                  : () => Navigator.pop(context, _category),
-              child: Text('sos_send'.tr()),
-            ),
+          MovezoButton(
+            key: const ValueKey('sos-send'),
+            label: 'sos_send'.tr(),
+            onPressed: _category == null
+                ? null
+                : () => Navigator.pop(context, _category),
+            color: _red,
           ),
           SizedBox(
             width: double.infinity,

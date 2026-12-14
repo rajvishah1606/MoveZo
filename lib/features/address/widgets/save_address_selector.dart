@@ -36,7 +36,10 @@ class SaveAddressSelector extends StatelessWidget {
         children: [
           Text(
             'save_as'.tr(),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            style: const TextStyle(
+              fontSize: Fonts.sizeBold,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 12),
           Row(

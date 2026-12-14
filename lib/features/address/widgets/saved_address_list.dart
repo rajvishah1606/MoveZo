@@ -75,7 +75,10 @@ class _SavedAddressListState extends State<SavedAddressList> {
           alignment: Alignment.centerLeft,
           child: Text(
             'saved_address_heading'.tr(),
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: Fonts.sizeBold,
+            ),
           ),
         ),
         const SizedBox(height: 10),
@@ -174,7 +177,7 @@ class _SavedAddressCard extends StatelessWidget {
                             _title,
                             style: const TextStyle(
                               color: Color(0xFF1F1F1F),
-                              fontSize: 17,
+                              fontSize: Fonts.sizeBold,
                               fontWeight: FontWeight.w700,
                             ),
                           ),

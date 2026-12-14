@@ -74,7 +74,7 @@ class UpcomingOrderCard extends StatelessWidget {
                   order.id.localizeDigits(context),
                   key: const ValueKey('upcoming-order-id'),
                   style: const TextStyle(
-                    fontSize: Fonts.sizeBold + 1,
+                    fontSize: Fonts.sizeBold,
                     fontWeight: FontWeight.w700,
                     color: _title,
                     fontFamily: Fonts.helveticaBold,
@@ -174,7 +174,7 @@ class _Metric extends StatelessWidget {
       Text(
         value,
         style: const TextStyle(
-          fontSize: Fonts.sizeBold + 1,
+          fontSize: Fonts.sizeBold,
           fontWeight: FontWeight.w700,
           color: _blue,
           fontFamily: Fonts.helveticaBold,
@@ -266,7 +266,7 @@ class _DriverInfo extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: Fonts.sizeBold + 1,
+                  fontSize: Fonts.sizeBold,
                   fontWeight: FontWeight.w700,
                   color: _title,
                   fontFamily: Fonts.helveticaBold,
@@ -388,7 +388,7 @@ class _Route extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: Fonts.sizeBold + 1,
+                        fontSize: Fonts.sizeBold,
                         fontWeight: FontWeight.w600,
                         color: _title,
                         fontFamily: Fonts.helveticaBold,

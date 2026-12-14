@@ -96,7 +96,7 @@ class LegalConsentRow extends StatelessWidget {
     required this.onChanged,
     this.tail = '',
     this.error,
-    this.fontSize = 12,
+    this.fontSize = Fonts.sizeRegular,
     super.key,
   });
 
@@ -161,7 +161,7 @@ class LegalConsentRow extends StatelessWidget {
             key: const ValueKey('legal-consent-error'),
             style: TextStyle(
               fontFamily: Fonts.fontFamily,
-              fontSize: 11,
+              fontSize: Fonts.sizeRegular,
               color: Colors.red.shade700,
             ),
           ),
@@ -176,7 +176,7 @@ class LegalNotice extends StatelessWidget {
     required this.lead,
     required this.documents,
     this.tail = '',
-    this.fontSize = 11,
+    this.fontSize = Fonts.sizeRegular,
     this.textAlign = TextAlign.start,
     super.key,
   });

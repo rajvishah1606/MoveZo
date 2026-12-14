@@ -60,7 +60,7 @@ class RouteTimeline extends StatelessWidget {
 
   static const _smallStyle = TextStyle(
     fontFamily: Fonts.fontFamily,
-    fontSize: 12,
+    fontSize: Fonts.sizeRegular,
     height: 1.35,
     color: _mutedColor,
   );
@@ -154,7 +154,7 @@ class RouteTimeline extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(
           fontFamily: Fonts.fontFamily,
-          fontSize: 15,
+          fontSize: Fonts.sizeBold,
           fontWeight: FontWeight.w600,
           color: _titleColor,
         ),
@@ -167,7 +167,7 @@ class RouteTimeline extends StatelessWidget {
         overflow: addressMaxLines == null ? null : TextOverflow.ellipsis,
         style: const TextStyle(
           fontFamily: Fonts.fontFamily,
-          fontSize: 14,
+          fontSize: Fonts.sizeRegular,
           height: 1.35,
           color: _mutedColor,
         ),

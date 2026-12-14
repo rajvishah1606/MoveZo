@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/core/widgets/inline_field_validation.dart';
 import 'package:movezo/core/widgets/movezo_logo.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -73,7 +74,7 @@ class _OtpScreenState extends State<OtpScreen> {
               Text(
                 "enter_otp".tr(),
                 style: TextStyle(
-                  fontSize: 28,
+                  fontSize: Fonts.sizeDisplay,
                   fontWeight: FontWeight.bold,
                   fontFamily: Fonts.helveticaRegular,
                   color: colorregulartext,
@@ -155,7 +156,7 @@ class _OtpScreenState extends State<OtpScreen> {
                           child: Text(
                             provider.otpControllers[index].text,
                             style: const TextStyle(
-                              fontSize: 20,
+                              fontSize: Fonts.sizeHeading,
                               fontWeight: FontWeight.bold,
                               height: 1.0,
                             ),
@@ -200,74 +201,17 @@ class _OtpScreenState extends State<OtpScreen> {
               const SizedBox(height: 32),
 
               // Action Button
-              Container(
-                width: double.infinity,
-                height: 54,
-                // Faded while Verify is disabled.
-                foregroundDecoration:
-                    provider.isLoading ||
-                        provider.isComplete && !provider.isLocked
+              MovezoButton(
+                label: 'verify_otp'.tr(),
+                onPressed: !provider.isComplete || provider.isLocked
                     ? null
-                    : BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(12),
+                    : () => provider.verifyOtpCode(
+                        context,
+                        phone: phone,
+                        email: email,
                       ),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: primaryGradient,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      elevation: 0,
-                    ),
-                    onPressed:
-                        provider.isLoading ||
-                            !provider.isComplete ||
-                            provider.isLocked
-                        ? null
-                        : () {
-                            provider.verifyOtpCode(
-                              context,
-                              phone: phone,
-                              email: email,
-                            );
-                          },
-                    child: provider.isLoading
-                        ? const SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2.5,
-                            ),
-                          )
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                "verify_otp".tr(),
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: colorWhite,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Icon(
-                                Icons.arrow_forward,
-                                color: colorWhite,
-                                size: 18,
-                              ),
-                            ],
-                          ),
-                  ),
-                ),
+                loading: provider.isLoading,
+                trailingIcon: Icons.arrow_forward,
               ),
               const SizedBox(height: 12),
               Row(

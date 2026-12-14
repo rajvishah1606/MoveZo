@@ -1,5 +1,6 @@
+import 'package:movezo/core/widgets/movezo_close_button.dart';
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/core/constants/common_images.dart';
-import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -162,23 +163,9 @@ class _CancelReasonSheetState extends State<CancelReasonSheet> {
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 20, bottom: 14),
-            child: Material(
-              color: Colors.white,
-              shape: const CircleBorder(),
-              elevation: 2,
-              child: InkWell(
-                key: const ValueKey('cancel-reason-close'),
-                customBorder: const CircleBorder(),
-                onTap: () => Navigator.pop(context),
-                child: const SizedBox.square(
-                  dimension: 52,
-                  child: AppImageIcon(
-                    CommonImages.clear,
-                    size: 26,
-                    color: _titleColor,
-                  ),
-                ),
-              ),
+            child: MovezoCloseButton(
+              key: const ValueKey('cancel-reason-close'),
+              onTap: () => Navigator.pop(context),
             ),
           ),
           Flexible(
@@ -204,7 +191,7 @@ class _CancelReasonSheetState extends State<CancelReasonSheet> {
                               'cancel_booking_title'.tr(),
                               key: const ValueKey('cancel-booking-title'),
                               textAlign: TextAlign.center,
-                              style: _style(19, FontWeight.w700),
+                              style: _style(16, FontWeight.w700),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -390,7 +377,7 @@ class CancelRetainSheet extends StatelessWidget {
                       : 'cancel_retain_title_name'.tr(args: [name]),
                   key: const ValueKey('cancel-retain-title'),
                   textAlign: TextAlign.center,
-                  style: _style(19, FontWeight.w700),
+                  style: _style(16, FontWeight.w700),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -405,7 +392,7 @@ class CancelRetainSheet extends StatelessWidget {
                     lead: 'legal_cancel_notice'.tr(),
                     documents: const [LegalDocument.cancellation],
                     tail: '.',
-                    fontSize: 12,
+                    fontSize: Fonts.sizeRegular,
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -533,7 +520,7 @@ class _ReasonRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 14),
-          Expanded(child: Text(label, style: _style(17, FontWeight.w500))),
+          Expanded(child: Text(label, style: _style(14, FontWeight.w500))),
         ],
       ),
     ),
@@ -547,23 +534,8 @@ class _FilledButton extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    height: 50,
-    child: FilledButton(
-      onPressed: onTap,
-      style: FilledButton.styleFrom(
-        backgroundColor: _blue,
-        disabledBackgroundColor: const Color(0xFFE5E7EB),
-        foregroundColor: Colors.white,
-        disabledForegroundColor: const Color(0xFF9CA3AF),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: _style(16, FontWeight.w700, Colors.white),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-      ),
-      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      MovezoButton(label: label, onPressed: onTap);
 }
 
 class _OutlinedButton extends StatelessWidget {
@@ -573,20 +545,8 @@ class _OutlinedButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 50,
-    child: OutlinedButton(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: _blue,
-        side: const BorderSide(color: _blue, width: 1.4),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: _style(16, FontWeight.w700, _blue),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-      ),
-      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      MovezoButton(label: label, onPressed: onTap, outlined: true);
 }
 
 /// "The Shipment is Successfully Cancelled" (`cancel_shipment.png`) with a
@@ -609,7 +569,7 @@ Future<void> showCancelSuccessDialog(BuildContext context) => showDialog<void>(
           Text(
             'cancel_success_title'.tr(),
             textAlign: TextAlign.center,
-            style: _style(19, FontWeight.w700),
+            style: _style(16, FontWeight.w700),
           ),
           const SizedBox(height: 6),
           Text(

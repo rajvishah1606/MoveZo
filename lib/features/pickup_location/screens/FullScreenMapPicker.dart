@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/core/constants/common_images.dart';
 import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:flutter/material.dart';
@@ -280,27 +281,9 @@ class _FullScreenMapPickerState extends State<FullScreenMapPicker> {
                           ],
                         ),
                   const SizedBox(height: 16),
-                  SizedBox(
-                    height: 52,
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _isResolvingAddress ? null : _confirm,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: colorPrimary,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      child: Text(
-                        widget.confirmButtonLabel,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
+                  MovezoButton(
+                    label: widget.confirmButtonLabel,
+                    onPressed: _isResolvingAddress ? null : _confirm,
                   ),
                 ],
               ),

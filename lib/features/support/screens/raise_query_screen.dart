@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_close_button.dart';
 import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -586,14 +587,7 @@ class _OrderPickerSheetState extends State<_OrderPickerSheet> {
                         style: supportText(16, FontWeight.w700),
                       ),
                     ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(context),
-                      icon: const SupportImage(
-                        CommonImages.clear,
-                        size: 16,
-                        color: supportTitle,
-                      ),
-                    ),
+                    MovezoCloseButton(onTap: () => Navigator.pop(context)),
                   ],
                 ),
               ),

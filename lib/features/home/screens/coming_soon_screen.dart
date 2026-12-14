@@ -57,7 +57,7 @@ class ComingSoonScreen extends StatelessWidget {
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontFamily: Fonts.fontFamily,
-              fontSize: 20,
+              fontSize: Fonts.sizeHeading,
               fontWeight: FontWeight.w700,
               color: Color(0xFF1F1F1F),
               height: 1.3,

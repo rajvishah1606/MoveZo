@@ -327,8 +327,12 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
           child: MovezoTextField(
             controller: _searchController,
             autofocus: true,
+            style: const TextStyle(fontSize: Fonts.sizeBold),
             decoration: InputDecoration(
               hintText: '${widget.title}...',
+              hintStyle: const TextStyle(fontSize: Fonts.sizeBold),
+              isDense: true,
+              contentPadding: EdgeInsets.zero,
               border: InputBorder.none,
               labelStyle: TextStyle(color: colorPlaceHolder),
             ),
@@ -458,107 +462,111 @@ class _RecentAddressCard extends StatelessWidget {
       address.name,
       address.phone,
     ].where((value) => value.trim().isNotEmpty).join('  •  ');
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Material(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x0A000000),
-                blurRadius: 14,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF0F2FF),
-                      shape: BoxShape.circle,
-                    ),
-                    padding: const EdgeInsets.all(11),
-                    child: Image.asset(CommonImages.addressIcon(address.label)),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _title(),
-                          style: const TextStyle(
-                            color: Color(0xFF1F1F1F),
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (metadata.isNotEmpty) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            metadata,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFF626262),
-                              fontSize: Fonts.sizeRegular,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 13,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x0A000000),
+                  blurRadius: 14,
+                  offset: Offset(0, 4),
                 ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF7F7F8),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Text(
-                      'address_label'.tr(),
-                      style: const TextStyle(
-                        color: Color(0xFF626262),
-                        fontSize: Fonts.sizeRegular,
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFF0F2FF),
+                        shape: BoxShape.circle,
+                      ),
+                      padding: const EdgeInsets.all(11),
+                      child: Image.asset(
+                        CommonImages.addressIcon(address.label),
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      address.address,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFF202020),
-                        fontSize: Fonts.sizeRegular,
-                        height: 1.3,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _title(),
+                            style: const TextStyle(
+                              color: Color(0xFF1F1F1F),
+                              fontSize: Fonts.sizeBold,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (metadata.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              metadata,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF626262),
+                                fontSize: Fonts.sizeRegular,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 13,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF7F7F8),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'address_label'.tr(),
+                        style: const TextStyle(
+                          color: Color(0xFF626262),
+                          fontSize: Fonts.sizeRegular,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        address.address,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF202020),
+                          fontSize: Fonts.sizeRegular,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

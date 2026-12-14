@@ -92,7 +92,7 @@ class NotificationTile extends StatelessWidget {
                               style.labelKey.tr(),
                               style: TextStyle(
                                 color: style.color,
-                                fontSize: 10,
+                                fontSize: Fonts.sizeCaption,
                                 fontWeight: FontWeight.w500,
                                 fontFamily: Fonts.satoshiMedium,
                               ),
@@ -103,7 +103,7 @@ class NotificationTile extends StatelessWidget {
                               _time(context, notification.createdAt!),
                               style: const TextStyle(
                                 color: _mutedText,
-                                fontSize: 10,
+                                fontSize: Fonts.sizeCaption,
                               ),
                             ),
                           if (!notification.isRead) ...[
@@ -125,7 +125,7 @@ class NotificationTile extends StatelessWidget {
                         notification.title,
                         style: const TextStyle(
                           color: Color(0xFF1F1F1F),
-                          fontSize: 14,
+                          fontSize: Fonts.sizeBold,
                           fontWeight: FontWeight.w700,
                           fontFamily: Fonts.satoshiBold,
                         ),
@@ -280,7 +280,7 @@ class NotificationProgress extends StatelessWidget {
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: Fonts.sizeCaption,
                         color: step.done
                             ? const Color(0xFF1F1F1F)
                             : const Color(0xFF9A9DA6),

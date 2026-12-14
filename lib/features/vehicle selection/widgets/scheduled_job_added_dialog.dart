@@ -1,3 +1,5 @@
+import 'package:movezo/core/widgets/movezo_close_button.dart';
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -65,7 +67,7 @@ class _BookingScheduledSheet extends StatelessWidget {
   TextStyle _style(double size, FontWeight weight, [Color color = _title]) =>
       TextStyle(
         fontFamily: Fonts.fontFamily,
-        fontSize: size,
+        fontSize: Fonts.sizeFor(size, weight),
         fontWeight: weight,
         color: color,
         height: 1.25,
@@ -109,21 +111,10 @@ class _BookingScheduledSheet extends StatelessWidget {
           children: [
             Align(
               alignment: Alignment.centerRight,
-              child: InkWell(
+              child: MovezoCloseButton(
                 key: const ValueKey('scheduled-close'),
-                borderRadius: BorderRadius.circular(10),
                 onTap: () =>
                     Navigator.pop(context, ScheduledBookedAction.close),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFEFEFEF)),
-                  ),
-                  child: const Icon(Icons.close, size: 20, color: _title),
-                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -272,41 +263,18 @@ class _BookingScheduledSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: const ValueKey('scheduled-view-booking'),
-                borderRadius: BorderRadius.circular(12),
-                onTap: () =>
-                    Navigator.pop(context, ScheduledBookedAction.viewBooking),
-                child: Ink(
-                  height: 52,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFF1648FF), Color(0xFF262AC1)],
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Center(
-                    child: Text(
-                      'booking_view_booking'.tr(),
-                      style: _style(17, FontWeight.w700, Colors.white),
-                    ),
-                  ),
-                ),
-              ),
+            MovezoButton(
+              key: const ValueKey('scheduled-view-booking'),
+              label: 'booking_view_booking'.tr(),
+              onPressed: () =>
+                  Navigator.pop(context, ScheduledBookedAction.viewBooking),
             ),
             const SizedBox(height: 6),
             TextButton(
               key: const ValueKey('scheduled-view-upcoming'),
               onPressed: () =>
                   Navigator.pop(context, ScheduledBookedAction.myBookings),
-              child: Text(
-                'scheduled_my_bookings'.tr(),
-                style: _style(17, FontWeight.w500, _blue),
-              ),
+              child: Text('scheduled_my_bookings'.tr()),
             ),
           ],
         ),

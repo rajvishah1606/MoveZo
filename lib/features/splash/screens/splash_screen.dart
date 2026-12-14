@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/routes/app_navigator.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -88,7 +89,7 @@ class SplashScreen extends StatelessWidget {
                                         ).clamp(maxScaleFactor: 1.15),
                                         text: TextSpan(
                                           style: TextStyle(
-                                            fontSize: 30,
+                                            fontSize: Fonts.sizeDisplay,
                                             fontWeight: FontWeight.w700,
                                             fontFamily: Fonts.satoshiBold,
                                             height: 34 / 30,
@@ -164,59 +165,18 @@ class SplashScreen extends StatelessWidget {
                             const SizedBox(height: 19),
 
                             /// BUTTON
-                            SizedBox(
-                              width: double.infinity,
-                              height: 54,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      Color(0xFF1648FF),
-                                      Color(0xFF262AC1),
-                                    ],
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  onPressed: () {
-                                    provider.nextPage(context, () {
-                                      AppNavigator.pushReplacementRoute(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => const LoginScreen(),
-                                        ),
-                                      );
-                                    });
-                                  },
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        currentItem.buttonTextKey.tr(),
-                                        style: TextStyle(
-                                          color: colorWhite,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Icon(
-                                        Icons.arrow_forward,
-                                        color: colorWhite,
-                                      ),
-                                    ],
+                            MovezoButton(
+                              label: currentItem.buttonTextKey.tr(),
+                              onPressed: () => provider.nextPage(
+                                context,
+                                () => AppNavigator.pushReplacementRoute(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const LoginScreen(),
                                   ),
                                 ),
                               ),
+                              trailingIcon: Icons.arrow_forward,
                             ),
 
                             const SizedBox(height: 19),
@@ -424,7 +384,7 @@ class _BenefitCard extends StatelessWidget {
                     title,
                     maxLines: 1,
                     style: const TextStyle(
-                      fontSize: 10,
+                      fontSize: Fonts.sizeCaption,
                       height: 1.1,
                       fontWeight: FontWeight.w700,
                       color: Color(0xFF1F1F1F),
@@ -435,7 +395,7 @@ class _BenefitCard extends StatelessWidget {
                 Text(
                   subtitle,
                   style: const TextStyle(
-                    fontSize: 8,
+                    fontSize: Fonts.sizeCaption,
                     height: 1,
                     color: Color(0xFF1F1F1F),
                   ),

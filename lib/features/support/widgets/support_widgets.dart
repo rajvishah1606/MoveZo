@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -442,39 +443,8 @@ class SupportPrimaryButton extends StatelessWidget {
   final bool isLoading;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
-    child: InkWell(
-      onTap: isLoading ? null : onPressed,
-      borderRadius: BorderRadius.circular(8),
-      child: Ink(
-        height: 45,
-        width: double.infinity,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [supportBlue, supportBlueDark],
-          ),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Center(
-          child: isLoading
-              ? const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : Text(
-                  label,
-                  style: supportText(14, FontWeight.w700, colorWhite),
-                ),
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      MovezoButton(label: label, onPressed: onPressed, loading: isLoading);
 }
 
 /// Full-width outlined secondary CTA.
@@ -493,16 +463,11 @@ class SupportOutlinedButton extends StatelessWidget {
   final Color textColor;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 45,
-    width: double.infinity,
-    child: OutlinedButton(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        side: const BorderSide(color: supportBlue),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-      child: Text(label, style: supportText(14, FontWeight.w500, textColor)),
-    ),
+  Widget build(BuildContext context) => MovezoButton(
+    label: label,
+    onPressed: onPressed,
+    outlined: true,
+    color: textColor,
+    borderColor: supportBlue,
   );
 }

@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -170,10 +171,11 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
         ),
         const SizedBox(height: 8),
       ],
-      OutlinedButton(
+      MovezoButton(
         key: const ValueKey('delete-account-check-again'),
+        label: 'delete_account_check_again'.tr(),
         onPressed: _provider.load,
-        child: Text('delete_account_check_again'.tr()),
+        outlined: true,
       ),
       const SizedBox(height: 16),
       const AccountDataSummary(),
@@ -294,19 +296,11 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     required VoidCallback? onPressed,
     Color? color,
     bool busy = false,
-  }) => FilledButton(
+  }) => MovezoButton(
     key: ValueKey(key),
-    style: FilledButton.styleFrom(
-      backgroundColor: color ?? colorPrimary,
-      minimumSize: const Size.fromHeight(52),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ),
-    onPressed: busy ? null : onPressed,
-    child: busy
-        ? const SizedBox.square(
-            dimension: 22,
-            child: CircularProgressIndicator(strokeWidth: 2.2),
-          )
-        : Text(labelKey.tr(), textAlign: TextAlign.center),
+    label: labelKey.tr(),
+    onPressed: onPressed,
+    color: color,
+    loading: busy,
   );
 }

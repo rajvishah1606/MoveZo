@@ -1,5 +1,4 @@
-import 'package:movezo/core/constants/common_images.dart';
-import 'package:movezo/core/widgets/app_image_icon.dart';
+import 'package:movezo/core/widgets/movezo_close_button.dart';
 import 'package:movezo/routes/app_navigator.dart';
 import 'package:movezo/core/widgets/movezo_bottom_sheet.dart';
 import 'package:movezo/core/widgets/movezo_info_button.dart';
@@ -197,19 +196,7 @@ class OfficeShiftingSurveyScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  InkWell(
-                    onTap: () => Navigator.pop(sheetContext),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: const Color(0xFFEDEDED)),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const AppImageIcon(CommonImages.clear, size: 16),
-                    ),
-                  ),
+                  MovezoCloseButton(onTap: () => Navigator.pop(sheetContext)),
                 ],
               ),
               const SizedBox(height: 30),

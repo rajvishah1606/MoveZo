@@ -329,7 +329,10 @@ class _Message extends StatelessWidget {
           Text(
             text,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFF6F6F6F), fontSize: 13),
+            style: const TextStyle(
+              color: Color(0xFF6F6F6F),
+              fontSize: Fonts.sizeRegular,
+            ),
           ),
           if (action != null) ...[const SizedBox(height: 8), action!],
         ],

@@ -41,7 +41,10 @@ class MovezoPhoneNumberField extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text(flag, style: const TextStyle(fontSize: 20, height: 1)),
+            Text(
+              flag,
+              style: const TextStyle(fontSize: Fonts.sizeHeading, height: 1),
+            ),
             const SizedBox(width: 8),
             Text(
               countryCode,

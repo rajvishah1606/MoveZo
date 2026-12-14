@@ -1,9 +1,9 @@
+import 'package:movezo/core/widgets/movezo_close_button.dart';
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/core/constants/common_images.dart';
-import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_font.dart';
 import '../../../core/utlis/localization_extension.dart';
 import '../../../core/widgets/movezo_info_button.dart';
@@ -18,7 +18,6 @@ const _boxColor = Color(0xFF3B82F6);
 const _gridLine = Color(0x14000000);
 const _titleColor = Color(0xFF1F2A44);
 const _mutedColor = Color(0xFF6B7280);
-const _doneBlue = Color(0xFF0A5CFF);
 
 TextStyle _style(double size, FontWeight weight, [Color color = _titleColor]) =>
     TextStyle(
@@ -139,24 +138,9 @@ class _VehicleInfoSheet extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 16, bottom: 12),
-            child: Material(
-              color: colorWhite,
-              shape: const CircleBorder(),
-              elevation: 2,
-              child: InkWell(
-                key: const ValueKey('vehicle-info-close'),
-                customBorder: const CircleBorder(),
-                onTap: () => Navigator.pop(context),
-                child: const SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: AppImageIcon(
-                    CommonImages.clear,
-                    size: 22,
-                    color: _titleColor,
-                  ),
-                ),
-              ),
+            child: MovezoCloseButton(
+              key: const ValueKey('vehicle-info-close'),
+              onTap: () => Navigator.pop(context),
             ),
           ),
           Flexible(
@@ -201,7 +185,7 @@ class _VehicleInfoSheet extends StatelessWidget {
                             Text(
                               subtitle,
                               textAlign: TextAlign.center,
-                              style: _style(20, FontWeight.w500),
+                              style: _style(16, FontWeight.w700),
                             ),
                             const SizedBox(height: 18),
                             Text(
@@ -223,24 +207,10 @@ class _VehicleInfoSheet extends StatelessWidget {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 56,
-                        child: FilledButton(
-                          key: const ValueKey('vehicle-info-done'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _doneBlue,
-                            foregroundColor: colorWhite,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                          onPressed: () => Navigator.pop(context),
-                          child: Text(
-                            'vehicle_spec_done'.tr(),
-                            style: _style(18, FontWeight.w700, colorWhite),
-                          ),
-                        ),
+                      child: MovezoButton(
+                        key: const ValueKey('vehicle-info-done'),
+                        label: 'vehicle_spec_done'.tr(),
+                        onPressed: () => Navigator.pop(context),
                       ),
                     ),
                   ],

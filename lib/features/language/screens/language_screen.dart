@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/common_font.dart';
 import 'package:provider/provider.dart';
@@ -38,34 +39,10 @@ class LanguageScreen extends StatelessWidget {
                   MovezoLayout.pageHorizontalPadding,
                   16,
                 ),
-                child: SizedBox(
-                  height: 54,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: primaryGradient,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: ElevatedButton(
-                      key: const ValueKey('language-continue'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: onContinue,
-                      child: Text(
-                        'continue'.tr(),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: colorWhite,
-                        ),
-                      ),
-                    ),
-                  ),
+                child: MovezoButton(
+                  key: const ValueKey('language-continue'),
+                  label: 'continue'.tr(),
+                  onPressed: onContinue,
                 ),
               ),
             ),

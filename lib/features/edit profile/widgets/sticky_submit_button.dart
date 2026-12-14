@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -25,51 +26,11 @@ class StickySubmitButton extends StatelessWidget {
       ),
       decoration: movezoBottomSurfaceDecoration,
       width: double.infinity,
-      child: SizedBox(
-        height: 54,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: primaryGradient,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.transparent,
-              shadowColor: Colors.transparent,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            onPressed: isLoading ? null : onSubmit,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (isLoading) ...[
-                  const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Text(
-                  "submit".tr(),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(Icons.arrow_forward, color: Colors.white, size: 18),
-              ],
-            ),
-          ),
-        ),
+      child: MovezoButton(
+        label: 'submit'.tr(),
+        onPressed: onSubmit,
+        loading: isLoading,
+        trailingIcon: Icons.arrow_forward,
       ),
     );
   }

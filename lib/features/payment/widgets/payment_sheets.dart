@@ -1,3 +1,5 @@
+import 'package:movezo/core/widgets/movezo_close_button.dart';
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -8,12 +10,6 @@ import '../../../core/widgets/movezo_bottom_sheet.dart';
 
 /// Which UPI app a tile in the Pay via UPI sheet launches.
 enum UpiAppChoice { phonePe, googlePay, paytm, more }
-
-const _blueGradient = LinearGradient(
-  begin: Alignment.topCenter,
-  end: Alignment.bottomCenter,
-  colors: [Color(0xFF1648FF), Color(0xFF262AC1)],
-);
 
 /// "The shipment is completed" sheet shown by Pay Now: the amount owed to
 /// the driver with **Paid in Cash** and, when [onPayViaUpi] is given,
@@ -34,7 +30,7 @@ Future<void> showPaymentCompleteSheet(
           Text(
             'payment_complete_title'.tr(),
             style: const TextStyle(
-              fontSize: 18,
+              fontSize: Fonts.sizeTitle,
               fontWeight: FontWeight.w700,
               color: Color(0xFF1F1F1F),
             ),
@@ -59,7 +55,7 @@ Future<void> showPaymentCompleteSheet(
                     Text(
                       'pay_driver_now'.tr(namedArgs: {'amount': amount}),
                       style: const TextStyle(
-                        fontSize: 18,
+                        fontSize: Fonts.sizeTitle,
                         height: 1.2,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF1F1F1F),
@@ -151,7 +147,7 @@ Future<void> showUpiPaySheet(
                       Text(
                         'pay_via_upi'.tr(),
                         style: const TextStyle(
-                          fontSize: 18,
+                          fontSize: Fonts.sizeTitle,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF1F1F1F),
                         ),
@@ -167,19 +163,9 @@ Future<void> showUpiPaySheet(
                     ],
                   ),
                 ),
-                InkWell(
+                MovezoCloseButton(
                   key: const ValueKey('upi-sheet-close'),
-                  borderRadius: BorderRadius.circular(8),
                   onTap: () => Navigator.pop(sheetContext),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFE9E9EC)),
-                    ),
-                    child: const Icon(Icons.close, size: 20),
-                  ),
                 ),
               ],
             ),
@@ -204,7 +190,7 @@ Future<void> showUpiPaySheet(
                   Text(
                     amount,
                     style: const TextStyle(
-                      fontSize: 22,
+                      fontSize: Fonts.sizeHeading,
                       fontWeight: FontWeight.w800,
                       color: Color(0xFF1F1F1F),
                     ),
@@ -256,7 +242,7 @@ Future<void> showUpiPaySheet(
               driverName,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 22,
+                fontSize: Fonts.sizeHeading,
                 fontWeight: FontWeight.w800,
                 color: Color(0xFF1F1F1F),
               ),
@@ -399,7 +385,7 @@ class _Badge extends StatelessWidget {
       text,
       style: TextStyle(
         color: textColor,
-        fontSize: small ? 9 : 18,
+        fontSize: small ? Fonts.sizeCaption : Fonts.sizeTitle,
         fontWeight: FontWeight.w800,
       ),
     ),
@@ -419,43 +405,6 @@ class _GradientButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 52,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: _blueGradient,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: ElevatedButton(
-        onPressed: onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.transparent,
-          shadowColor: Colors.transparent,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              icon,
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      MovezoButton(label: label, onPressed: onPressed, icon: icon);
 }

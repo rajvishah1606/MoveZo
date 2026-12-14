@@ -1,3 +1,4 @@
+import 'package:movezo/core/widgets/movezo_button.dart';
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -31,7 +32,7 @@ const _line = Color(0xFFE6E6EA);
 TextStyle _style(double size, FontWeight weight, [Color color = _ink]) =>
     TextStyle(
       fontFamily: Fonts.fontFamily,
-      fontSize: size,
+      fontSize: Fonts.sizeFor(size, weight),
       fontWeight: weight,
       color: color,
       height: 1.35,
@@ -478,18 +479,10 @@ class _Outlined extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton(
+  Widget build(BuildContext context) => MovezoButton(
+    label: label,
     onPressed: onPressed,
-    style: OutlinedButton.styleFrom(
-      minimumSize: const Size.fromHeight(50),
-      foregroundColor: color,
-      side: BorderSide(color: color.withValues(alpha: 0.7), width: 1.4),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ),
-    child: Text(
-      label,
-      textAlign: TextAlign.center,
-      style: _style(14, FontWeight.w700, color),
-    ),
+    outlined: true,
+    color: color,
   );
 }

@@ -35,7 +35,7 @@ class TopIdentityHeader extends StatelessWidget {
                   "hello".tr(),
                   style: TextStyle(
                     color: Color(0xFF1F1F1F),
-                    fontSize: 20,
+                    fontSize: Fonts.sizeHeading,
                     fontWeight: FontWeight.w700,
                     fontFamily: Fonts.helveticaBold,
                   ),
@@ -43,7 +43,7 @@ class TopIdentityHeader extends StatelessWidget {
                 Text(
                   displayName,
                   style: TextStyle(
-                    fontSize: 20,
+                    fontSize: Fonts.sizeHeading,
                     fontWeight: FontWeight.w700,
                     fontFamily: Fonts.helveticaBold,
                     foreground: Paint()
