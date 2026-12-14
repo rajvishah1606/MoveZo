@@ -109,4 +109,7 @@ class CommonImages {
 
   static const applyCoupon = 'assets/images/apply_coupon.png';
   static const couponBackground = 'assets/images/coupon_bg.png';
+
+  /// Foot of Home (Figma iPhone 17-187).
+  static const letsMoveBanner = '$assets/lets_move_banner.webp';
 }

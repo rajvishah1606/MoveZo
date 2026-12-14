@@ -3,6 +3,7 @@ import 'package:movezo/core/constants/color_constant.dart';
 import 'package:provider/provider.dart';
 
 // Import your newly created custom widgets here:
+import '../../../core/constants/common_images.dart';
 import '../../../core/constants/layout_constants.dart';
 import '../../../core/services/notification_permission_service.dart';
 import '../../dashboard/provider/dashboard_provider.dart';
@@ -92,67 +93,87 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: colorbackground,
       body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(
-            horizontal: MovezoLayout.pageHorizontalPadding,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TopIdentityHeader(),
-              const SizedBox(height: 20),
-              PromoBannerCard(),
-              RouteSelectorCard(),
-              const SizedBox(height: 20),
-              // HorizontalVehicleSlider(),
-              // const SizedBox(height: 16),
-              // VehicleSubmitActionRow(),
-              // const SizedBox(height: 24),
-              // _buildSectionTitle("other_services".tr()),
-              // SizedBox(height: 12),
-              // Other Services is hidden for now.
-              // ServicesGridMatrix(),
-              // const SizedBox(height: 20),
-              // Renders nothing without a running trip.
-              const HomeUpcomingOrderSection(),
-              const HomeActiveOrderSection(),
-              SecondaryPromoBannerBox(),
-              const SizedBox(height: 20),
-              // QuickActionShortcutsMatrix(),
-              // const SizedBox(height: 10),
-              // Row(
-              //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              //   children: [
-              //     _buildSectionTitle("active_shipment".tr()),
-              //     TextButton(
-              //       onPressed: () {},
-              //       child: Row(
-              //         children: [
-              //           Text(
-              //             "view_all".tr(),
-              //             style: TextStyle(
-              //               fontSize: 12,
-              //               color: colorsecondary,
-              //               fontWeight: FontWeight.w700,
-              //               fontFamily: Fonts.helveticaBold
-              //             ),
-              //           ),
-              //           Icon(
-              //             Icons.chevron_right,
-              //             size: 18,
-              //             color: colorsecondary,
-              //           ),
-              //         ],
-              //       ),
-              //     ),
-              //   ],
-              // ),
-              // ActiveShipmentTrackerCard(),
-              // const SizedBox(height: 20),
-              // BottomReferralBox(),
-              // const SizedBox(height: 24),
-            ],
+        // Content shorter than the screen keeps the banner at the bottom.
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: MovezoLayout.pageHorizontalPadding,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TopIdentityHeader(),
+                        const SizedBox(height: 20),
+                        PromoBannerCard(),
+                        RouteSelectorCard(),
+                        const SizedBox(height: 20),
+                        // HorizontalVehicleSlider(),
+                        // const SizedBox(height: 16),
+                        // VehicleSubmitActionRow(),
+                        // const SizedBox(height: 24),
+                        // _buildSectionTitle("other_services".tr()),
+                        // SizedBox(height: 12),
+                        // Other Services is hidden for now.
+                        // ServicesGridMatrix(),
+                        // const SizedBox(height: 20),
+                        // Renders nothing without a running trip.
+                        const HomeUpcomingOrderSection(),
+                        const HomeActiveOrderSection(),
+                        SecondaryPromoBannerBox(),
+                        const SizedBox(height: 20),
+                        // QuickActionShortcutsMatrix(),
+                        // const SizedBox(height: 10),
+                        // Row(
+                        //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        //   children: [
+                        //     _buildSectionTitle("active_shipment".tr()),
+                        //     TextButton(
+                        //       onPressed: () {},
+                        //       child: Row(
+                        //         children: [
+                        //           Text(
+                        //             "view_all".tr(),
+                        //             style: TextStyle(
+                        //               fontSize: 12,
+                        //               color: colorsecondary,
+                        //               fontWeight: FontWeight.w700,
+                        //               fontFamily: Fonts.helveticaBold
+                        //             ),
+                        //           ),
+                        //           Icon(
+                        //             Icons.chevron_right,
+                        //             size: 18,
+                        //             color: colorsecondary,
+                        //           ),
+                        //         ],
+                        //       ),
+                        //     ),
+                        //   ],
+                        // ),
+                        // ActiveShipmentTrackerCard(),
+                        // const SizedBox(height: 20),
+                        // BottomReferralBox(),
+                        // const SizedBox(height: 24),
+                      ],
+                    ),
+                  ),
+                  Image.asset(
+                    CommonImages.letsMoveBanner,
+                    key: const ValueKey('home-lets-move'),
+                    width: double.infinity,
+                    fit: BoxFit.fitWidth,
+                    excludeFromSemantics: true,
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
