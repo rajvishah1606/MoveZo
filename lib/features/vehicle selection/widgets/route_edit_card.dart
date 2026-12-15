@@ -2,16 +2,15 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/constants/vehicle_policy.dart';
 import '../../../core/utlis/delivery_slot.dart';
-import '../../../core/utlis/input_validators.dart';
 import '../../../core/utlis/localization_extension.dart';
 import '../../../routes/app_navigator.dart';
-import '../../../services/screens/place_search_screen.dart';
-import '../../address/model/recent_address_model.dart';
-import '../../fare estimation/model/pricing_estimate_request.dart';
 import '../../finding_driver/widgets/trip_cards.dart';
 import '../../finding_driver/widgets/trip_details_sheet.dart';
+import '../../home/model/booking_route.dart';
+import '../../home/screens/add_stops_screen.dart';
+import '../../home/screens/route_place_screen.dart';
+import '../../home/widgets/route_place_sheet.dart';
 import '../../order/widgets/order_card_parts.dart';
 import '../provider/vehicle_selection_provider.dart';
 
@@ -39,7 +38,8 @@ class RouteEditCard extends StatelessWidget {
           ]
         : [
             request.pickup.address,
-            for (final stop in request.stops) stop.address,
+            for (final stop in request.stops)
+              RoutePlace.joinParts([stop.floor, stop.address]),
             request.drop.address,
           ];
     final schedule = route.scheduledAt;
@@ -59,7 +59,7 @@ class RouteEditCard extends StatelessWidget {
                     address: address,
                     editKey: const ValueKey('vehicle-edit-pickup'),
                     editTooltip: 'menu_change_pickup'.tr(),
-                    onEdit: canEdit ? () => _editPickup(context) : null,
+                    onEdit: canEdit ? () => _edit(context, 0) : null,
                   )
                 else if (index == places.length - 1)
                   TripPoint(
@@ -67,7 +67,9 @@ class RouteEditCard extends StatelessWidget {
                     address: address,
                     editKey: const ValueKey('vehicle-edit-drop'),
                     editTooltip: 'menu_change_drop'.tr(),
-                    onEdit: canEdit ? () => _editDrop(context) : null,
+                    onEdit: canEdit
+                        ? () => _edit(context, places.length - 1)
+                        : null,
                   )
                 else
                   TripPoint(
@@ -76,14 +78,9 @@ class RouteEditCard extends StatelessWidget {
                     address: address,
                     editKey: ValueKey('vehicle-edit-stop-$index'),
                     editTooltip: '${'stop'.tr()} $index',
-                    onEdit: canEdit
-                        ? () => _editStop(context, index - 1)
-                        : null,
+                    onEdit: canEdit ? () => _edit(context, index) : null,
                     onRemove: canEdit
-                        ? () => _apply(
-                            context,
-                            stops: [...request.stops]..removeAt(index - 1),
-                          )
+                        ? () => _removeStop(context, index - 1)
                         : null,
                   ),
             ],
@@ -225,89 +222,70 @@ class RouteEditCard extends StatelessWidget {
         : (profile.fullName, profile.localMobileNumber);
   }
 
-  Future<SelectedLocation?> _pick(
-    BuildContext context, {
-    required String title,
-    required RecentAddressType purpose,
-  }) => AppNavigator.pushRoute<SelectedLocation>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => PlaceSearchScreen(
-        title: title,
-        purpose: purpose,
-        returnSelection: true,
+  /// The priced route with everybody on it.
+  static BookingRoute _routeOf(BuildContext context) {
+    final provider = context.read<VehicleSelectionProvider>();
+    final request = provider.request!;
+    final self = _self(context);
+    final hasSender = provider.senderPhone.isNotEmpty;
+    return BookingRoute(
+      pickup: RoutePlace.fromPoint(
+        request.pickup,
+        name: hasSender ? provider.senderName : self?.$1,
+        phone: hasSender ? provider.senderPhone : self?.$2,
       ),
-    ),
-  );
-
-  static PricingPoint _point(SelectedLocation place) => PricingPoint(
-    address: place.address,
-    pin: place.pincode,
-    lat: place.latitude,
-    lng: place.longitude,
-  );
-
-  static PricingPoint _stopPoint(SelectedLocation place, {String? action}) =>
-      PricingPoint(
-        address: place.address,
-        pin: place.pincode,
-        lat: place.latitude,
-        lng: place.longitude,
-        action: action ?? 'drop',
-        receiverName: place.name,
-        receiverPhone: place.phone,
-      );
-
-  static (String, String)? _contact(SelectedLocation place) =>
-      place.phone.trim().isEmpty
-      ? null
-      : (place.name.trim(), place.phone.trim());
-
-  Future<void> _editPickup(BuildContext context) async {
-    final place = await _pick(
-      context,
-      title: 'menu_change_pickup'.tr(),
-      purpose: RecentAddressType.pickup,
+      stops: [for (final stop in request.stops) RoutePlace.fromPoint(stop)],
+      drop: RoutePlace.fromPoint(
+        request.drop,
+        name: request.receiverName,
+        phone: request.receiverPhone,
+      ),
     );
-    if (place == null || !context.mounted) return;
-    await _apply(context, pickup: _point(place), sender: _contact(place));
   }
 
-  Future<void> _editDrop(BuildContext context) async {
-    final place = await _pick(
-      context,
-      title: 'menu_change_drop'.tr(),
-      purpose: RecentAddressType.drop,
-    );
+  /// The pencil of one place: the Pick-Up / Drop Location screen, or the
+  /// stop sheet, as on Add Stop.
+  Future<void> _edit(BuildContext context, int index) async {
+    final route = _routeOf(context);
+    final kind = index == 0
+        ? RoutePlaceKind.pickup
+        : index == route.places.length - 1
+        ? RoutePlaceKind.drop
+        : RoutePlaceKind.stop;
+    final place = kind == RoutePlaceKind.stop
+        ? await showRoutePlaceSheet(
+            context,
+            place: route.places[index],
+            kind: kind,
+            title: 'route_stop_n'.tr(args: ['$index']),
+          )
+        : await editRoutePlace(context, place: route.places[index], kind: kind);
     if (place == null || !context.mounted) return;
-    await _apply(context, drop: _point(place), receiver: _contact(place));
+    await _apply(context, route.replace(index, place));
   }
 
-  Future<void> _editStop(BuildContext context, int index) async {
-    final place = await _pick(
+  Future<void> _removeStop(BuildContext context, int index) {
+    final route = _routeOf(context);
+    return _apply(
       context,
-      title: 'search_stop'.tr(),
-      purpose: RecentAddressType.drop,
+      BookingRoute(
+        pickup: route.pickup,
+        stops: [...route.stops]..removeAt(index),
+        drop: route.drop,
+      ),
     );
-    if (place == null || !context.mounted) return;
-    final stops = [...context.read<VehicleSelectionProvider>().request!.stops];
-    stops[index] = _stopPoint(place, action: stops[index].action);
-    await _apply(context, stops: stops);
   }
 
   Future<void> _addStop(BuildContext context) async {
-    final stops = context.read<VehicleSelectionProvider>().request!.stops;
-    const limit = VehiclePolicy.apiMaxExtraStops;
-    if (stops.length >= limit) {
-      return _say(context, 'trip_stops_limit'.tr(args: ['$limit']));
-    }
-    final place = await _pick(
+    final goods = context.read<VehicleSelectionProvider>().request!.goodsType;
+    final route = await AppNavigator.pushRoute<BookingRoute>(
       context,
-      title: 'search_stop'.tr(),
-      purpose: RecentAddressType.drop,
+      MaterialPageRoute(
+        builder: (_) =>
+            AddStopsScreen(initial: _routeOf(context), goodsType: goods),
+      ),
     );
-    if (place == null || !context.mounted) return;
-    await _apply(context, stops: [...stops, _stopPoint(place)]);
+    if (route != null && context.mounted) await _apply(context, route);
   }
 
   Future<void> _swap(BuildContext context) async {
@@ -317,35 +295,18 @@ class RouteEditCard extends StatelessWidget {
   }
 
   /// Checks the changed route as Home does, then has it priced.
-  Future<void> _apply(
-    BuildContext context, {
-    PricingPoint? pickup,
-    PricingPoint? drop,
-    List<PricingPoint>? stops,
-    (String, String)? sender,
-    (String, String)? receiver,
-  }) async {
+  Future<void> _apply(BuildContext context, BookingRoute route) async {
+    final error = route.errorKey;
+    if (error != null) return _say(context, error.tr());
     final provider = context.read<VehicleSelectionProvider>();
-    final base = provider.request;
-    if (base == null) return;
-    final from = pickup ?? base.pickup;
-    final to = drop ?? base.drop;
-    final route = [from, ...stops ?? base.stops, to];
-    if (InputValidators.isDropTooClose(from.lat, from.lng, to.lat, to.lng)) {
-      return _say(context, 'v_drop_too_close'.tr());
-    }
-    for (var i = 1; i < route.length; i++) {
-      final (a, b) = (route[i - 1], route[i]);
-      if (InputValidators.isSamePlace(a.lat, a.lng, b.lat, b.lng)) {
-        return _say(context, 'v_stop_same'.tr());
-      }
-    }
+    (String, String)? contact(RoutePlace place) =>
+        place.phone.isEmpty ? null : (place.name, place.phone);
     final done = await provider.changeRoute(
-      pickup: pickup,
-      drop: drop,
-      stops: stops,
-      sender: sender,
-      receiver: receiver,
+      pickup: route.pickup.toPoint(),
+      drop: route.drop.toPoint(),
+      stops: [for (final stop in route.stops) stop.toStopPoint()],
+      sender: contact(route.pickup),
+      receiver: contact(route.drop),
     );
     if (context.mounted) _finish(context, provider, done);
   }

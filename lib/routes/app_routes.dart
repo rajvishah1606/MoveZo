@@ -12,8 +12,6 @@ abstract class Routes {
   static const liveTracking = '/live-tracking';
   static const epodInvoice = '/epod-invoice';
   static const rateTrip = '/rate-trip';
-  static const pickUpLocationSave = '/pickup-location-save';
-  static const dropLocationSave = '/drop-location-save';
   static const officeShifting = '/office-shifting';
   static const homeShifting = '/home-shifting';
   static const notifications = '/notifications';

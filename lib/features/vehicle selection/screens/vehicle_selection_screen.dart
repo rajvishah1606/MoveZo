@@ -27,6 +27,8 @@ import '../widgets/route_edit_card.dart';
 import '../widgets/vehicle_option_card.dart';
 import '../../dashboard/provider/dashboard_provider.dart';
 import '../widgets/scheduled_job_added_dialog.dart';
+import '../../order/order_navigation.dart';
+import '../../order/provider/orders_provider.dart';
 import '../../order/screens/order_details_screen.dart';
 import '../../../core/utlis/delivery_slot.dart';
 import '../../finding_driver/widgets/fare_summary_sheet.dart';
@@ -328,6 +330,11 @@ class VehicleSelectionScreen extends StatelessWidget {
                               provider.setStartingBooking(false);
                               if (success) {
                                 customerSocket.setLoadId(provider.loadId);
+                                if (context.mounted) {
+                                  context
+                                      .read<HomeProvider>()
+                                      .clearAcceptedDraft();
+                                }
                                 // Kept so Book Again can repeat it.
                                 final booked = request;
                                 if (booked != null) {
@@ -431,10 +438,19 @@ Future<void> _showScheduledJobAdded(
   } else {
     dashboard.showUpcomingOrders();
   }
+  final navigator = Navigator.of(context);
+  final orders = context.read<OrdersProvider>();
   AppNavigator.popToFirst(context);
   if (action == ScheduledBookedAction.viewBooking && loadId != null) {
+    // Opened as from My Orders, so Change slot / Cancel are there.
+    await orders.loadOrders(refresh: true);
+    final order = orders.upcomingOrders
+        .where((item) => item.loadId == loadId)
+        .firstOrNull;
+    if (!navigator.mounted) return;
+    if (order != null) return openShipmentOrder(navigator.context, order);
     AppNavigator.pushRoute(
-      context,
+      navigator.context,
       MaterialPageRoute(
         builder: (_) => OrderDetailsScreen(
           orderLabel: orderReference ?? loadId,

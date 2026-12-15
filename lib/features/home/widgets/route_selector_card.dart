@@ -4,20 +4,19 @@ import 'package:movezo/core/constants/common_images.dart';
 import '../../../core/constants/common_font.dart';
 import 'package:movezo/core/widgets/inline_field_validation.dart';
 import 'package:movezo/core/widgets/movezo_dashed_line.dart';
-import 'package:movezo/features/address/model/recent_address_model.dart';
 import 'package:movezo/routes/app_navigator.dart';
 import 'package:flutter/material.dart';
-import '../../../core/utlis/input_validators.dart';
+import '../../../core/utlis/localization_extension.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/color_constant.dart';
-import '../../../services/screens/place_search_screen.dart';
 import '../../fare estimation/provider/fare_estimation_provider.dart';
-import '../../fare estimation/screens/fare_estimation_screen.dart';
 import '../../fare estimation/screens/schedule_pickup_screen.dart';
+import '../booking_flow.dart';
+import '../model/booking_route.dart';
 import '../provider/home_provider.dart';
 import '../screens/add_stops_screen.dart';
+import '../screens/route_place_screen.dart';
 
 // UPDATE THIS IMPORT PATH TO WHERE YOUR PlaceSearchScreen IS LOCATED
 
@@ -36,40 +35,15 @@ class _RouteSelectorCardState extends State<RouteSelectorCard> {
       home.dropLatitude != null &&
       home.dropLongitude != null;
 
-  /// Says so when the drop is within 1 km of the pickup.
-  bool _dropTooClose(BuildContext context, HomeProvider home) {
-    final tooClose = InputValidators.isDropTooClose(
-      home.pickupLatitude!,
-      home.pickupLongitude!,
-      home.dropLatitude!,
-      home.dropLongitude!,
-    );
-    if (tooClose) _showLocationError(context, 'v_drop_too_close'.tr());
-    return tooClose;
-  }
-
   /// Validates the route, then opens Add More Details (Fare Estimation) so the
   /// customer completes receiver/shipment details before Vehicle Selection.
   void _findVehicle(BuildContext context, HomeProvider homeState) {
-    setState(() => _validationSubmitted = true);
-    if (!_hasRoute(homeState)) return;
-    if (_dropTooClose(context, homeState)) return;
-    AppNavigator.pushRoute(
-      context,
-      MaterialPageRoute(
-        builder: (_) => FareEstimationScreen(
-          pickupAddress: homeState.pickupLocationController.text,
-          pickupLatLng: LatLng(
-            homeState.pickupLatitude!,
-            homeState.pickupLongitude!,
-          ),
-          pickupPin: homeState.pickupPin,
-          dropAddress: homeState.dropLocationController.text,
-          dropLatLng: LatLng(homeState.dropLatitude!, homeState.dropLongitude!),
-          dropPin: homeState.dropPin,
-        ),
-      ),
-    );
+    // Errors show only for this attempt: once it passes, a route cleared
+    // later (after booking) must not greet the customer with them.
+    final ok = _hasRoute(homeState);
+    setState(() => _validationSubmitted = !ok);
+    if (!ok) return;
+    openAddMoreDetails(context, homeState);
   }
 
   /// Schedule flow: validates the route, asks for a day and a 2-hour pickup
@@ -79,9 +53,10 @@ class _RouteSelectorCardState extends State<RouteSelectorCard> {
     BuildContext context,
     HomeProvider homeState,
   ) async {
-    setState(() => _validationSubmitted = true);
-    if (!_hasRoute(homeState)) return;
-    if (_dropTooClose(context, homeState)) return;
+    final ok = _hasRoute(homeState);
+    setState(() => _validationSubmitted = !ok);
+    if (!ok) return;
+    if (!checkHomeRoute(context, homeState)) return;
 
     final scheduledAt = await pickDeliverySlot(
       context,
@@ -89,32 +64,38 @@ class _RouteSelectorCardState extends State<RouteSelectorCard> {
       dropAddress: homeState.dropLocationController.text,
     );
     if (scheduledAt == null || !context.mounted) return;
-
-    AppNavigator.pushRoute(
-      context,
-      MaterialPageRoute(
-        builder: (_) => FareEstimationScreen(
-          pickupAddress: homeState.pickupLocationController.text,
-          pickupLatLng: LatLng(
-            homeState.pickupLatitude!,
-            homeState.pickupLongitude!,
-          ),
-          pickupPin: homeState.pickupPin,
-          dropAddress: homeState.dropLocationController.text,
-          dropLatLng: LatLng(homeState.dropLatitude!, homeState.dropLongitude!),
-          dropPin: homeState.dropPin,
-          scheduledAt: scheduledAt,
-        ),
-      ),
-    );
+    await openAddMoreDetails(context, homeState, scheduledAt: scheduledAt);
   }
 
-  void _showLocationError(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-      );
+  /// Add Stop: the same editor for an instant and a scheduled booking. The
+  /// saved stops then go along with Find Vehicle and the calendar button.
+  Future<void> _editStops(BuildContext context, HomeProvider homeState) async {
+    final route = await AppNavigator.pushRoute<BookingRoute>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddStopsScreen(initial: homeState.route),
+      ),
+    );
+    if (route != null) homeState.applyRoute(route);
+  }
+
+  /// From and To: the Pick-Up / Drop Location screen. A new drop goes on to
+  /// Add More Details, as Find Vehicle does.
+  Future<void> _editPlace(
+    BuildContext context,
+    HomeProvider home,
+    RoutePlaceKind kind,
+  ) async {
+    final route = home.route;
+    final index = kind == RoutePlaceKind.pickup ? 0 : route.places.length - 1;
+    final place = await editRoutePlace(
+      context,
+      place: route.places[index],
+      kind: kind,
+    );
+    if (place == null || !context.mounted) return;
+    home.applyRoute(home.route.replace(index, place));
+    if (kind == RoutePlaceKind.drop) await openAddMoreDetails(context, home);
   }
 
   @override
@@ -189,27 +170,7 @@ class _RouteSelectorCardState extends State<RouteSelectorCard> {
             hintText: "Current location",
             externalError: homeState.currentLocationError,
 
-            onTap: () async {
-              final result = await AppNavigator.pushRoute<Map<String, dynamic>>(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => PlaceSearchScreen(
-                    title: "from_label".tr(),
-                    purpose: RecentAddressType.pickup,
-                  ),
-                ),
-              );
-
-              if (result != null) {
-                homeState.setPickupLocation(
-                  address: result["address"]?.toString() ?? '',
-                  latitude: (result['latitude'] as num?)?.toDouble() ?? 0,
-                  longitude: (result['longitude'] as num?)?.toDouble() ?? 0,
-                  pin: result['pincode']?.toString() ?? '',
-                  city: result['city']?.toString() ?? '',
-                );
-              }
-            },
+            onTap: () => _editPlace(context, homeState, RoutePlaceKind.pickup),
 
             trailing: homeState.isLocatingPickup
                 ? const Center(
@@ -259,15 +220,13 @@ class _RouteSelectorCardState extends State<RouteSelectorCard> {
               const SizedBox(width: 12),
               // Add Stop Button
               GestureDetector(
-                onTap: () {
-                  homeState.prepareStopEditor();
-                  AppNavigator.pushRoute(
-                    context,
-                    MaterialPageRoute(builder: (_) => const AddStopsScreen()),
-                  );
-                },
+                onTap: () => _editStops(context, homeState),
                 child: Text(
-                  "add_stop".tr(),
+                  homeState.stops.isEmpty
+                      ? "add_stop".tr()
+                      : 'route_stops_count'
+                            .tr(args: ['${homeState.stops.length}'])
+                            .localizeDigits(context),
                   style: const TextStyle(
                     fontSize: Fonts.sizeBold,
                     fontWeight: FontWeight.w600,
@@ -288,22 +247,7 @@ class _RouteSelectorCardState extends State<RouteSelectorCard> {
             label: "to_label".tr(),
             hintText: "drop_location_hint".tr(),
 
-            onTap: () async {
-              final result = await AppNavigator.pushRoute<Map<String, dynamic>>(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => PlaceSearchScreen(
-                    title: "to_label".tr(),
-                    purpose: RecentAddressType.drop,
-                  ),
-                ),
-              );
-
-              if (result != null) {
-                homeState.dropLocationController.text = result["address"];
-                // save latitude & longitude if needed
-              }
-            },
+            onTap: () => _editPlace(context, homeState, RoutePlaceKind.drop),
           ),
 
           // GestureDetector(

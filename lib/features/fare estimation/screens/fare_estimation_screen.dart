@@ -1,3 +1,4 @@
+import '../../home/model/booking_route.dart';
 import 'package:movezo/core/widgets/movezo_button.dart';
 import 'package:movezo/core/widgets/app_image_icon.dart';
 import 'package:movezo/core/constants/common_font.dart';
@@ -56,7 +57,12 @@ class FareEstimationScreen extends StatefulWidget {
     this.initialReceiverName = '',
     this.initialReceiverPhone = '',
     this.initialNote = '',
+    this.onRouteChanged,
   });
+
+  /// Told about each route change made on Vehicle Selection, so Home's draft
+  /// stays the same route. Book Again leaves it out: that is not Home's draft.
+  final void Function(VehicleSelectionProvider)? onRouteChanged;
 
   /// Receiver filled in by Book Again and by Add Stops (its final drop).
   final String initialReceiverName;
@@ -103,6 +109,7 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
     });
     _provider.nameController.text = request.receiverName;
     _provider.phoneController.text = request.receiverPhone;
+    widget.onRouteChanged?.call(selection);
   }
 
   /// Choose Vehicle was tapped, so errors may be on screen.
@@ -679,7 +686,10 @@ class _FareEstimationScreenState extends State<FareEstimationScreen> {
                     for (final (index, place) in [
                       (RoutePointMarker.pickupColor, _pickupAddress!),
                       for (final stop in _stops)
-                        (RoutePointMarker.stopColor, stop.address),
+                        (
+                          RoutePointMarker.stopColor,
+                          RoutePlace.joinParts([stop.floor, stop.address]),
+                        ),
                       (RoutePointMarker.dropColor, _dropAddress!),
                     ].indexed)
                       RouteRailRow(

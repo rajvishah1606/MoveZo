@@ -8,8 +8,6 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/utlis/input_validators.dart';
 import '../../../core/widgets/movezo_confirm_dialog.dart';
 import '../../../routes/app_navigator.dart';
-import '../../../services/screens/place_search_screen.dart';
-import '../../address/model/recent_address_model.dart';
 import '../../dashboard/navigation/dashboard_navigation.dart';
 import '../../livetracking/model/tracking_share.dart';
 import '../../order/provider/orders_provider.dart';
@@ -17,6 +15,9 @@ import '../../profile/provider/profile_provider.dart';
 import '../provider/finding_driver_provider.dart';
 import '../screens/change_drop_screen.dart';
 import '../screens/finding_driver_screen.dart';
+import '../../order/rebook/booked_shipment.dart';
+import '../../home/model/booking_route.dart';
+import '../../home/screens/route_place_screen.dart';
 import 'cancel_booking_sheets.dart';
 
 /// Three-dot menu actions shared by Finding Driver and Live Tracking (P-10).
@@ -121,7 +122,14 @@ Future<void> _ensureLoadId(
   final tripId = socket.tripId ?? order?.tripId;
   if (tripId == null) return;
   final trip = await orders.fetchTripDetails(tripId);
-  if (trip != null) socket.applyTripSnapshot({...trip, 'tripId': tripId});
+  if (trip == null) return;
+  socket.applyTripSnapshot({...trip, 'tripId': tripId});
+  if (socket.loadId != null) return;
+  // After the app was closed only the Order ID says which booking it is.
+  final loadId = await confirmedLoadIdOf(trip, fetchLoad: socket.fetchLoad);
+  if (socket.tripId == null || socket.tripId == tripId) {
+    socket.setLoadId(loadId);
+  }
 }
 
 /// Tells the customer their booking was cancelled by the driver or Movezo,
@@ -177,21 +185,33 @@ Future<void> shareTrackingFromMenu(BuildContext context) async {
 
 /// Change pickup location (Finding Driver): pick a place, confirm, update.
 Future<void> changePickupFromMenu(BuildContext context) async {
-  final picked = await AppNavigator.pushRoute<SelectedLocation>(
+  final start = context.read<FindingDriverProvider>().trackingRoute?.pickup;
+  final place = await editRoutePlace(
     context,
-    MaterialPageRoute(
-      builder: (_) => PlaceSearchScreen(
-        title: 'menu_change_pickup'.tr(),
-        returnSelection: true,
-        purpose: RecentAddressType.pickup,
-      ),
-    ),
+    place: start == null
+        ? const RoutePlace()
+        : RoutePlace(
+            address: start.address,
+            lat: start.lat,
+            lng: start.lng,
+            pin: start.pin,
+          ),
+    kind: RoutePlaceKind.pickup,
   );
-  if (picked == null || !context.mounted) return;
+  if (place == null || !context.mounted) return;
+  final picked = (
+    address: place.fullAddress,
+    latitude: place.lat!,
+    longitude: place.lng!,
+    pincode: place.pin,
+    city: place.city,
+  );
   final booking = context.read<FindingDriverProvider>();
   final route = booking.trackingRoute;
   final current = route?.pickup;
+  // A house number added to the same place is still a change.
   if (current != null &&
+      current.address == picked.address &&
       InputValidators.isSamePlace(
         current.lat,
         current.lng,

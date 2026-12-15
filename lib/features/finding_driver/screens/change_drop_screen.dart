@@ -72,7 +72,6 @@ class _ChangeDropScreenState extends State<ChangeDropScreen> {
       MaterialPageRoute(
         builder: (_) => PlaceSearchScreen(
           title: 'menu_change_drop'.tr(),
-          returnSelection: true,
           purpose: RecentAddressType.drop,
         ),
       ),

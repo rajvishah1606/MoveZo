@@ -1,3 +1,4 @@
+import '../../home/model/booking_route.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -22,14 +23,14 @@ class SavedAddressList extends StatefulWidget {
   /// The address as one line, falling back to its parts for older entries.
   static String addressText(AddressModel address) =>
       address.fullAddress.trim().isNotEmpty
-      ? address.fullAddress.trim()
-      : [
+      ? RoutePlace.joinParts([address.fullAddress])
+      : RoutePlace.joinParts([
           address.line1,
           address.line2,
           address.city,
           address.state,
           address.postalCode,
-        ].where((part) => part.trim().isNotEmpty).join(', ');
+        ]);
 
   @override
   State<SavedAddressList> createState() => _SavedAddressListState();

@@ -12,25 +12,22 @@ import '../../core/constants/common_app_bar.dart';
 import '../../core/constants/layout_constants.dart';
 import '../../core/widgets/movezo_text_field.dart';
 import '../../features/address/model/address_listmodel.dart';
+import '../../features/home/model/booking_route.dart';
 import '../../features/address/model/recent_address_model.dart';
 import '../../features/address/provider/address_provider.dart';
 import '../../features/address/provider/recent_address_provider.dart';
-import '../../features/home/provider/home_provider.dart';
 import '../../features/profile/provider/profile_provider.dart';
 import '../../routes/app_navigator.dart';
-import '../../routes/app_pages.dart';
 import '../../core/services/google_places_service.dart';
 
 class PlaceSearchScreen extends StatefulWidget {
   const PlaceSearchScreen({
     super.key,
     this.title = 'Search Location',
-    this.returnSelection = false,
     this.purpose = RecentAddressType.pickup,
   });
 
   final String title;
-  final bool returnSelection;
   final RecentAddressType purpose;
 
   @override
@@ -81,14 +78,11 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
     return RecentAddressModel(
       id: saved.id,
       type: widget.purpose,
-      address: saved.fullAddress.trim().isNotEmpty
-          ? saved.fullAddress
-          : [
-              saved.line1,
-              saved.line2,
-              saved.city,
-              saved.state,
-            ].where((part) => part.trim().isNotEmpty).join(', '),
+      address: RoutePlace.joinParts(
+        saved.fullAddress.trim().isNotEmpty
+            ? [saved.fullAddress]
+            : [saved.line1, saved.line2, saved.city, saved.state],
+      ),
       // Without a full address, [address] already includes the landmark.
       landmark: saved.fullAddress.trim().isEmpty ? '' : saved.landmark,
       pincode: saved.postalCode,
@@ -98,6 +92,8 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
       latitude: saved.latitude,
       longitude: saved.longitude,
       label: saved.label.trim().isEmpty ? saved.type.name : saved.label,
+      houseApartmentShop: saved.houseApartmentShop,
+      society: saved.societyName,
       // Saved addresses carry no contact of their own, so fall back to the
       // logged-in customer's name and mobile (as in the Figma card).
       name: saved.name.trim().isNotEmpty
@@ -178,15 +174,11 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
       placeId: placeId,
     );
 
-    // The Pickup/Drop detail screens record the entry themselves, with the
-    // Save-as label and details; recording here first would leave an
-    // unlabelled duplicate that the list shows as "Other".
-    if (widget.returnSelection) {
-      final provider = context.read<RecentAddressProvider>();
-      final recorded = await provider.record(recent);
-      if (!mounted) return;
-      if (!recorded) _showError(provider.errorMessage);
-    }
+    // Kept in Recent Addresses for next time.
+    final provider = context.read<RecentAddressProvider>();
+    final recorded = await provider.record(recent);
+    if (!mounted) return;
+    if (!recorded) _showError(provider.errorMessage);
     _complete(recent);
   }
 
@@ -201,64 +193,13 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
       country: address.country,
       name: address.name,
       phone: address.phone,
+      house: address.houseApartmentShop,
+      society: address.society,
     );
-    if (widget.returnSelection) {
-      AppNavigator.pop(context, selection);
-      return;
-    }
-
-    if (widget.purpose == RecentAddressType.drop) {
-      AppNavigator.push(context, Routes.dropLocationSave, arguments: selection);
-      return;
-    }
-
-    AppNavigator.push(context, Routes.pickUpLocationSave, arguments: selection);
+    AppNavigator.pop(context, selection);
   }
 
-  void _selectRecent(RecentAddressModel address) {
-    if (widget.returnSelection) {
-      _complete(address);
-      return;
-    }
-
-    final homeProvider = context.read<HomeProvider>();
-    if (widget.purpose == RecentAddressType.drop) {
-      final fullAddress = _composeAddress(address);
-      final selection = SelectedLocation(
-        address: fullAddress,
-        latitude: address.latitude ?? 0,
-        longitude: address.longitude ?? 0,
-        pincode: address.pincode,
-        city: address.city,
-        state: address.state,
-        country: address.country,
-        name: address.name,
-        phone: address.phone,
-      );
-      AppNavigator.push(context, Routes.dropLocationSave, arguments: selection);
-      return;
-    } else {
-      homeProvider.setPickupLocation(
-        address: address.address,
-        latitude: address.latitude ?? 0,
-        longitude: address.longitude ?? 0,
-        pin: address.pincode,
-        city: address.city,
-      );
-    }
-    AppNavigator.popToFirst(context);
-  }
-
-  String _composeAddress(RecentAddressModel address) {
-    return [
-      address.houseApartmentShop.trim(),
-      address.society.trim(),
-      address.address.trim(),
-      address.landmark.trim().isEmpty
-          ? null
-          : 'Near ${address.landmark.trim()}',
-    ].whereType<String>().where((part) => part.isNotEmpty).join(', ');
-  }
+  void _selectRecent(RecentAddressModel address) => _complete(address);
 
   String _component(Map<String, dynamic> details, List<String> acceptedTypes) {
     final components = details['addressComponents'];
@@ -585,9 +526,15 @@ class SelectedLocation {
     this.country = 'India',
     this.name = '',
     this.phone = '',
+    this.house = '',
+    this.society = '',
   });
 
   final String address;
+
+  /// House number and society kept with a saved or recent address.
+  final String house;
+  final String society;
   final double latitude;
   final double longitude;
   final String pincode;

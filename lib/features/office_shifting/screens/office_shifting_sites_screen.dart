@@ -232,7 +232,6 @@ class _OfficeShiftingSitesScreenState extends State<OfficeShiftingSitesScreen> {
       MaterialPageRoute(
         builder: (_) => PlaceSearchScreen(
           title: isPickup ? 'From' : 'To',
-          returnSelection: true,
           purpose: isPickup ? RecentAddressType.pickup : RecentAddressType.drop,
         ),
       ),

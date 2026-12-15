@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:movezo/features/drop_location/screens/DropLoactionSave.dart';
 import 'package:movezo/features/language/screens/language_screen.dart';
 import 'package:movezo/features/office_shifting/screens/office_shifting_company_details_screen.dart';
 import 'package:movezo/features/home_shifting/screens/home_shifting_flow_screens.dart';
-import 'package:movezo/features/pickup_location/screens/pickup_location_save.dart';
 import 'package:movezo/features/splash/screens/splash_screen.dart';
 
 import '../../features/dashboard/screens/dashboard_screen.dart';
@@ -34,8 +32,6 @@ class AppPages {
     Routes.liveTracking: (context) => const LiveTrackingScreen(),
     Routes.epodInvoice: (context) => const EpodInvoiceScreen(),
     Routes.rateTrip: (context) => const RateTripScreen(),
-    Routes.pickUpLocationSave: (context) => const PickUpLoactionSave(),
-    Routes.dropLocationSave: (context) => const DropLoactionSave(),
     Routes.officeShifting: (context) =>
         const OfficeShiftingCompanyDetailsScreen(),
     Routes.homeShifting: (context) => const HomeShiftingDetailsScreen(),

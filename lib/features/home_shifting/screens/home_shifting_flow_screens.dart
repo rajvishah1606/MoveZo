@@ -265,7 +265,6 @@ class _HomeShiftingDetailsScreenState extends State<HomeShiftingDetailsScreen> {
       MaterialPageRoute(
         builder: (_) => PlaceSearchScreen(
           title: pickup ? 'From' : 'To',
-          returnSelection: true,
           purpose: pickup ? RecentAddressType.pickup : RecentAddressType.drop,
         ),
       ),
