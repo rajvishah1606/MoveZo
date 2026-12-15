@@ -137,7 +137,8 @@ class _ScheduledBookingActionsState extends State<ScheduledBookingActions> {
     if (_busy) return;
     final picked = await showCancelReasonSheet(
       context,
-      searching: false,
+      // No driver yet: the driver reasons make no sense.
+      searching: !widget.order.hasDriver,
       free: true,
     );
     if (picked == null || !mounted) return;

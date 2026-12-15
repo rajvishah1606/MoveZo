@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 
+import '../../home/model/booking_route.dart';
 import '../../../core/constants/color_constant.dart';
 import '../../../core/constants/common_app_bar.dart';
 import '../../../core/constants/layout_constants.dart';
@@ -234,7 +235,9 @@ class _FindingDriverScreenState extends State<FindingDriverScreen>
                   stops[index].receiverPhone,
                 )
               : null,
-          address: stop.address,
+          address: index < stops.length
+              ? RoutePlace.joinParts([stops[index].floor, stop.address])
+              : stop.address,
         ),
       TripPoint(
         kind: TripPointKind.drop,
@@ -292,8 +295,7 @@ class _FindingDriverScreenState extends State<FindingDriverScreen>
         final searching = provider.isSearching || _searchingAgain;
         final windowEnded =
             searching && !_searchingAgain && _windowEnded(provider);
-        // Searched again: the trip can no longer be cancelled from here.
-        final canCancel = !provider.searchedAgain;
+        final canCancel = provider.canCancel;
         return PopScope(
           key: const ValueKey('finding-driver-back-handler'),
           // The search goes on at Home; My Orders › Track Order returns here.

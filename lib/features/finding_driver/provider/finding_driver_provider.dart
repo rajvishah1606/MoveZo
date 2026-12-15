@@ -262,8 +262,7 @@ class FindingDriverProvider extends ChangeNotifier {
   /// The customer can cancel until the driver reaches the pickup. From
   /// "arrived" onward (loading, in transit, drop, delivered) cancelling is
   /// not allowed; cancelled/idle trips have nothing to cancel either.
-  bool get canCancel =>
-      !_searchedAgain && (_customerCanCancel ?? _statusAllowsCancel);
+  bool get canCancel => _customerCanCancel ?? _statusAllowsCancel;
 
   /// Trip payload flags (`customerCanCancel`,
   /// `customerCancellationUnavailableReason`, `customerCanChangeDestination`).
@@ -283,8 +282,8 @@ class FindingDriverProvider extends ChangeNotifier {
       _tripId != null &&
       _customerCanChangeDestination == true;
 
-  /// Set once the customer used Search again: that trip can no longer be
-  /// cancelled by the customer (it is re-booked once, then it stays booked).
+  /// Set once the customer used Search again (the booking was searched for
+  /// once more). The customer can still cancel it.
   bool _searchedAgain = false;
   bool get searchedAgain => _searchedAgain;
 
@@ -347,10 +346,10 @@ class FindingDriverProvider extends ChangeNotifier {
   /// Ordered intermediate stops of the active route (empty for single drop).
   List<PricingLocation> get routeStops {
     final booked = trackingRoute?.stops ?? const <PricingLocation>[];
-    if (booked.isNotEmpty) return booked;
-    // A trip opened from My Orders has no retained estimate: use the stops
-    // the trip API lists (`stops[].location`).
-    return [
+    // The stops the trip API lists (`stops[].location`) carry the house
+    // number; the estimate's do not. A trip opened from My Orders has only
+    // these.
+    final fromTrip = [
       for (final stop in tripStops)
         if (stop.lat != null && stop.lng != null)
           PricingLocation(
@@ -360,6 +359,8 @@ class FindingDriverProvider extends ChangeNotifier {
             lng: stop.lng!,
           ),
     ];
+    if (booked.isEmpty || fromTrip.length == booked.length) return fromTrip;
+    return booked;
   }
 
   // --- Multi-stop progress (2026-12-07) ---------------------------------
@@ -2239,11 +2240,6 @@ class FindingDriverProvider extends ChangeNotifier {
     bool retrying = false,
   }) async {
     if (_isCancelling) return false;
-    if (_searchedAgain && !retrying) {
-      _bookingActionError = 'cancel_not_allowed_after_search_again';
-      notifyListeners();
-      return false;
-    }
     if (!(retrying ? _statusAllowsCancel : canCancel)) {
       _bookingActionError = switch (_cancelUnavailableReason) {
         'pickup_otp_verified' => 'cancel_unavailable_pickup_otp_verified',

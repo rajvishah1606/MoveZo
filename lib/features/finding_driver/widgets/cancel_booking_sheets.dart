@@ -366,7 +366,7 @@ class CancelRetainSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
             child: Column(
               children: [
                 const _DriverCancelBadge(),
@@ -504,23 +504,23 @@ class _ReasonRow extends StatelessWidget {
     onTap: onTap,
     borderRadius: BorderRadius.circular(10),
     child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
           AnimatedContainer(
             duration: const Duration(milliseconds: 150),
-            width: 24,
-            height: 24,
+            width: 20,
+            height: 20,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
                 color: selected ? _blue : const Color(0xFF374151),
-                width: selected ? 7 : 2,
+                width: selected ? 6 : 1.5,
               ),
             ),
           ),
-          const SizedBox(width: 14),
-          Expanded(child: Text(label, style: _style(14, FontWeight.w500))),
+          const SizedBox(width: 10),
+          Expanded(child: Text(label, style: _style(14, FontWeight.w400))),
         ],
       ),
     ),
