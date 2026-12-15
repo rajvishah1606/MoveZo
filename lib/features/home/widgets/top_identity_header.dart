@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:movezo/core/constants/common_images.dart';
 import 'package:provider/provider.dart';
@@ -9,7 +8,6 @@ import '../../../routes/app_navigator.dart';
 import '../../../routes/app_pages.dart';
 import '../provider/home_provider.dart';
 import '../../profile/provider/profile_provider.dart';
-import '../../../core/utils/image_url_resolver.dart';
 
 class TopIdentityHeader extends StatelessWidget {
   const TopIdentityHeader({super.key});
@@ -65,70 +63,18 @@ class TopIdentityHeader extends StatelessWidget {
             ),
           ],
         ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            IconButton(
-              key: const ValueKey('home-notifications'),
-              tooltip: 'my_notifications'.tr(),
-              onPressed: () => AppNavigator.push(context, Routes.notifications),
-              icon: Image.asset(
-                CommonImages.notification,
-                color: Colors.grey.shade800,
-                width: 24,
-                height: 24,
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: primaryGradient,
-              ),
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: ClipOval(
-                  child: _HomeProfileImage(imageUrl: profile.profileImage),
-                ),
-              ),
-            ),
-          ],
+        IconButton(
+          key: const ValueKey('home-notifications'),
+          tooltip: 'my_notifications'.tr(),
+          onPressed: () => AppNavigator.push(context, Routes.notifications),
+          icon: Image.asset(
+            CommonImages.notification,
+            color: Colors.grey.shade800,
+            width: 24,
+            height: 24,
+          ),
         ),
       ],
     );
   }
-}
-
-class _HomeProfileImage extends StatelessWidget {
-  const _HomeProfileImage({required this.imageUrl});
-
-  final String imageUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    final resolvedUrl = ImageUrlResolver.resolve(imageUrl);
-    if (resolvedUrl.isEmpty) return _fallback();
-    return Image.network(
-      resolvedUrl,
-      width: 40,
-      height: 40,
-      fit: BoxFit.cover,
-      errorBuilder: (_, _, _) => _fallback(),
-    );
-  }
-
-  /// Vector person glyph: the bundled User.png is only 40 px, so it blurred
-  /// when drawn at 24 dp on high-density screens.
-  Widget _fallback() => ColoredBox(
-    color: Colors.white,
-    child: Center(
-      child: SvgPicture.asset(
-        'assets/images/profile.svg',
-        width: 24,
-        height: 24,
-        colorFilter: const ColorFilter.mode(Color(0xFF64748B), BlendMode.srcIn),
-      ),
-    ),
-  );
 }

@@ -291,10 +291,10 @@ class _BookingScheduledSheet extends StatelessWidget {
       last: last,
       spacing: 14,
       child: Text(
-        (text ?? '').split(',').first.localizeDigits(context),
+        (text ?? '').localizeDigits(context),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: _style(Fonts.sizeBold, FontWeight.w700).copyWith(height: 1.3),
+        style: _style(Fonts.sizeBold, FontWeight.w400).copyWith(height: 1.3),
       ),
     );
     final km = distanceKm;
