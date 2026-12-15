@@ -1,3 +1,4 @@
+import '../../home/model/booking_route.dart';
 import 'package:flutter/material.dart';
 
 import 'package:movezo/features/order/model/order_reference.dart';
@@ -488,7 +489,12 @@ class ShipmentOrder {
   static List<String> _stopTexts(dynamic value) => value is List
       ? [
           for (final stop in value)
-            if (_locationText(stop).isNotEmpty) _locationText(stop),
+            if (_locationText(stop).isNotEmpty)
+              // With the stop's house / shop number (`floor`).
+              RoutePlace.joinParts([
+                '${flatStop(stop)['floor'] ?? ''}',
+                _locationText(stop),
+              ]),
         ]
       : const [];
 

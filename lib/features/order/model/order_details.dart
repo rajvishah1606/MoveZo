@@ -1,8 +1,10 @@
+import '../../home/model/booking_route.dart';
 import '../../../core/utils/name_format.dart';
 import '../../fare estimation/model/pricing_estimate_request.dart';
 import '../../fare estimation/model/pricing_estimate_response.dart';
 import '../../finding_driver/widgets/fare_summary_sheet.dart';
 import '../../livetracking/model/trip_stop.dart';
+import '../rebook/rebook_details.dart';
 import 'destination_change.dart';
 import 'trip_fare.dart';
 import 'trip_times.dart';
@@ -122,8 +124,25 @@ class OrderDetails {
     String? bookingReceiverName,
     String? bookingReceiverPhone,
     List<PricingPoint> bookingStops = const [],
+    // See `loadBookedShipment`: used last, for what nothing else knows.
+    List<Map<String, dynamic>> booked = const [],
   }) {
     final root = _root(trip ?? const {});
+    final kept = [
+      for (final source in booked.map(_root)) ...[
+        source,
+        _map(source['shipment']),
+        _map(source['goods']),
+        _map(source['options']),
+      ],
+    ];
+    List<dynamic> fromBooking(String key) => [
+      for (final source in kept) source[key],
+    ];
+    final bookedRoute = booked.isEmpty ? null : RebookDetails.from(booked);
+    final knownStops = bookingStops.isNotEmpty
+        ? bookingStops
+        : bookedRoute?.stops ?? const <PricingPoint>[];
     final route = _firstMap([root['route'], root['routeDetails']]);
     final pickup = _firstMap([
       route['pickup'],
@@ -176,6 +195,7 @@ class OrderDetails {
       vehicle['vehicleClass'],
       root['vehicleClass'],
       bookingVehicleClass,
+      ...fromBooking('vehicleClass'),
     ]);
     final quote = _quoteFor(estimate, vehicleClass);
     final breakdown = quote?.breakdown;
@@ -206,10 +226,7 @@ class OrderDetails {
         route['stops'] ?? root['stops'],
         estimate?.route.stops,
       ),
-      stopContacts: _stopContacts(
-        route['stops'] ?? root['stops'],
-        bookingStops,
-      ),
+      stopContacts: _stopContacts(route['stops'] ?? root['stops'], knownStops),
       pickupTime: times.pickup ?? estimateSchedule,
       pickupTimeLabelKey:
           times.pickupLabelKey ??
@@ -222,22 +239,27 @@ class OrderDetails {
         // `POST /loads` payloads keep it as goods.type.
         _map(root['goods'])['type'],
         estimate?.shipment.goodsType,
+        ...fromBooking('goodsType'),
+        for (final source in booked) _map(_root(source)['goods'])['type'],
       ]),
       weightKg: _number([
         shipment['weightKg'],
         root['weightKg'],
         if ((estimate?.shipment.weightKg ?? 0) > 0) estimate?.shipment.weightKg,
+        ...fromBooking('weightKg'),
       ]),
       fragile: _bool([
         shipment['fragileItems'],
         shipment['fragile'],
         root['fragileItems'],
         estimate?.shipment.fragileItems,
+        ...fromBooking('fragileItems'),
       ]),
       loaderCount: _number([
         shipment['loaderCount'],
         root['loaderCount'],
         estimate?.options.loaderCount,
+        ...fromBooking('loaderCount'),
       ])?.toInt(),
       photoUrls: [
         ...{
@@ -246,8 +268,16 @@ class OrderDetails {
           ...?estimate?.shipment.mediaUrls,
         },
       ],
-      senderName: _text([senderContact.name, bookingSenderName]),
-      senderPhone: _text([senderContact.phone, bookingSenderPhone]),
+      senderName: _text([
+        senderContact.name,
+        bookingSenderName,
+        bookedRoute?.senderName,
+      ]),
+      senderPhone: _text([
+        senderContact.phone,
+        bookingSenderPhone,
+        bookedRoute?.senderPhone,
+      ]),
       receiverName: _text([
         receiverContact.name,
         receiver['fullName'],
@@ -257,6 +287,7 @@ class OrderDetails {
         shipment['receiverName'],
         drop['contactName'],
         bookingReceiverName,
+        bookedRoute?.receiverName,
       ]),
       receiverPhone: _text([
         receiverContact.phone,
@@ -266,6 +297,7 @@ class OrderDetails {
         shipment['receiverPhone'],
         drop['contactPhone'],
         bookingReceiverPhone,
+        bookedRoute?.receiverPhone,
       ]),
       vehicleLabel: _text([
         vehicle['displayName'],
@@ -320,6 +352,11 @@ class OrderDetails {
 
   /// Trip API stops win (maps with an address, or plain strings); otherwise
   /// the stops retained from the booking estimate are used.
+  /// A stop's house / shop number (`floor`) goes in front of its address.
+  static String? _withFloor(Map stop, String? address) => address == null
+      ? null
+      : RoutePlace.joinParts(['${flatStop(stop)['floor'] ?? ''}', address]);
+
   static List<String> _stopAddresses(
     dynamic tripStops,
     List<PricingLocation>? estimateStops,
@@ -328,10 +365,13 @@ class OrderDetails {
         ? [
             for (final stop in tripStops)
               ?(stop is Map
-                  ? _text([
-                      flatStop(stop)['address'],
-                      flatStop(stop)['formattedAddress'],
-                    ])
+                  ? _withFloor(
+                      stop,
+                      _text([
+                        flatStop(stop)['address'],
+                        flatStop(stop)['formattedAddress'],
+                      ]),
+                    )
                   : _text([stop])),
           ]
         : const <String>[];

@@ -1,3 +1,5 @@
+import '../../home/model/booking_route.dart';
+
 /// A trip stop as a flat map. The trip API nests the place under `location`
 /// (`{id, sequence, action, status, location: {address, lat, lng, pin}}`);
 /// older payloads and the estimate keep `address` / `lat` / `lng` on the stop
@@ -48,7 +50,11 @@ class TripStop {
   factory TripStop.fromJson(Map<dynamic, dynamic> raw) {
     final json = flatStop(raw);
     return TripStop(
-      address: (json['address'] ?? '').toString().trim(),
+      // With the stop's house / shop number (`location.floor`).
+      address: RoutePlace.joinParts([
+        '${json['floor'] ?? ''}',
+        '${json['address'] ?? ''}',
+      ]),
       lat: _double(json['lat'] ?? json['latitude']),
       lng: _double(json['lng'] ?? json['longitude']),
       pin: (json['pin'] ?? '').toString().trim(),

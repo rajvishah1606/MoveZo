@@ -105,7 +105,10 @@ class TripOrderCard extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      _StateBadge(isUpcoming: order.isUpcoming),
+                      _StateBadge(
+                        isUpcoming: order.isUpcoming,
+                        isSearching: order.isSearching,
+                      ),
                       if (order.price != null) ...[
                         const SizedBox(height: 5),
                         Text(
@@ -160,15 +163,22 @@ class TripOrderCard extends StatelessWidget {
 }
 
 class _StateBadge extends StatelessWidget {
-  const _StateBadge({required this.isUpcoming});
+  const _StateBadge({required this.isUpcoming, required this.isSearching});
 
   final bool isUpcoming;
+
+  /// No partner has accepted yet: not "Live".
+  final bool isSearching;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
-      color: isUpcoming ? const Color(0xFFE9ECFF) : const Color(0xFFDFF3E6),
+      color: isUpcoming
+          ? const Color(0xFFE9ECFF)
+          : isSearching
+          ? const Color(0xFFFFF4E5)
+          : const Color(0xFFDFF3E6),
       borderRadius: BorderRadius.circular(4),
     ),
     child: Row(
@@ -180,13 +190,20 @@ class _StateBadge extends StatelessWidget {
           decoration: BoxDecoration(
             color: isUpcoming
                 ? const Color(0xFF1648FF)
+                : isSearching
+                ? const Color(0xFFEA7A06)
                 : const Color(0xFF3FAE49),
             shape: BoxShape.circle,
           ),
         ),
         const SizedBox(width: 5),
         Text(
-          (isUpcoming ? 'orders_tab_scheduled' : 'order_live').tr(),
+          (isUpcoming
+                  ? 'orders_tab_scheduled'
+                  : isSearching
+                  ? 'order_searching'
+                  : 'order_live')
+              .tr(),
           style: tripText(11),
         ),
       ],

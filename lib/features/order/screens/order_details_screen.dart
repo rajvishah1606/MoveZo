@@ -13,6 +13,7 @@ import '../../finding_driver/provider/finding_driver_provider.dart';
 import '../../finding_driver/widgets/shipment_help_sheet.dart';
 import '../../finding_driver/widgets/trip_cards.dart';
 import '../../livetracking/widgets/trip_driver_card.dart';
+import '../rebook/booked_shipment.dart';
 import '../model/order_details.dart';
 import '../provider/orders_provider.dart';
 import '../trip_otp.dart';
@@ -52,6 +53,20 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   Map<String, dynamic>? _trip;
   bool _loading = false;
 
+  /// The shipment as booked, for what the trip leaves out.
+  List<Map<String, dynamic>> _booked = const [];
+
+  Future<void> _loadBooked() async {
+    final loadId = widget.loadId ?? loadIdOf(_trip);
+    if (loadId == null || _booked.isNotEmpty) return;
+    final booked = await loadBookedShipment(
+      loadId,
+      fetchLoad: context.read<FindingDriverProvider>().fetchLoad,
+      trip: _trip,
+    );
+    if (mounted) setState(() => _booked = booked);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -83,6 +98,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       }
       _loading = false;
     });
+    await _loadBooked();
   }
 
   Future<void> _load(int tripId) async {
@@ -94,6 +110,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       _trip = details ?? _trip;
       _loading = false;
     });
+    await _loadBooked();
   }
 
   /// The code the driver needs next: the pickup OTP, then the drop OTP once
@@ -136,6 +153,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       bookingReceiverName: sameBooking ? socket.bookingReceiverName : null,
       bookingReceiverPhone: sameBooking ? socket.bookingReceiverPhone : null,
       bookingStops: sameBooking ? socket.bookingStops : const [],
+      booked: _booked,
     );
     return Scaffold(
       backgroundColor: colorbackground,

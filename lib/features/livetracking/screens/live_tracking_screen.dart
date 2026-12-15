@@ -20,6 +20,7 @@ import '../../../core/services/google_routes_service.dart';
 import '../../../core/utlis/eta_format.dart';
 import '../../../core/utlis/localization_extension.dart'; // Adjust based on your path
 import '../../../core/utils/name_format.dart';
+import '../../order/rebook/booked_shipment.dart';
 import '../../order/provider/orders_provider.dart';
 import '../../dashboard/navigation/dashboard_navigation.dart';
 import '../../finding_driver/provider/finding_driver_provider.dart';
@@ -160,6 +161,36 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
   Map<String, dynamic>? _tripDetails;
   int? _tripDetailsRequestedFor;
 
+  /// The shipment as booked, for a trip opened after the app was closed (see
+  /// `loadBookedShipment`), and the load it belongs to.
+  List<Map<String, dynamic>> _booked = const [];
+  String? _bookedLoadId;
+  bool _isLoadingBooked = false;
+
+  Future<void> _loadBooked(FindingDriverProvider socket) async {
+    final loadId =
+        loadIdOf(order?.raw) ??
+        loadIdOf(_tripDetails) ??
+        (_showsLiveBooking(socket) ? socket.loadId : null);
+    if (loadId == null || loadId == _bookedLoadId || _isLoadingBooked) return;
+    _isLoadingBooked = true;
+    try {
+      final booked = await loadBookedShipment(
+        loadId,
+        fetchLoad: socket.fetchLoad,
+        trip: _tripDetails ?? order?.raw,
+      );
+      // Nothing yet, e.g. offline: asked again with the next trip update.
+      if (!mounted || booked.isEmpty) return;
+      setState(() {
+        _booked = booked;
+        _bookedLoadId = loadId;
+      });
+    } finally {
+      _isLoadingBooked = false;
+    }
+  }
+
   Widget? get deliveryTarget => widget.deliveryTarget;
   ShipmentOrder? get order => widget.order;
 
@@ -233,6 +264,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
     final orders = context.read<OrdersProvider>();
     _showShiftingStatusNotice(socket);
     _loadVehicleNumberIfMissing(socket, currentOrder, tripId);
+    unawaited(_loadBooked(socket));
     if (socket.pickupOtpRequired == true &&
         tripId != null &&
         pickupOtpFor(tripId, socket: socket, orders: orders) == null &&
@@ -628,6 +660,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
         final details = await orders.fetchTripDetails(tripId);
         if (mounted && details != null) {
           _tripDetails = details;
+          unawaited(_loadBooked(socket));
           socket.applyTripSnapshot(details);
           _trackArrival(socket);
         }
@@ -1334,6 +1367,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen>
       bookingReceiverName: live ? socket.bookingReceiverName : null,
       bookingReceiverPhone: live ? socket.bookingReceiverPhone : null,
       bookingStops: live ? socket.bookingStops : const [],
+      booked: _booked,
     );
   }
 

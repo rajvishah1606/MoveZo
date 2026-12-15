@@ -604,11 +604,13 @@ class OrderRouteBlock extends StatelessWidget {
           key: const ValueKey('order-card-route-address'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
+          // Regular grey, as every other address in the app; the contact
+          // above it is the bold line.
           style: TextStyle(
             fontSize: Fonts.sizeRegular,
-            fontWeight: FontWeight.w700,
-            fontFamily: Fonts.helveticaBold,
-            color: colorregulartext,
+            fontWeight: FontWeight.w400,
+            fontFamily: Fonts.helveticaRegular,
+            color: colorLabel,
             height: 1.25,
           ),
         ),
