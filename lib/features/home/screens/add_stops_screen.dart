@@ -16,6 +16,7 @@ import '../../../core/constants/vehicle_policy.dart';
 import '../../../core/services/google_routes_service.dart';
 import '../../../core/utlis/localization_extension.dart';
 import '../../../core/widgets/movezo_confirm_dialog.dart';
+import '../../../core/widgets/route_swap_button.dart';
 import '../../../routes/app_navigator.dart';
 import '../../profile/provider/profile_provider.dart';
 import '../model/booking_route.dart';
@@ -74,6 +75,9 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
     RoutePlaceKind.stop => 'route_stop_n'.tr(args: ['$index']),
     RoutePlaceKind.drop => 'recent_drop'.tr(),
   };
+
+  bool get _canSwap =>
+      RouteSwapButton.isShownFor(stopCount: _route.stops.length);
 
   void _update(BookingRoute route) {
     setState(() {
@@ -272,7 +276,7 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
         appBar: CommonAppBar(
           title: 'add_stop',
           onBack: () => Navigator.maybePop(context),
-          actionWidget: _menu(),
+          actionWidget: _route.stops.isEmpty ? null : _menu(),
         ),
         bottomNavigationBar: RouteSaveBar(
           buttonKey: const ValueKey('add-stops-save'),
@@ -302,22 +306,42 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
                 ),
                 child: Column(
                   children: [
-                    _row(0),
-                    ReorderableListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      buildDefaultDragHandles: false,
-                      itemCount: places.length - 1,
-                      onReorderItem: _reorder,
-                      itemBuilder: (context, index) =>
-                          ReorderableDelayedDragStartListener(
-                            key: ObjectKey(places[index + 1]),
-                            index: index,
-                            // An empty drop must stay last.
-                            enabled:
-                                _route.stops.isNotEmpty && _route.drop.isSet,
-                            child: _row(index + 1),
+                    Stack(
+                      children: [
+                        Column(
+                          children: [
+                            _row(0),
+                            ReorderableListView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              buildDefaultDragHandles: false,
+                              itemCount: places.length - 1,
+                              onReorderItem: _reorder,
+                              itemBuilder: (context, index) =>
+                                  ReorderableDelayedDragStartListener(
+                                    key: ObjectKey(places[index + 1]),
+                                    index: index,
+                                    // An empty drop must stay last.
+                                    enabled:
+                                        _route.stops.isNotEmpty &&
+                                        _route.drop.isSet,
+                                    child: _row(index + 1),
+                                  ),
+                            ),
+                          ],
+                        ),
+                        if (_canSwap)
+                          Positioned.fill(
+                            right: 5,
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: RouteSwapButton(
+                                key: const ValueKey('add-stops-swap'),
+                                onTap: () => _update(_route.reversed),
+                              ),
+                            ),
                           ),
+                      ],
                     ),
                     const SizedBox(height: 8),
                     InkWell(
@@ -368,11 +392,6 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
     padding: EdgeInsets.zero,
     itemBuilder: (_) => [
       PopupMenuItem(
-        value: () => _update(_route.reversed),
-        child: Text('trip_swap'.tr()),
-      ),
-      PopupMenuItem(
-        enabled: _route.stops.isNotEmpty,
         value: () => _setStops(const []),
         child: Text('route_remove_all_stops'.tr()),
       ),
@@ -442,7 +461,12 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: _rowHeight),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 5, 7, 5),
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    5,
+                    _canSwap ? RouteSwapButton.size + 6 : 7,
+                    5,
+                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -450,13 +474,23 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              label.localizeDigits(context),
-                              style: routeText(
-                                Fonts.sizeCaption,
-                                weight: FontWeight.w700,
-                                color: color,
-                              ),
+                            Row(
+                              children: [
+                                Text(
+                                  label.localizeDigits(context),
+                                  style: routeText(
+                                    Fonts.sizeCaption,
+                                    weight: FontWeight.w700,
+                                    color: color,
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                const Icon(
+                                  Icons.edit_outlined,
+                                  size: 13,
+                                  color: Color(0xFF5D5D5D),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 5),
                             Text(
@@ -491,15 +525,8 @@ class _AddStopsScreenState extends State<AddStopsScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      RouteIconButton(
-                        key: ValueKey('add-stops-edit-$index'),
-                        tooltip: 'edit'.tr(),
-                        icon: Icons.edit_outlined,
-                        onTap: () => _edit(index),
-                      ),
                       if (kind == RoutePlaceKind.stop) ...[
-                        const SizedBox(width: 2),
+                        const SizedBox(width: 6),
                         RouteIconButton(
                           key: ValueKey('add-stops-remove-$index'),
                           tooltip: 'trip_remove_stop'.tr(),

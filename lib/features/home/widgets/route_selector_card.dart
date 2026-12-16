@@ -4,6 +4,7 @@ import 'package:movezo/core/constants/common_images.dart';
 import '../../../core/constants/common_font.dart';
 import 'package:movezo/core/widgets/inline_field_validation.dart';
 import 'package:movezo/core/widgets/movezo_dashed_line.dart';
+import 'package:movezo/core/widgets/route_swap_button.dart';
 import 'package:movezo/routes/app_navigator.dart';
 import 'package:flutter/material.dart';
 import '../../../core/utlis/localization_extension.dart';
@@ -191,53 +192,46 @@ class _RouteSelectorCardState extends State<RouteSelectorCard> {
                   ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
 
-          // Middle Row: Swap Button + Dashed Line + Add Stop
-          Row(
-            children: [
-              // Swap Button
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.grey.shade300),
-                ),
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: homeState.swapLocations,
-                  icon: const Icon(
-                    Icons.swap_vert,
-                    size: 20,
-                    color: Colors.black,
+          // Middle Row: Add Stop + Dashed Line + Swap (no Swap with stops)
+          SizedBox(
+            height: RouteSwapButton.size,
+            child: Row(
+              children: [
+                GestureDetector(
+                  key: const ValueKey('home-add-stop'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _editStops(context, homeState),
+                  child: Text(
+                    homeState.stops.isEmpty
+                        ? "add_stop".tr()
+                        : 'route_stops_count'
+                              .tr(args: ['${homeState.stops.length}'])
+                              .localizeDigits(context),
+                    style: const TextStyle(
+                      fontSize: Fonts.sizeBold,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF2563EB),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              // Dashed Line
-              const Expanded(child: MovezoDashedLine()),
-              const SizedBox(width: 12),
-              // Add Stop Button
-              GestureDetector(
-                onTap: () => _editStops(context, homeState),
-                child: Text(
-                  homeState.stops.isEmpty
-                      ? "add_stop".tr()
-                      : 'route_stops_count'
-                            .tr(args: ['${homeState.stops.length}'])
-                            .localizeDigits(context),
-                  style: const TextStyle(
-                    fontSize: Fonts.sizeBold,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF2563EB),
+                const SizedBox(width: 12),
+                const Expanded(child: MovezoDashedLine()),
+                if (RouteSwapButton.isShownFor(
+                  stopCount: homeState.stops.length,
+                )) ...[
+                  const SizedBox(width: 8),
+                  RouteSwapButton(
+                    key: const ValueKey('home-swap-route'),
+                    onTap: homeState.swapLocations,
                   ),
-                ),
-              ),
-            ],
+                ],
+              ],
+            ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
 
           // Drop Field ("To")
           _buildInputField(

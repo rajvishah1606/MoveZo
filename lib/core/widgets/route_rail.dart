@@ -15,6 +15,7 @@ class RouteRailRow extends StatelessWidget {
     this.first = false,
     this.last = false,
     this.spacing = 8,
+    this.topInset = 0,
     this.marker,
     super.key,
   });
@@ -32,6 +33,9 @@ class RouteRailRow extends StatelessWidget {
   /// Space between this place and the next.
   final double spacing;
 
+  /// Space the child keeps above its first line, e.g. a box's padding.
+  final double topInset;
+
   /// Replaces the dot, e.g. a stop's number badge.
   final Widget? marker;
   final Widget child;
@@ -42,7 +46,8 @@ class RouteRailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dotY = MediaQuery.textScalerOf(context).scale(lineHeight) / 2;
+    final dotY =
+        topInset + MediaQuery.textScalerOf(context).scale(lineHeight) / 2;
     return Stack(
       clipBehavior: Clip.none,
       children: [
